@@ -16,6 +16,26 @@ import { isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
 
 const KV_PREFIX  = 'goalradar:';
 
+// INC-STANDINGS-AVAILABILITY-002: 7-day last-known-good disaster-recovery
+// retention for standings — matches the live DR key (refreshLiveMatches) and
+// kv-cache.ts DISASTER_TTL_SECONDS. readKVOnly() already falls back MAIN -> DR.
+const STANDINGS_DR_TTL_SEC = 7 * 24 * 3_600;
+
+/**
+ * True when a provider standings payload has at least one non-empty TOTAL table
+ * — i.e. real data safe to persist as last-known-good. Guards MAIN and DR so a
+ * malformed/empty provider response can never overwrite good standings with
+ * garbage (or []). Pure; no IO.
+ */
+function standingsPayloadIsGood(data: unknown): boolean {
+  const tables = (data as { standings?: unknown } | null | undefined)?.standings;
+  if (!Array.isArray(tables)) return false;
+  return tables.some((t) => {
+    const tbl = t as { type?: unknown; table?: unknown };
+    return tbl?.type === 'TOTAL' && Array.isArray(tbl.table) && tbl.table.length > 0;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Prewarm run record — persisted in KV after each prewarm execution
 // ---------------------------------------------------------------------------
@@ -228,12 +248,31 @@ export async function refreshEndpoint(
     return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg };
   }
 
+  // INC-STANDINGS-AVAILABILITY-002: never persist a malformed/empty standings
+  // payload. Leave the existing MAIN and DR last-known-good intact rather than
+  // overwriting them with garbage. Standings endpoints only; every other endpoint
+  // keeps its existing write behavior unchanged.
+  const isStandings = endpoint.endsWith('/standings');
+  if (isStandings && !standingsPayloadIsGood(data)) {
+    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | invalid/empty standings payload — MAIN/DR left intact | caller=${caller}`);
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: 'invalid standings payload' };
+  }
+
   const now        = Date.now();
   const freshUntil = now + freshSec * 1000;
   const entry: KVEntry<unknown> = { data, fetchedAt: now, freshUntil };
 
   try {
     await kv.set(`${KV_PREFIX}${endpoint}`, entry, { ex: staleSec });
+    // INC-STANDINGS-AVAILABILITY-002: persist a 7-day last-known-good DR copy for
+    // standings (mirrors refreshLiveMatches). readKVOnly() falls back MAIN -> DR,
+    // so an expired MAIN during a provider/scheduler/rate-safe refresh gap no
+    // longer blanks a previously-healthy standings page. Fire-and-forget: a DR
+    // write failure must never fail the task or roll back the MAIN write.
+    if (isStandings) {
+      kv.set(`${KV_PREFIX}dr:${endpoint}`, entry, { ex: STANDINGS_DR_TTL_SEC })
+        .catch((err) => console.error(`[Refresh] DR-WRITE-FAIL ${endpoint}: ${err instanceof Error ? err.message : String(err)}`));
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] KV-WRITE-FAIL ${endpoint}: ${msg}`);
