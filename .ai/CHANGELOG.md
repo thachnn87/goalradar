@@ -8,6 +8,15 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-25 — Orchestrator durability (ORCH-001, Production Remediation Batch 1)
+
+- Added `src/lib/cron-run-lock.ts`: ownership-aware KV run lock (`SET NX EX` + Lua compare-and-delete, unique run id, TTL, fail-closed when lock state cannot be verified).
+- Added `src/lib/orchestrator-tasks.ts`: task status model (OK / SKIPPED / FAILED / DEGRADED + stable reasons), overall run outcome (SUCCESS / PARTIAL / FAILED / SKIPPED), run budget, per-task exception isolation.
+- `refresh.ts`: additive `RefreshResult.reason` (403 / 429 / timeout / http / network / 404 / invalid payload / KV write distinguished). `cron-recorder.ts`: optional `outcome` + `runId`.
+- `/api/cron/orchestrator`: `maxDuration = 300`, run lock, budget-gated tasks, critical/non-critical classification, lock re-verification before shared-state writes; task order unchanged. `/api/cron/repair-enrichment`: `maxDuration = 60`, run lock, outcome, fixed misreported failed match ids.
+- Tests: 57 new (lock, task model, provider reasons + rate-safe scope, both routes); suite 207/207. Docs: `docs/ORCHESTRATOR_DURABILITY.md`.
+- Local commits on `feature/goalradar-platform-rebuild` only — not pushed, not deployed; no production KV, workflow, Vercel, secret or frozen-data change.
+
 ## 2026-08-26 — FIFA World Cup 2026 frozen-data recovery + archival (EPIC-WC-FROZEN-DATA-001)
 
 - Captured the completed FIFA World Cup 2026 record from the authoritative FIFA source (`api.fifa.com/api/v3`; IdCompetition=17, IdSeason=285023), normalized + reconciled against `WC_ALL_TEAMS`, validated (48 teams / 12 groups ×4 / 104 matches = 72 group + 32 knockout / 16 venues / champion), and froze it as the immutable `WC-2026@v1` dataset + checksummed manifest under `src/data/wc-2026-frozen/`. Dataset checksum `c9498255…54aab` (byte-identical through activation).

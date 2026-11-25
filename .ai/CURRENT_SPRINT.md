@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-07-21
+Last Reviewed: 2026-11-25
 Update Trigger: Update when the active sprint objective, tasks, blockers, next action, or review date changes.
 Authority: Live sprint state only. Lower authority than `docs/architecture/DECISIONS.md`.
 
@@ -13,7 +13,7 @@ Execute the Production Remediation Program (P0 → P1) from the audit, resolving
 ## Active Tasks
 
 - DONE — **Batch 0 (WC date correctness).** Nested bracket (`/world-cup-2026/bracket`) and fixtures (`/world-cup-2026/fixtures`) pages now derive all knockout dates from the schedule SSOT (`WC_KNOCKOUT_SLOTS` via `getRoundDateRange`/`getRoundIsoRange`); third-place venue corrected (Miami, not MetLife); Final's MetLife venue retained (correct). Commits `937a56d`, `c23762d`. Verified: lint 0, tests 72/72, build 0 (incl. `check:wc-arch`).
-- NEXT — **Batch 1 (orchestrator durability):** add `maxDuration` + KV run-lock (`cron/orchestrator`, `cron/repair-enrichment`).
+- IMPLEMENTED, NOT DEPLOYED — **Batch 1 (orchestrator durability, ORCH-001):** `maxDuration` (300 s / 60 s), ownership-aware fail-closed KV run lock, run budget, per-task OK/SKIPPED/FAILED/DEGRADED with stable reasons, overall outcome (`cron/orchestrator`, `cron/repair-enrichment`). Local commits on `feature/goalradar-platform-rebuild` (not pushed). Verified locally: jest 207/207, build PASS, tsc only the 2 pre-existing `knockout-graph.test.ts` errors. Design: `docs/ORCHESTRATOR_DURABILITY.md`. Remaining gate: owner review + preview-environment check of the Upstash `EVAL` release before merge/deploy.
 - PENDING — **Batches 2–9** per the Engineering Design Pack: cron redundancy, secret de-hardcode (+owner rotation/purge), ads.txt pub-id, wire alerting, provider/cache hardening, SEO/social correctness, land P1-3 WIP, endpoint auth + log hygiene.
 
 ## Blockers
@@ -24,8 +24,8 @@ Execute the Production Remediation Program (P0 → P1) from the audit, resolving
 
 ## Next Action
 
-- Confirm dirty-tree handling (isolate vs land P1-3 first). Then continue with Batch 1 per the Production Execution Playbook.
+- Owner review of Batch 1 (ORCH-001) on `feature/goalradar-platform-rebuild`; then select the next batch. The P1-3 dirty-tree blocker above refers to the retired OneDrive working copy; the clean clone at `C:\dev\goalradar` does not contain those 17 files.
 
 ## Review Date
 
-2026-07-28
+2026-12-02

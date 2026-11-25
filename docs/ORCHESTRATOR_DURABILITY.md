@@ -1,0 +1,166 @@
+# Orchestrator Durability (ORCH-001)
+
+Status: Current (implemented on `feature/goalradar-platform-rebuild`; **not deployed**)
+Owner: Project maintainer
+Last Reviewed: 2026-11-25
+Update Trigger: Update when the cron run lock, runtime limits, task classification, outcome model or scheduler wiring changes.
+Authority: Component design note for `/api/cron/orchestrator` and `/api/cron/repair-enrichment`. Subordinate to `docs/architecture/DECISIONS.md` (ADR-006 provider/cache ownership) and `docs/deployment/OPERATIONS.md`. Does not change provider, cache, SEO or World Cup contracts.
+
+Sprint: Production Remediation Program — **Batch 1 (orchestrator durability)**, sprint ID ORCH-001.
+
+## 1. Architecture
+
+### Entry points and triggers
+
+| Route | Auth | Triggers (repo evidence) |
+|---|---|---|
+| `GET /api/cron/orchestrator` | `CRON_SECRET` via `Authorization: Bearer` **or** `?secret=` (`isAuthorizedExternalRequest`) | `.github/workflows/orchestrator-cron.yml` (`*/15`, `concurrency: orchestrator`, `curl --max-time 540`, job `timeout-minutes: 10`); optional UptimeRobot `?secret=` monitor (OPS-2); manual `workflow_dispatch`/curl |
+| `GET /api/cron/repair-enrichment` | `CRON_SECRET` Bearer or `?secret=`; any request when `NODE_ENV=development` | `.github/workflows/repair-enrichment-cron.yml` (`0 4 * * *`, `concurrency: repair-enrichment`, `curl --max-time 60`, `timeout-minutes: 5`) |
+
+`vercel.json` is `{}` — there are no Vercel-native crons. The GitHub `concurrency` group only serialises **GitHub-triggered** runs; UptimeRobot and manual calls bypass it.
+
+### Orchestrator execution path
+
+1. Auth check → 401 on failure.
+2. **Run lock** `goalradar:lock:cron:orchestrator` (see §2). Held → `200 SKIPPED`; unverifiable → `503 SKIPPED`.
+3. `readRateSafeFromKV()` syncs the rate-safe latch (1 KV GET).
+4. Phases A–C (`buildTasks()`, sequential, order unchanged — P1-STANDINGS-ISO):
+   - A: league standings PL, PD, BL1, SA, FL1, CL → `refreshEndpoint` → `providerManager.getStandings` (football-data, failover api-football) → KV MAIN `goalradar:/competitions/{code}/standings` + DR `goalradar:dr:/…` (7 d, standings only).
+   - B: `today-matches` (`refreshEndpoint`, MAIN only) and `live-matches` (`refreshLiveMatches` → `goalradar:live:matches` 30 s + DR `goalradar:dr:live:matches` 7 d).
+   - C: WC `all / upcoming / finished / recent / standings-wc` (`refreshEndpoint`).
+5. Lock ownership check (1 GET).
+6. Phase D: team enrichment — `extractTeamIdsFromStandings()` (≤7 KV GETs), then `/teams/{id}` via `refreshEndpoint`, capped at 25 provider calls and by the run budget.
+7. Lock ownership check (1 GET).
+8. Post phases: `prewarmWorldCup()` (≤6 provider calls, snapshot writes), `writeAuthorityCache()` (KV), `revalidateWCPaths()` (ISR; only if a WC data task was OK).
+9. Records: `recordCronRun()` → `goalradar:cron:orchestrator:last-run`; `savePrewarmRecord()` → `goalradar:prewarm:last-run`. Skipped if the lock was lost.
+10. Lock release (compare-and-delete), response.
+
+Retry behaviour lives in the provider adapter (`src/lib/providers/football-data.ts`), unchanged: 7 s global limiter per attempt; 403 never retried (rate-safe 1 h); 429 sleeps `Retry-After` then one retry (rate-safe for the window); timeout/5xx one retry after 1 s; 404 never retried. `providerManager` fails over to api-football for every `ApiUnavailableError` except `disabled` (403).
+
+### Repair-enrichment execution path
+
+Auth → KV configured check (503) → run lock `goalradar:lock:cron:repair-enrichment` → read FINISHED feed (1 GET) → read ≤104 snapshots (parallel GETs) → invalidate degraded/missing snapshots (`invalidateMatchSnapshot` + ESPN event key DEL) → record → release. KV-only; no provider calls.
+
+## 2. Run-lock model
+
+Approaches compared:
+
+| Option | Verdict |
+|---|---|
+| A. Upstash/Vercel KV `SET key runId NX EX ttl` + Lua compare-and-delete | **Chosen.** Same primitive the codebase already uses; atomic; ownership-aware; 2 commands per run. |
+| B. Existing shared lock utilities | None suitable. `kv-cache.ts` (SWR coalescing) and `match-snapshot.ts` locks are anonymous (`'1'`), never released explicitly and swallow KV errors (`.catch(() => null)`) — ownership cannot be verified. The new helper reuses their primitive rather than adding a second system. |
+| C. Platform-native concurrency | Not available for this route: Vercel functions have no per-route single-flight guarantee (Fluid compute can multiplex concurrent invocations). GitHub `concurrency` covers GitHub triggers only. |
+| D. Other abstraction (Postgres advisory lock, etc.) | `@vercel/postgres` is deprecated and not used by cron paths; would add a second lock system. Rejected. |
+
+Implementation: `src/lib/cron-run-lock.ts`.
+
+| Property | Behaviour |
+|---|---|
+| Key | `goalradar:lock:cron:<job>` (`orchestrator`, `repair-enrichment`) |
+| Run id | `<job>.<epochMs>.<uuid>` — unique, returned in every response/record |
+| Acquire | `SET key runId NX EX ttl` → `'OK'` = acquired, `null` = held (one best-effort GET reports the holder) |
+| TTL | orchestrator **360 s** (maxDuration 300 + 60); repair-enrichment **120 s** (maxDuration 60 + 60). TTL > maxDuration so a live run never loses its lock; a run killed by the platform frees the lock ≤ 60 s later. |
+| Ownership checks | `GET key === runId` at the two phase boundaries before shared-state writes. Lost/unknown → remaining non-critical phases `SKIPPED(lock_lost)`, run records not written. |
+| Release | `EVAL "if GET==ARGV[1] then DEL" 1 key runId` — atomic; **never an unconditional DEL**. An older run whose TTL expired gets `not_owner` and cannot delete or overwrite a newer owner's lock (NX also prevents overwrite). Release errors are logged; the TTL is the recovery path. |
+| Stale lock | Expires via TTL. There is no force/unlock path in code. |
+
+### Failure policy: fail-closed
+
+If lock state cannot be verified (KV not configured, or `SET` throws — e.g. `ERR max requests limit exceeded`), the route **does not run** and returns `503` with `outcome: SKIPPED, reason: lock_unavailable`.
+
+Fail-open was rejected: no separate concurrency guarantee exists (UptimeRobot + GitHub + manual triggers can overlap), and when KV is failing the orchestrator cannot persist results anyway — its skip-if-fresh guard degrades to "always call the provider", so a fail-open run would only burn provider quota and risk tripping 429/403.
+
+### KV quota impact
+
+Normal run: `SET NX` + 2 × `GET` (ownership) + `EVAL` = **4 commands**; +1 `GET` only on contention. At the GitHub `*/15` cadence (≤96 runs/day) that is ≤ ~11.5 k commands/month (~2.3 % of a 500 k/month limit). Repair-enrichment adds 2 commands/day.
+
+## 3. Failure behaviour and task classification
+
+Each task result (`tasks[]` in the response) is `{ label, class, status, reason?, elapsedMs, error? }`.
+
+| Class | Tasks | Rationale |
+|---|---|---|
+| **critical** | `standings-pl/pd/bl1/sa/fl1/cl`, `today-matches`, `live-matches` | League standings, current fixtures/results, live data |
+| **non-critical** | `wc-all-matches`, `wc-upcoming`, `wc-finished`, `wc-recent`, `standings-wc`, `team-*`, `team-enrichment(-deferred)`, `wc-seed`, `authority-cache`, `revalidation` | WC-2026 is ARCHIVED; public WC surfaces are served from the frozen dataset (wc-frozen gate). Team data, seeding, authority cache and ISR are enrichment. |
+
+Status values: `OK`, `SKIPPED`, `FAILED`, `DEGRADED`. Stable reasons:
+
+- Provider: `provider_forbidden` (403), `provider_rate_limited` (429), `provider_timeout`, `provider_http_error` (5xx/other 4xx), `provider_unavailable` (network), `provider_not_found` (404).
+- Data/IO: `invalid_payload` (standings rejected, MAIN/DR untouched), `kv_write_failed`, `exception`.
+- Skips: `fresh`, `rate_safe`, `time_budget`, `cap_reached`, `lock_lost`, `disabled_by_config`, `no_wc_task_succeeded`.
+- Degraded: `partial_errors`.
+
+Isolation: every task runs inside `runIsolatedTask` — a throw becomes `FAILED(exception)` and the run continues. One competition failing never stops the others; non-critical failures never stop critical tasks (critical tasks run first and are not gated by non-critical outcomes).
+
+### Overall outcome
+
+| Outcome | Rule |
+|---|---|
+| `SKIPPED` | Run did not execute (lock held or lock unavailable) |
+| `FAILED` | Any critical task `FAILED` |
+| `PARTIAL` | No critical failure, but a critical task was not refreshed (`rate_safe`, `time_budget`, `lock_lost`) **or** a non-critical task `FAILED`/`DEGRADED` |
+| `SUCCESS` | All critical tasks `OK` or `SKIPPED(fresh)`; no non-critical `FAILED`/`DEGRADED` |
+
+`criticalNotRefreshed[]` lists critical labels that were not refreshed.
+
+HTTP status is **not** the outcome: completed runs (SUCCESS/PARTIAL/FAILED) and lock-held skips return `200`; lock-unavailable returns `503`; an unexpected handler exception returns `500 FAILED`. The outcome is in the body (`outcome`) and header (`x-goalradar-outcome`).
+
+## 4. Runtime limits
+
+| Route | `maxDuration` | Basis |
+|---|---|---|
+| orchestrator | **300 s** | Vercel docs (last updated 2026-08-24): with Fluid compute (default for new projects since 2025-04-23) Hobby default/max = 300 s; Pro default 300 s, max 800 s. Routes in this repo already deploy `maxDuration = 300`, so 300 s is accepted by the current plan. Without an explicit value a non-Fluid project falls back to a much lower default. Scheduler `curl --max-time 540` exceeds it. |
+| repair-enrichment | **60 s** | KV-only workload, typically 5–15 s; equals scheduler `curl --max-time 60`; within every plan. |
+
+The Vercel plan itself is **not verified** from the repository (docs conflict: `DATA18OPS2A_CRON_INVENTORY.md` says Pro; `DATA18OPS2B1_SCHEDULER_VERIFICATION.md` says unverifiable). 300 s is valid on both Hobby (Fluid) and Pro. Raising above 300 s requires Pro **and** a deliberate change.
+
+`maxDuration` is a ceiling enforced by the platform (`504 FUNCTION_INVOCATION_TIMEOUT`, function terminated). It does **not** make any scheduler call the route.
+
+Internal run budget (`ORCHESTRATOR_LIMITS`, asserted by tests): work may only *start* while time remains before `maxDuration − 20 s` (finalise reserve):
+
+| Gate | Minimum remaining |
+|---|---|
+| critical provider task | 20 s (7 s limiter slot + 10 s fetch timeout + margin) |
+| non-critical provider task (WC, teams) | 80 s (task + room for post phases) |
+| WC seeding | 45 s |
+| KV/ISR-only phase | 10 s |
+
+Workload estimate: Phases A–C ≤ 13 provider calls (~7 s each through the limiter, most skipped by the 30-min skip-if-fresh guard); team cap 25 × 7 s = 175 s; seeding ≤ 6 calls. A cold run can exceed 300 s without the budget — with it, excess team work is deferred (`team-enrichment-deferred`, `time_budget`/`cap_reached`).
+
+## 5. Rate-safe scope
+
+Unchanged behaviour, now made explicit and visible:
+
+- **Trips on:** football-data 403 (≥1 h), 429 (Retry-After, 60 s–1 h), exhausted timeouts (15–60 min). Stored in-process and in KV `goalradar:rate-safe:active`.
+- **Blocks:** every `refreshEndpoint` task (standings, today, WC, teams) — reported `SKIPPED(rate_safe)`; WC seeding provider calls; `fetchRaw` itself.
+- **Does not block:** `live-matches` (deliberate exemption), the run lock, KV-only phases (authority cache), recording, the response.
+- Critical tasks skipped by rate-safe make the run `PARTIAL` (never `SUCCESS`) and appear in `criticalNotRefreshed`.
+
+## 6. Monitoring
+
+- Response body: `runId`, `outcome`, `criticalNotRefreshed`, `tasks[]`, `budget`, `lock.ownership`, `rateSafeMode`, plus all legacy fields (`ok`, `skipped`, `failed`, `total`, `results`, `seed`, `authorityCache`, `revalidation`).
+- Header: `x-goalradar-outcome`.
+- `goalradar:cron:<job>:last-run` (`/api/debug/cron-status`): `status` is `ok` only on `SUCCESS` (PARTIAL/FAILED → `error`); optional `outcome` and `runId` added.
+- `goalradar:prewarm:last-run` (`/api/debug/prewarm-status`): `results[].status` keeps `ok|skip|fail`; adds `taskStatus`, `critical`, `reason`; record adds `runId`, `outcome`.
+- Logs: `[RunLock] ACQUIRED|HELD|UNAVAILABLE|LOST|RELEASED|NOT-OWNER|RELEASE-FAILED`, `[Cron] orchestrator done | outcome=…`.
+
+## 7. Recovery procedure
+
+| Symptom | Action |
+|---|---|
+| `SKIPPED lock_held` repeatedly | Check `lock.holder` run id in logs. A crashed run's lock expires ≤ 360 s (orchestrator) / 120 s (repair). Do not delete the key while a run may be active. Manual deletion of `goalradar:lock:cron:*` is a production KV write — owner approval only. |
+| `503 lock_unavailable` | KV unreachable or over quota (`ERR max requests limit exceeded`). Restore KV capacity (owner action). Runs resume automatically. |
+| `FAILED` with `provider_forbidden` | football-data key/account blocked; rate-safe holds 1 h. Owner checks the provider account. |
+| `PARTIAL` with `rate_safe` | Wait for rate-safe expiry (`rateSafeMode.expiresAt`). No reset without owner approval. |
+| `time_budget` / `cap_reached` | Expected on cold start; deferred work completes on later runs. |
+| Regression | Revert the ORCH-001 commits; no data migration is involved. |
+
+## 8. Limitations
+
+- Verified with unit/integration tests against an in-memory KV fake only. The Upstash `EVAL` release path has **not** been exercised against real Upstash; verify on a preview environment before production.
+- Completed runs still return HTTP 200 when `outcome` is `FAILED`/`PARTIAL`; the GitHub workflow only checks for 200. Making the workflow fail on `outcome != SUCCESS` needs owner approval (workflow change).
+- The 429 path in the provider sleeps the full `Retry-After` inside the request (uncapped). A long Retry-After can consume the budget; the platform may kill the run — the lock then expires via TTL.
+- The rate-safe latch is global for `refreshEndpoint`: a non-critical timeout (e.g. a team endpoint) can hold back critical standings on subsequent runs for 15–60 min, and rate-safe pre-empts api-football failover for those tasks. Now visible as `PARTIAL`/`rate_safe`; behaviour not changed in this sprint.
+- `cron-status` will show `error` for `PARTIAL` runs (stricter than before, intentional).
+- Local development without KV: the orchestrator fails closed (503).
+- repair-enrichment still reads up to 104 snapshots per run (KV quota) — unchanged.

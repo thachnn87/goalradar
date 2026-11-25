@@ -16,6 +16,7 @@ This index tells AI agents and maintainers which GoalRadar documents are current
 - `.ai/CURRENT_SPRINT.md`: current objective, active tasks, blockers, next action, and review date.
 - `docs/seo/CANONICAL_MAP.md`: current SEO route, canonical, sitemap, robots, and internal-linking rules.
 - `docs/deployment/OPERATIONS.md`: current production operations, cache, KV, cron, and provider notes.
+- `docs/ORCHESTRATOR_DURABILITY.md`: cron run lock, runtime limits, task classification and run outcome for `/api/cron/orchestrator` and `/api/cron/repair-enrichment` (ORCH-001; subordinate to `OPERATIONS.md`).
 - `docs/business/REVENUE_READINESS.md`: current analytics, AdSense, affiliate, SEO, and revenue blockers.
 
 ## AI Workspace Documents
