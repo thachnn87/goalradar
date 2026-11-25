@@ -11,7 +11,7 @@
 
 import { kv }                from '@vercel/kv';
 import { providerManager }  from './providers/manager';
-import { ApiUnavailableError } from './errors';
+import { ApiUnavailableError, NotFoundError } from './errors';
 import { isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
 
 const KV_PREFIX  = 'goalradar:';
@@ -46,6 +46,10 @@ export interface PrewarmTaskResult {
   status:    'ok' | 'fail' | 'skip';
   elapsedMs: number;
   error?:    string;
+  // ORCH-001 (additive, optional — older readers ignore them)
+  taskStatus?: 'OK' | 'SKIPPED' | 'FAILED' | 'DEGRADED';
+  critical?:   boolean;
+  reason?:     string;
 }
 
 /** Full record of one prewarm run, stored in KV for the status endpoint. */
@@ -66,6 +70,9 @@ export interface PrewarmRecord {
   seedErrors?:       string[];
   seedDurationMs?:   number;
   priorityMatches?:  number;
+  // ORCH-001 (additive, optional)
+  runId?:    string;
+  outcome?:  'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
 }
 
 /** KV key where the last prewarm run result is stored. TTL: 7 days. */
@@ -102,12 +109,47 @@ interface KVEntry<T> {
   freshUntil: number;
 }
 
+/**
+ * ORCH-001: stable, machine-readable reason for a non-'ok' RefreshResult.
+ * Provider reasons are derived from ApiUnavailableError.reason, which the
+ * football-data adapter sets per HTTP outcome (403 → disabled, 429 → rate_limit,
+ * abort → timeout, 5xx/other 4xx → http, network → unknown).
+ */
+export type RefreshReason =
+  | 'fresh'                    // skipped: KV entry younger than minIntervalSec
+  | 'rate_safe'                // skipped: rate-safe circuit open
+  | 'provider_forbidden'       // HTTP 403 (account/key disabled)
+  | 'provider_rate_limited'    // HTTP 429
+  | 'provider_timeout'         // request aborted after timeout
+  | 'provider_http_error'      // 5xx / other 4xx
+  | 'provider_unavailable'     // network / unknown provider failure
+  | 'provider_not_found'       // HTTP 404
+  | 'invalid_payload'          // standings payload failed validation — not written
+  | 'kv_write_failed'          // provider OK but MAIN KV write failed
+  | 'exception';               // anything else (e.g. no provider mapping)
+
 export interface RefreshResult {
   endpoint:    string;
   status:      'ok' | 'error' | 'skipped';
   fetchedAt:   string;
   freshUntil:  string;
   error?:      string;
+  reason?:     RefreshReason;
+}
+
+/** Map a provider-layer error to a stable RefreshReason. Pure. */
+export function classifyProviderError(err: unknown): RefreshReason {
+  if (err instanceof NotFoundError) return 'provider_not_found';
+  if (err instanceof ApiUnavailableError) {
+    switch (err.reason) {
+      case 'disabled':   return 'provider_forbidden';
+      case 'rate_limit': return 'provider_rate_limited';
+      case 'timeout':    return 'provider_timeout';
+      case 'http':       return 'provider_http_error';
+      default:           return 'provider_unavailable';
+    }
+  }
+  return 'exception';
 }
 
 // ---------------------------------------------------------------------------
@@ -204,6 +246,7 @@ export async function refreshEndpoint(
       fetchedAt: new Date(start).toISOString(),
       freshUntil: '',
       error:     'rate-safe mode active',
+      reason:    'rate_safe',
     };
   }
 
@@ -227,6 +270,7 @@ export async function refreshEndpoint(
             status:     'skipped',
             fetchedAt:  new Date(existing.fetchedAt).toISOString(),
             freshUntil: new Date(existing.freshUntil).toISOString(),
+            reason:     'fresh',
           };
         }
       }
@@ -245,7 +289,7 @@ export async function refreshEndpoint(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] FAIL  ${endpoint} | caller=${caller}: ${msg}${err instanceof ApiUnavailableError ? ' [both providers failed]' : ''}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg };
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg, reason: classifyProviderError(err) };
   }
 
   // INC-STANDINGS-AVAILABILITY-002: never persist a malformed/empty standings
@@ -255,7 +299,7 @@ export async function refreshEndpoint(
   const isStandings = endpoint.endsWith('/standings');
   if (isStandings && !standingsPayloadIsGood(data)) {
     console.warn(`[Refresh] SKIP-WRITE ${endpoint} | invalid/empty standings payload — MAIN/DR left intact | caller=${caller}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: 'invalid standings payload' };
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: 'invalid standings payload', reason: 'invalid_payload' };
   }
 
   const now        = Date.now();
@@ -276,7 +320,7 @@ export async function refreshEndpoint(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] KV-WRITE-FAIL ${endpoint}: ${msg}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(now).toISOString(), freshUntil: '', error: msg };
+    return { endpoint, status: 'error', fetchedAt: new Date(now).toISOString(), freshUntil: '', error: msg, reason: 'kv_write_failed' };
   }
 
   const elapsed = Date.now() - start;
@@ -316,7 +360,7 @@ export async function refreshLiveMatches(): Promise<RefreshResult> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] FAIL  ${endpoint}: ${msg}${err instanceof ApiUnavailableError ? ' [both providers failed]' : ''}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg };
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg, reason: classifyProviderError(err) };
   }
 
   const now   = Date.now();
