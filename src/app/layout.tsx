@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Suspense } from "react";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
+import SiteHeader from "@/components/ui/SiteHeader";
+import SiteFooter from "@/components/ui/SiteFooter";
+import { MobileNav } from "@/components/ui/NavLinks";
 import NavigationTracker from "@/components/NavigationTracker";
 import { TimezoneProvider } from "@/contexts/TimezoneContext";
 import OneSignalProvider from "@/components/OneSignalProvider";
@@ -17,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://goalradar.org"),
 
   title: {
-    default: "GoalRadar - Live Football Scores",
+    default: "GoalRadar — The Football Companion",
     template: "%s | GoalRadar",
   },
 
@@ -68,7 +70,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark">
       <head>
         {/* ── Google Analytics 4 ─────────────────────────────────────────── */}
         {GA_ID && (
@@ -110,7 +112,7 @@ export default function RootLayout({
           />
         )}
       </head>
-      <body className="font-sans bg-gray-950 text-white min-h-screen">
+      <body className="font-sans bg-gr-bg text-gr-text min-h-screen pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <TimezoneProvider>
           {/* OneSignal SDK initialiser — no-op when NEXT_PUBLIC_ONESIGNAL_APP_ID is unset */}
           <OneSignalProvider />
@@ -120,11 +122,14 @@ export default function RootLayout({
             <NavigationTracker />
           </Suspense>
 
-          <Navbar />
+          <SiteHeader />
 
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <main id="main" className="max-w-gr mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
             {children}
           </main>
+
+          <SiteFooter />
+          <MobileNav />
         </TimezoneProvider>
       </body>
     </html>

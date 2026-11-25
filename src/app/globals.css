@@ -2,11 +2,81 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * GoalRadar design tokens (PRODUCT-002 / UX-001).
+ * Values are space-separated RGB channels so Tailwind can apply alpha:
+ *   bg-gr-surface/80  →  rgb(var(--gr-surface) / 0.8)
+ * Source of truth: docs/product/DESIGN_SYSTEM.md
+ *
+ * Dark is the active theme. Light tokens are defined and used by the new
+ * page templates; site-wide light mode is enabled once legacy pages that
+ * hard-code gray-9xx classes are migrated (see DESIGN_SYSTEM.md §Theming).
+ */
+:root,
+[data-theme='dark'] {
+  --gr-bg: 8 13 26;           /* #080d1a  deep navy page background   */
+  --gr-surface: 15 23 42;     /* #0f172a  slate-900 cards              */
+  --gr-surface-2: 22 32 54;   /* #162036  raised rows / hover          */
+  --gr-border: 30 41 59;      /* #1e293b  separators                   */
+  --gr-border-strong: 51 65 85;
+  --gr-text: 241 245 249;     /* #f1f5f9  primary text                 */
+  --gr-muted: 148 163 184;    /* #94a3b8  secondary text (AA on bg)    */
+  --gr-subtle: 100 116 139;   /* #64748b  tertiary / meta              */
+  --gr-accent: 34 197 94;     /* #22c55e  brand green                  */
+  --gr-accent-strong: 74 222 128;
+  --gr-accent-fg: 5 46 22;    /* text on accent fills                  */
+  --gr-live: 239 68 68;       /* #ef4444  live indicator               */
+  --gr-warn: 245 158 11;      /* #f59e0b  delayed / stale              */
+  --gr-info: 96 165 250;      /* #60a5fa  informational                */
+  --gr-archive: 202 138 4;    /* #ca8a04  historical archive accent    */
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --gr-bg: 244 246 250;
+  --gr-surface: 255 255 255;
+  --gr-surface-2: 241 245 249;
+  --gr-border: 226 232 240;
+  --gr-border-strong: 203 213 225;
+  --gr-text: 15 23 42;
+  --gr-muted: 71 85 105;
+  --gr-subtle: 100 116 139;
+  --gr-accent: 22 163 74;
+  --gr-accent-strong: 21 128 61;
+  --gr-accent-fg: 255 255 255;
+  --gr-live: 220 38 38;
+  --gr-warn: 180 83 9;
+  --gr-info: 37 99 235;
+  --gr-archive: 161 98 7;
+  color-scheme: light;
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: #030712;
-  color: #f9fafb;
+  background-color: rgb(var(--gr-bg));
+  color: rgb(var(--gr-text));
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* Visible, consistent keyboard focus for all new primitives. */
+  .gr-focus {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gr-accent focus-visible:ring-offset-2 focus-visible:ring-offset-gr-bg;
+  }
+  .gr-card {
+    @apply bg-gr-surface border border-gr-border rounded-gr;
+  }
 }
