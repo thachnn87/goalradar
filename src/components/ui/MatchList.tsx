@@ -7,12 +7,12 @@ import TeamCrest from './TeamCrest';
 
 /** Flat list of match rows inside a card. */
 export function MatchRows({
-  matches, nowMs, showCompetition = false, showDate = false,
-}: { matches: Match[]; nowMs: number; showCompetition?: boolean; showDate?: boolean }) {
+  matches, nowMs, showCompetition = false, showDate = false, lastKnownIds,
+}: { matches: Match[]; nowMs: number; showCompetition?: boolean; showDate?: boolean; lastKnownIds?: ReadonlySet<number> }) {
   return (
     <ul className="gr-card divide-y divide-gr-border p-1">
       {matches.map((m) => (
-        <MatchRow key={m.id} match={m} nowMs={nowMs} showCompetition={showCompetition} showDate={showDate} />
+        <MatchRow key={m.id} match={m} nowMs={nowMs} showCompetition={showCompetition} showDate={showDate} lastKnown={lastKnownIds?.has(m.id)} />
       ))}
     </ul>
   );
@@ -20,8 +20,8 @@ export function MatchRows({
 
 /** Matches grouped under competition headers (tracked leagues first). */
 export default function MatchListByCompetition({
-  matches, nowMs, showDate = false, headingLevel = 3,
-}: { matches: Match[]; nowMs: number; showDate?: boolean; headingLevel?: 2 | 3 }) {
+  matches, nowMs, showDate = false, headingLevel = 3, lastKnownIds,
+}: { matches: Match[]; nowMs: number; showDate?: boolean; headingLevel?: 2 | 3; lastKnownIds?: ReadonlySet<number> }) {
   const groups = groupByCompetition(matches);
   const H = headingLevel === 2 ? 'h2' : 'h3';
   return (
@@ -41,7 +41,7 @@ export default function MatchListByCompetition({
               )}
             </header>
             <ul className="divide-y divide-gr-border p-1">
-              {g.matches.map((m) => <MatchRow key={m.id} match={m} nowMs={nowMs} showDate={showDate} />)}
+              {g.matches.map((m) => <MatchRow key={m.id} match={m} nowMs={nowMs} showDate={showDate} lastKnown={lastKnownIds?.has(m.id)} />)}
             </ul>
           </section>
         );

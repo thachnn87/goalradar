@@ -13,11 +13,12 @@ import { getMatchPool, getAllLeagueStandings } from '@/lib/football-view';
 import { getHomeLive } from '@/lib/home-live';
 import { matchDay, isoDay, byKickoff, groupByCompetition } from '@/lib/football-day';
 import { leaguePath } from '@/lib/leagues';
-import { resolveStandingsState, resolveMatchListState, totalTable, seasonLabel, readSeason } from '@/lib/data-status';
+import { resolveStandingsState, totalTable, seasonLabel, readSeason } from '@/lib/data-status';
+import { lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Section from '@/components/ui/Section';
 import MatchListByCompetition, { MatchRows } from '@/components/ui/MatchList';
 import StateMessage, { standingsStateCopy } from '@/components/ui/StateMessage';
-import FreshnessNote from '@/components/ui/FreshnessNote';
+import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 import LeagueCard from '@/components/ui/LeagueCard';
 import StandingsSwitcher from '@/components/ui/StandingsSwitcher';
 import StandingsTable from '@/components/StandingsTable';
@@ -72,9 +73,15 @@ export default async function HomePage() {
     .sort(byKickoff)
     .slice(0, 8);
 
-  const todayState = resolveMatchListState(todayMatches);
+  // DEP-0.1 (F2/F3): in-progress rows in "Today's matches" that neither a fresh
+  // live key nor a ≤ 45-min today feed can vouch for are shown as "Last known".
+  const lastKnownIds = lastKnownInPlayIds(todayMatches, {
+    today: pool.today, todayInProgressIds: pool.todayInProgressIds, liveIds: homeLive.liveIds,
+  });
+  const todayState = resolveTodayListState(todayMatches, pool.today, lastKnownIds);
   const todayCompetitions = groupByCompetition(todayMatches).length;
   const hasToday = todayMatches.length > 0;
+  const emptyValid = todayState.status === 'EMPTY_VALID';
 
   const standingsTabs = tables.map(({ league, payload }) => {
     const state = resolveStandingsState(payload, today);
@@ -118,10 +125,10 @@ export default async function HomePage() {
         <p className="mt-2 max-w-xl text-gr-muted">Follow today&apos;s matches, track your leagues and never miss a result.</p>
         <dl className="mt-6 grid grid-cols-3 gap-4 max-w-md">
           <Stat value={liveKnown ? live.length : null} label="In play now" />
-          <Stat value={hasToday ? todayMatches.length : null} label="Matches today" />
-          <Stat value={hasToday ? todayCompetitions : null} label="Competitions today" />
+          <Stat value={hasToday ? todayMatches.length : emptyValid ? 0 : null} label="Matches today" />
+          <Stat value={hasToday ? todayCompetitions : emptyValid ? 0 : null} label="Competitions today" />
         </dl>
-        {!hasToday && (
+        {!hasToday && !emptyValid && (
           <p className="mt-3 text-xs text-gr-subtle">Today&apos;s match data isn&apos;t available right now, so counts are not shown.</p>
         )}
         <div className="mt-6 flex flex-wrap gap-2">
@@ -148,11 +155,15 @@ export default async function HomePage() {
       <Section id="today-h" title="Today's matches" href="/fixtures" hrefLabel="All fixtures">
         {todayRest.length > 0 ? (
           <>
-            <MatchListByCompetition matches={todayRest} nowMs={nowMs} />
-            <FreshnessNote state={todayState} />
+            <MatchListByCompetition matches={todayRest} nowMs={nowMs} lastKnownIds={lastKnownIds} />
+            <TodayFeedNotice state={todayState} />
           </>
         ) : hasToday ? (
           <StateMessage compact title="All of today's matches are in play" actions={[{ href: '/live', label: 'Live scores' }]} />
+        ) : emptyValid ? (
+          <StateMessage compact title="No matches today"
+            body="There are no matches today in the competitions we track."
+            actions={[{ href: '/fixtures', label: 'Browse fixtures by date' }, { href: '/results', label: 'Recent results' }]} />
         ) : (
           <StateMessage
             title="No matches found for today"

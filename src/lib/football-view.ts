@@ -7,13 +7,15 @@
  */
 
 import {
-  getTodayMatchesCached,
+  getTodayMatchesCachedWithMeta,
   getUpcomingMatchesCached,
   getRecentMatchesCached,
   getStandingsCached,
-  getLiveMatchesCached,
+  getLiveMatchesWithMeta,
 } from './api';
 import type { Match } from './types';
+import { classifyTodayFeed, type TodayFeedState } from './match-freshness';
+import { isInProgress } from './data-status';
 import { LEAGUES, type League } from './leagues';
 import { mergeMatches, byKickoff, matchDay, isoDay, shiftDay } from './football-day';
 import type { StandingsPayload } from './data-status';
@@ -24,7 +26,24 @@ async function settled<T>(p: Promise<T>, fallback: T): Promise<T> {
 
 /** Today's cross-competition feed (orchestrator-refreshed, KV only). */
 export async function getTodayFeed(): Promise<Match[]> {
-  return (await settled(getTodayMatchesCached(), { matches: [] })).matches;
+  return (await getTodayFeedWithState()).matches;
+}
+
+export interface TodayFeed {
+  matches: Match[];
+  /** DEP-0.1 (F2): freshness of the entry actually served (MAIN or DR) by its real fetch time. */
+  state: TodayFeedState;
+  /** Ids today's feed itself reports as IN_PLAY/PAUSED. */
+  inProgressIds: Set<number>;
+}
+
+export async function getTodayFeedWithState(now = new Date()): Promise<TodayFeed> {
+  const r = await settled(getTodayMatchesCachedWithMeta(now), { matches: [] as Match[], tier: 'miss' as const, fetchedAt: null });
+  return {
+    matches: r.matches,
+    state: classifyTodayFeed({ tier: r.tier, fetchedAt: r.fetchedAt }, now.getTime()),
+    inProgressIds: new Set(r.matches.filter(isInProgress).map((m) => m.id)),
+  };
 }
 
 // Homepage live board: see src/lib/home-live.ts (DEP-0 cached fallback with known ages).
@@ -33,12 +52,13 @@ export async function getTodayFeed(): Promise<Match[]> {
  * Live matches for /live — keeps the existing /live data path
  * (getLiveMatchesCached → live-cache with provider coalescing), unchanged.
  */
-export async function getLiveBoardFeed(): Promise<{ matches: Match[]; error: boolean }> {
+export async function getLiveBoardFeed(): Promise<{ matches: Match[]; fetchedAt: number | null; error: boolean }> {
   try {
-    const { matches } = await getLiveMatchesCached();
-    return { matches, error: false };
+    // DEP-0.1 (F3): same data path, plus the real fetch time of what was served.
+    const { matches, fetchedAt } = await getLiveMatchesWithMeta();
+    return { matches, fetchedAt, error: false };
   } catch {
-    return { matches: [], error: true };
+    return { matches: [], fetchedAt: null, error: true };
   }
 }
 
@@ -72,6 +92,9 @@ export interface MatchPool {
   /** Earliest / latest day covered by the per-league recent/upcoming feeds. */
   windowStart: string;
   windowEnd: string | null;
+  /** DEP-0.1 (F2): today's feed freshness and the ids it reports in play. */
+  today: TodayFeedState;
+  todayInProgressIds: Set<number>;
 }
 
 /**
@@ -85,12 +108,12 @@ export interface MatchPool {
 export async function getMatchPool(now = new Date()): Promise<MatchPool> {
   const today = isoDay(now);
   const [todayFeed, leagueFeeds] = await Promise.all([
-    getTodayFeed(),
+    getTodayFeedWithState(now),
     Promise.all(LEAGUES.map(getLeagueFeeds)),
   ]);
   const matches = mergeMatches(
     ...leagueFeeds.flatMap((f) => [f.recent, f.upcoming]),
-    todayFeed,
+    todayFeed.matches,
   ).sort(byKickoff);
   const coveredDays = new Set(matches.map(matchDay));
   const future = leagueFeeds.flatMap((f) => f.upcoming).map(matchDay).sort();
@@ -99,5 +122,7 @@ export async function getMatchPool(now = new Date()): Promise<MatchPool> {
     coveredDays,
     windowStart: shiftDay(today, -30),
     windowEnd: future.length ? future[future.length - 1] : null,
+    today: todayFeed.state,
+    todayInProgressIds: todayFeed.inProgressIds,
   };
 }

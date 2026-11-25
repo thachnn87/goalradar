@@ -63,20 +63,26 @@ const DR_KEY = 'goalradar:dr:live:matches';
 
 interface L1Entry {
   matches:   Match[];
-  fetchedAt: number; // epoch ms
+  cachedAt:  number; // epoch ms — when this instance cached it (drives L1 expiry, unchanged behaviour)
+  fetchedAt: number; // epoch ms — when the data itself was fetched (DEP-0.1: reported to pages)
 }
 
 const _l1 = new Map<string, L1Entry>();
 
-function l1Get(key: string): Match[] | null {
+function l1Get(key: string): L1Entry | null {
   const entry = _l1.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.fetchedAt > LIVE_TTL_SEC * 1000) return null; // expired
-  return entry.matches;
+  if (Date.now() - entry.cachedAt > LIVE_TTL_SEC * 1000) return null; // expired
+  return entry;
 }
 
-function l1Set(key: string, matches: Match[]): void {
-  _l1.set(key, { matches, fetchedAt: Date.now() });
+/**
+ * L1 expiry still runs from the moment of caching (as before), so a DR copy
+ * served during an outage is cached for 30 s and does not cause a provider
+ * retry on every request. fetchedAt keeps the data's real age (KV/DR write time).
+ */
+function l1Set(key: string, matches: Match[], fetchedAt: number = Date.now()): void {
+  _l1.set(key, { matches, cachedAt: Date.now(), fetchedAt });
 }
 
 // ---------------------------------------------------------------------------
@@ -131,15 +137,27 @@ function kvSetDR(key: string, matches: Match[]): void {
  *
  * @param fetcher  Async function that calls /matches?status=IN_PLAY,PAUSED
  */
+/** DEP-0.1 (F3): live matches plus the real fetch time of the data served (null when none). */
+export interface LiveFetchResult {
+  matches:   Match[];
+  fetchedAt: number | null;
+}
+
 async function fetchLiveCached(
   fetcher: () => Promise<{ matches: Match[] }>,
 ): Promise<Match[]> {
+  return (await fetchLiveCachedWithMeta(fetcher)).matches;
+}
+
+async function fetchLiveCachedWithMeta(
+  fetcher: () => Promise<{ matches: Match[] }>,
+): Promise<LiveFetchResult> {
 
   // ── 1. L1 hit ─────────────────────────────────────────────────────────────
   const l1 = l1Get(KV_KEY);
   if (l1) {
     console.log(formatLog(`[LIVE CACHE] hit  | live-matches | L1 in-memory`));
-    return l1;
+    return { matches: l1.matches, fetchedAt: l1.fetchedAt };
   }
 
   // ── 2. L2 (KV) hit ────────────────────────────────────────────────────────
@@ -149,8 +167,8 @@ async function fetchLiveCached(
     if (ageMs < LIVE_TTL_SEC * 1000) {
       const ageSec = Math.ceil(ageMs / 1000);
       console.log(formatLog(`[LIVE CACHE] hit  | live-matches | KV age ${ageSec}s`));
-      l1Set(KV_KEY, kvEntry.matches); // warm L1 for subsequent requests in this instance
-      return kvEntry.matches;
+      l1Set(KV_KEY, kvEntry.matches, kvEntry.fetchedAt); // warm L1 for subsequent requests in this instance
+      return { matches: kvEntry.matches, fetchedAt: kvEntry.fetchedAt };
     }
     // KV entry exists but is stale — fetch fresh
     console.log(formatLog(`[LIVE CACHE] stale KV entry for live-matches — fetching fresh`));
@@ -161,13 +179,14 @@ async function fetchLiveCached(
 
   try {
     const { matches } = await fetcher();
+    const fetchedAt = Date.now();
 
-    l1Set(KV_KEY, matches);
+    l1Set(KV_KEY, matches, fetchedAt);
     kvSet(KV_KEY, matches);
     kvSetDR(DR_KEY, matches); // update disaster-recovery key on every successful fetch
     console.log(formatLog(`[LIVE CACHE] set  | live-matches | ttl=${LIVE_TTL_SEC}s | count=${matches.length}`));
 
-    return matches;
+    return { matches, fetchedAt };
 
   } catch (fetchErr) {
     // ── 4. Stale fallback — disaster-recovery key (7-day TTL) ───────────────
@@ -180,8 +199,9 @@ async function fetchLiveCached(
         if (dr) {
           const ageSec = Math.ceil((Date.now() - dr.fetchedAt) / 1000);
           console.warn(formatLog(`[API] FALLBACK live-matches | serving ${ageSec}s old disaster-recovery data | count=${dr.matches.length}`));
-          l1Set(KV_KEY, dr.matches); // warm L1 to avoid re-reading KV on next request
-          return dr.matches;
+          // DEP-0.1: keep the DR write time so this old copy is never treated as fresh.
+          l1Set(KV_KEY, dr.matches, dr.fetchedAt); // warm L1 to avoid re-reading KV on next request
+          return { matches: dr.matches, fetchedAt: dr.fetchedAt };
         }
       } catch (drErr) {
         console.error(formatLog(`[API] FALLBACK live-matches | disaster-recovery read failed: ${drErr instanceof Error ? drErr.message : String(drErr)}`));
@@ -191,7 +211,7 @@ async function fetchLiveCached(
     // Live match data is best-effort; an empty list renders "no live matches"
     // which is far better than an error page.
     console.warn(formatLog(`[STALE] EXPIRED live-matches | no stale data available — returning empty`));
-    return [];
+    return { matches: [], fetchedAt: null };
   }
 }
 
@@ -205,6 +225,13 @@ async function fetchLiveCached(
  *
  * @param fetcher  () => fetchDirect('/matches?status=IN_PLAY,PAUSED', TTL.LIVE)
  */
+/** DEP-0.1 (F3): as getCachedLiveMatches, plus the real fetch time of the data served. */
+export async function getCachedLiveMatchesWithMeta(
+  fetcher: () => Promise<{ matches: Match[] }>,
+): Promise<LiveFetchResult> {
+  return fetchLiveCachedWithMeta(fetcher);
+}
+
 export async function getCachedLiveMatches(
   fetcher: () => Promise<{ matches: Match[] }>,
 ): Promise<{ matches: Match[] }> {
@@ -260,7 +287,7 @@ export function getLiveCacheStats() {
       key,
       ageMs:     now - entry.fetchedAt,
       count:     entry.matches.length,
-      expiresIn: Math.max(0, LIVE_TTL_SEC * 1000 - (now - entry.fetchedAt)),
+      expiresIn: Math.max(0, LIVE_TTL_SEC * 1000 - (now - entry.cachedAt)),
     })),
   };
 }

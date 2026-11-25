@@ -22,6 +22,7 @@ import { kv } from '@vercel/kv';
 import type { Match } from './types';
 import { mergeMatches, byKickoff } from './football-day';
 import { isInProgress } from './data-status';
+import { authoritativeLiveIds } from './match-freshness';
 
 export const LIVE_MAIN_MAX_AGE_MS = 60_000;
 export const TODAY_DELAYED_MAX_MS = 20 * 60_000;
@@ -45,6 +46,8 @@ export interface HomeLiveResult {
   matches: Match[];
   /** fetchedAt (epoch ms) of the newest source used, or null. Real KV time — never invented. */
   asOfMs: number | null;
+  /** DEP-0.1 (F3): in-play ids from a fresh, valid live key (authoritative), else null. */
+  liveIds: Set<number> | null;
 }
 
 function entry(matches: unknown, fetchedAt: unknown): { matches: Match[]; at: number } | null {
@@ -67,19 +70,26 @@ export function resolveHomeLive(i: HomeLiveInputs, nowMs: number): HomeLiveResul
   if (today && age(today) <= TODAY_STALE_MAX_MS) used.push({ ...today, stale: age(today) > TODAY_DELAYED_MAX_MS });
   if (liveD && age(liveD) <= LIVE_DR_MAX_AGE_MS) used.push({ ...liveD, stale: true });
 
-  if (used.length === 0) return { status: 'UNAVAILABLE', matches: [], asOfMs: null };
+  if (used.length === 0) return { status: 'UNAVAILABLE', matches: [], asOfMs: null, liveIds: null };
+
+  // DEP-0.1 (F3): a fresh, valid live key is authoritative for WHICH matches are
+  // in play — an in-progress record from today's feed or the live DR copy whose
+  // id it does not list is not shown. Without one, the fallback rules apply.
+  const liveIds = authoritativeLiveIds(i.liveMain, nowMs);
 
   // Newer provider records win (FINISHED in a newer feed hides an older in-play copy).
   const merged = mergeMatches(...[...used].sort((a, b) => a.at - b.at).map((s) => s.matches));
-  const inPlay = merged.filter(isInProgress).sort(byKickoff);
+  const inPlay = merged
+    .filter((m) => isInProgress(m) && (!liveIds || liveIds.has(m.id)))
+    .sort(byKickoff);
   const asOfMs = Math.max(...used.map((s) => s.at));
   const anyFresh = used.some((s) => !s.stale);
 
   if (inPlay.length === 0) {
     // Only a source inside its DELAYED window can vouch that nothing is in play.
-    return anyFresh ? { status: 'EMPTY_VALID', matches: [], asOfMs } : { status: 'UNAVAILABLE', matches: [], asOfMs: null };
+    return anyFresh ? { status: 'EMPTY_VALID', matches: [], asOfMs, liveIds } : { status: 'UNAVAILABLE', matches: [], asOfMs: null, liveIds };
   }
-  return { status: anyFresh ? 'DELAYED' : 'STALE', matches: inPlay, asOfMs };
+  return { status: anyFresh ? 'DELAYED' : 'STALE', matches: inPlay, asOfMs, liveIds };
 }
 
 const KV_ENABLED = () =>

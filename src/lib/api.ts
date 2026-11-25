@@ -1,9 +1,9 @@
 import { cache } from 'react';
 import { Match, MatchDetail, HeadToHead, StandingTable, TeamDetail } from './types';
 import { withCache, TTL } from './cache';
-import { withKVCache, SWR, readKVOnly } from './kv-cache';
+import { withKVCache, SWR, readKVOnly, readKVOnlyWithMeta } from './kv-cache';
 import { recordAuditCall } from './api-audit';
-import { getCachedLiveMatches, getCachedWCLiveMatches } from './live-cache';
+import { getCachedLiveMatches, getCachedWCLiveMatches, getCachedLiveMatchesWithMeta, type LiveFetchResult } from './live-cache';
 import { providerManager } from './providers/manager';
 import { recordDataSource } from './data-source-tracker';
 import { getStaticWCGroupTables } from './wc-static-groups';
@@ -183,6 +183,13 @@ export function getTodayMatches(): Promise<{ matches: Match[] }> {
 export function getLiveMatches(): Promise<{ matches: Match[] }> {
   // Routes through providerManager → failover to api-football on FD outage.
   return getCachedLiveMatches(
+    () => providerManager.getLiveMatches(),
+  );
+}
+
+/** DEP-0.1 (F3): getLiveMatches plus the real fetch time of the data served. Same data path. */
+export function getLiveMatchesWithMeta(): Promise<LiveFetchResult> {
+  return getCachedLiveMatchesWithMeta(
     () => providerManager.getLiveMatches(),
   );
 }
@@ -636,21 +643,36 @@ export function getLiveMatchesCached(): Promise<{ matches: Match[] }> {
  * Falls back to empty (all-competition "today" has no static dataset).
  */
 export async function getTodayMatchesCached(): Promise<{ matches: Match[] }> {
-  const today = new Date().toISOString().split('T')[0];
+  const { matches } = await getTodayMatchesCachedWithMeta();
+  return { matches };
+}
+
+/**
+ * DEP-0.1 (F2): today's feed plus the served entry's tier (main / dr / miss)
+ * and real KV fetch time, so pages can stop presenting old in-play records as
+ * current. Same KV reads as before; a miss stays distinguishable from an
+ * empty list (tier 'miss').
+ */
+export async function getTodayMatchesCachedWithMeta(
+  now: Date = new Date(),
+): Promise<{ matches: Match[]; tier: 'main' | 'dr' | 'miss'; fetchedAt: number | null }> {
+  const today = now.toISOString().split('T')[0];
   const key   = `/matches?dateFrom=${today}&dateTo=${today}`;
   try {
-    const data = await withCache(key, TTL.MATCH, async () => {
-      const inner = await readKVOnly<{ matches: Match[] }>(key);
-      if (inner) return inner;
+    const data = await withCache(`${key}#meta`, TTL.MATCH, async () => {
+      const inner = await readKVOnlyWithMeta<{ matches: Match[] }>(key);
+      if (inner && Array.isArray(inner.data?.matches)) {
+        return { matches: inner.data.matches, tier: inner.tier, fetchedAt: inner.fetchedAt };
+      }
       // No static fallback for cross-competition today view — return empty
       // (cron will populate this on next run via refreshEndpoint)
       console.warn('[API] getTodayMatchesCached: KV miss, returning empty');
-      return { matches: [] };
+      return { matches: [] as Match[], tier: 'miss' as const, fetchedAt: null };
     });
     // DATA-2: snapshot-authoritative state
-    return { matches: await overlayMatchStates(data.matches) };
+    return { ...data, matches: await overlayMatchStates(data.matches) };
   } catch {
-    return { matches: [] };
+    return { matches: [], tier: 'miss', fetchedAt: null };
   }
 }
 

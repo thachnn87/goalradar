@@ -57,12 +57,12 @@ describe('resolveHomeLive', () => {
   test('live DR is used only when recent, and only as STALE', () => {
     expect(resolveHomeLive({ ...none, liveDr: live([m(6, 'IN_PLAY')], LIVE_DR_MAX_AGE_MS - 1000) }, NOW).status).toBe('STALE');
     expect(resolveHomeLive({ ...none, liveDr: live([m(6, 'IN_PLAY')], 3 * 24 * 3600_000) }, NOW))
-      .toEqual({ status: 'UNAVAILABLE', matches: [], asOfMs: null });
+      .toEqual({ status: 'UNAVAILABLE', matches: [], asOfMs: null, liveIds: null });
   });
 
   test('data older than every window is never shown as in play', () => {
     const r = resolveHomeLive({ ...none, todayMain: today([m(3, 'IN_PLAY')], TODAY_STALE_MAX_MS + 1) }, NOW);
-    expect(r).toEqual({ status: 'UNAVAILABLE', matches: [], asOfMs: null });
+    expect(r).toEqual({ status: 'UNAVAILABLE', matches: [], asOfMs: null, liveIds: null });
   });
 
   test('a newer FINISHED record in today feed hides an older in-play copy from live DR', () => {

@@ -11,10 +11,11 @@ import { permanentRedirect } from 'next/navigation';
 import { getMatchPool } from '@/lib/football-view';
 import {
   isoDay, matchDay, parseDayParam, longDayLabel, dayLabel,
-  parseStatusFilter, applyStatusFilter, applyTeamFilter, STATUS_FILTERS,
+  parseStatusFilter, applyStatusFilter, applyTeamFilter, STATUS_FILTERS, shiftDay,
 } from '@/lib/football-day';
 import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
 import { resolveMatchListState } from '@/lib/data-status';
+import { lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Breadcrumb from '@/components/Breadcrumb';
 import { PageHeader } from '@/components/ui/Section';
 import DateNav from '@/components/ui/DateNav';
@@ -22,6 +23,7 @@ import FilterBar, { withParams } from '@/components/ui/FilterBar';
 import MatchListByCompetition from '@/components/ui/MatchList';
 import StateMessage from '@/components/ui/StateMessage';
 import FreshnessNote from '@/components/ui/FreshnessNote';
+import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 import TimezoneSelector from '@/components/TimezoneSelector';
 
 export const revalidate = 300;
@@ -57,7 +59,14 @@ export default async function FixturesPage({ searchParams }: { searchParams: SP 
 
   const pool = await getMatchPool(now);
   const dayMatches = pool.matches.filter((m) => matchDay(m) === date);
-  const filtered = applyTeamFilter(applyStatusFilter(applyCompetitionFilter(dayMatches, competition), status), team);
+  // DEP-0.1 (F2): in-progress records from a today feed older than 45 min (or of
+  // unknown age) are shown as "Last known", not "In play", and are not counted
+  // by the In play filter.
+  const lastKnownIds = lastKnownInPlayIds(dayMatches, { today: pool.today, todayInProgressIds: pool.todayInProgressIds, liveIds: null });
+  const statusFiltered = applyStatusFilter(applyCompetitionFilter(dayMatches, competition), status)
+    .filter((m) => status !== 'live' || !lastKnownIds.has(m.id));
+  const filtered = applyTeamFilter(statusFiltered, team);
+  const todayState = date === today ? resolveTodayListState(dayMatches, pool.today, lastKnownIds) : null;
 
   const inWindow = date === today || (date >= pool.windowStart && (pool.windowEnd ? date <= pool.windowEnd : date <= today));
   const state = resolveMatchListState(dayMatches, { inWindow: inWindow || dayMatches.length > 0 });
@@ -95,9 +104,9 @@ export default async function FixturesPage({ searchParams }: { searchParams: SP 
 
       {filtered.length > 0 ? (
         <>
-          <MatchListByCompetition matches={filtered} nowMs={nowMs} headingLevel={2} />
+          <MatchListByCompetition matches={filtered} nowMs={nowMs} headingLevel={2} lastKnownIds={lastKnownIds} />
           <p className="text-xs text-gr-subtle">Match days follow UTC. Kick-off times show UTC and your local time.</p>
-          <FreshnessNote state={state} />
+          {todayState ? <TodayFeedNotice state={todayState} /> : <FreshnessNote state={state} />}
         </>
       ) : dayMatches.length > 0 ? (
         <StateMessage title="No matches match these filters"
@@ -106,6 +115,10 @@ export default async function FixturesPage({ searchParams }: { searchParams: SP 
         <StateMessage title="We don't hold fixture data for this date"
           body="GoalRadar keeps recent results and the upcoming schedule we receive from our data provider. This date is outside that window."
           actions={[{ href: '/fixtures', label: "Today's fixtures" }, { href: '/results', label: 'Recent results' }]} />
+      ) : todayState?.status === 'EMPTY_VALID' ? (
+        <StateMessage title="No matches today"
+          body="There are no matches today in the competitions we track."
+          actions={[{ href: withParams('/fixtures', { date: shiftDay(today, 1) }), label: "Tomorrow's fixtures" }, { href: '/results', label: 'Recent results' }]} />
       ) : (
         <StateMessage title={`No matches found for ${date === today ? 'today' : longDayLabel(date)}`}
           body="We couldn't find matches for this date in the competitions we track. If you expected games, the data may still be updating."

@@ -6,14 +6,18 @@
  * Client refresh uses the existing LiveRefresher (router.refresh on the
  * RUNTIME_POLL_INTERVAL), which re-reads the cache — it never calls a provider
  * directly. In-progress matches are labelled "In play" with a delay notice.
+ *
+ * DEP-0.1 (F2/F3): a fresh (≤ 60 s) live feed is authoritative for which
+ * matches are in play; without one, today's feed may vouch only while it is
+ * ≤ 45 min old. Other in-progress records are listed as "Last known".
  */
 import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 
-import { getLiveBoardFeed, getTodayFeed } from '@/lib/football-view';
+import { getLiveBoardFeed, getTodayFeedWithState } from '@/lib/football-view';
 import { mergeMatches, bucketMatches, isoDay, matchDay } from '@/lib/football-day';
 import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
-import { resolveMatchListState } from '@/lib/data-status';
+import { authoritativeLiveIds, lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Breadcrumb from '@/components/Breadcrumb';
 import LiveRefresher from '@/components/LiveRefresher';
 import SnapshotPrewarmHints from '@/components/SnapshotPrewarmHints';
@@ -22,7 +26,7 @@ import Section from '@/components/ui/Section';
 import FilterBar, { withParams } from '@/components/ui/FilterBar';
 import MatchListByCompetition from '@/components/ui/MatchList';
 import StateMessage from '@/components/ui/StateMessage';
-import FreshnessNote from '@/components/ui/FreshnessNote';
+import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 
 export const revalidate = 30;
 
@@ -52,14 +56,22 @@ export default async function LivePage({ searchParams }: { searchParams: SP }) {
   const nowMs = now.getTime();
   const today = isoDay(now);
 
-  const [{ matches: liveFeed, error }, todayFeed] = await Promise.all([getLiveBoardFeed(), getTodayFeed()]);
-  const all = mergeMatches(todayFeed, liveFeed).filter(
+  const [{ matches: liveFeed, fetchedAt: liveFetchedAt, error }, todayFeed] = await Promise.all([getLiveBoardFeed(), getTodayFeedWithState(now)]);
+  const all = mergeMatches(todayFeed.matches, liveFeed).filter(
     (m) => matchDay(m) === today || m.status === 'IN_PLAY' || m.status === 'PAUSED',
   );
   const shown = applyCompetitionFilter(all, competition);
+  const liveIds = error ? null : authoritativeLiveIds({ matches: liveFeed, fetchedAt: liveFetchedAt }, nowMs);
+  const lastKnownIds = lastKnownInPlayIds(shown, { today: todayFeed.state, todayInProgressIds: todayFeed.inProgressIds, liveIds });
   const b = bucketMatches(shown);
-  const inProgress = [...b.live, ...b.halftime];
-  const state = resolveMatchListState(shown);
+  const current = (ms: typeof shown) => ms.filter((m) => !lastKnownIds.has(m.id));
+  const live = current(b.live);
+  const halftime = current(b.halftime);
+  const lastKnown = [...b.live, ...b.halftime].filter((m) => lastKnownIds.has(m.id));
+  const inProgress = [...live, ...halftime];
+  const state = resolveTodayListState(shown, todayFeed.state, lastKnownIds);
+  // "Nothing in play" needs a source that can vouch: a fresh live feed or a current today feed.
+  const canVouchEmpty = liveIds !== null || todayFeed.state.freshness === 'CURRENT';
 
   const options = competitionOptions(all).map((o) => ({
     ...o, href: withParams('/live', { competition: o.value === 'all' ? undefined : o.value }),
@@ -81,8 +93,12 @@ export default async function LivePage({ searchParams }: { searchParams: SP }) {
       ) : (
         <>
           <Section id="inplay-h" title={`In play${inProgress.length ? ` (${inProgress.length})` : ''}`}>
-            {b.live.length > 0 ? (
-              <MatchListByCompetition matches={b.live} nowMs={nowMs} />
+            {live.length > 0 ? (
+              <MatchListByCompetition matches={live} nowMs={nowMs} />
+            ) : !canVouchEmpty ? (
+              <StateMessage compact tone="warn" title="We can't confirm which matches are in play right now"
+                body="Our live data isn't current. Please check back shortly."
+                actions={[{ href: '/fixtures?date=' + today, label: "Today's fixtures" }]} />
             ) : (
               <StateMessage compact title="No matches in play right now"
                 body={b.upcoming.length ? 'The next kick-offs are listed below.' : undefined}
@@ -90,9 +106,15 @@ export default async function LivePage({ searchParams }: { searchParams: SP }) {
             )}
           </Section>
 
-          {b.halftime.length > 0 && (
-            <Section id="ht-h" title={`Half-time (${b.halftime.length})`}>
-              <MatchListByCompetition matches={b.halftime} nowMs={nowMs} />
+          {halftime.length > 0 && (
+            <Section id="ht-h" title={`Half-time (${halftime.length})`}>
+              <MatchListByCompetition matches={halftime} nowMs={nowMs} />
+            </Section>
+          )}
+
+          {lastKnown.length > 0 && (
+            <Section id="lk-h" title={`Last known — awaiting update (${lastKnown.length})`}>
+              <MatchListByCompetition matches={lastKnown} nowMs={nowMs} lastKnownIds={lastKnownIds} />
             </Section>
           )}
 
@@ -114,7 +136,7 @@ export default async function LivePage({ searchParams }: { searchParams: SP }) {
             </Section>
           )}
 
-          <FreshnessNote state={state} delayedNotice />
+          <TodayFeedNotice state={state} />
         </>
       )}
     </div>
