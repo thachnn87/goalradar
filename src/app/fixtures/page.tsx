@@ -6,7 +6,7 @@
  * Data: existing page-safe feeds only (football-view.getMatchPool).
  */
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 import { getMatchPool } from '@/lib/football-view';
 import {
@@ -46,7 +46,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
 export default async function FixturesPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const competition = parseCompetitionParam(sp.competition);
-  if (competition === 'WC') redirect('/world-cup-2026-schedule');
+  if (competition === 'WC') permanentRedirect('/world-cup-2026-schedule');
 
   const now = new Date();
   const nowMs = now.getTime();

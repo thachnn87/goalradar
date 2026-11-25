@@ -4,7 +4,7 @@
  * ?date= narrows to one day; ?competition= filters. Page-safe data only.
  */
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 import { getMatchPool } from '@/lib/football-view';
 import { isoDay, matchDay, parseDayParam, shiftDay, dayLabel, longDayLabel } from '@/lib/football-day';
@@ -42,7 +42,7 @@ const RECENT_DAYS = 7;
 export default async function ResultsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const competition = parseCompetitionParam(sp.competition);
-  if (competition === 'WC') redirect('/world-cup-2026-results');
+  if (competition === 'WC') permanentRedirect('/world-cup-2026-results');
 
   const now = new Date();
   const nowMs = now.getTime();

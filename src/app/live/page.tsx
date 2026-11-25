@@ -8,7 +8,7 @@
  * directly. In-progress matches are labelled "In play" with a delay notice.
  */
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 import { getLiveBoardFeed, getTodayFeed } from '@/lib/football-view';
 import { mergeMatches, bucketMatches, isoDay, matchDay } from '@/lib/football-day';
@@ -46,7 +46,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
 export default async function LivePage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const competition = parseCompetitionParam(sp.competition);
-  if (competition === 'WC') redirect('/world-cup-2026-results');
+  if (competition === 'WC') permanentRedirect('/world-cup-2026-results');
 
   const now = new Date();
   const nowMs = now.getTime();
