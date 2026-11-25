@@ -300,11 +300,11 @@ export const providerManager = {
     );
   },
 
-  getResults(competition: string) {
+  getResults(competition: string, window?: { dateFrom: string; dateTo: string }) {
     return withFailover(
       `getResults(${competition})`,
-      () => PRIMARY.getResults(competition),
-      () => SECONDARY.getResults(competition),
+      () => PRIMARY.getResults(competition, window),
+      () => SECONDARY.getResults(competition, window),
     );
   },
 
@@ -332,11 +332,11 @@ export const providerManager = {
     );
   },
 
-  getTodayMatches() {
+  getTodayMatches(date?: string) {
     return withFailover(
       'getTodayMatches()',
-      () => PRIMARY.getTodayMatches(),
-      () => SECONDARY.getTodayMatches(),
+      () => PRIMARY.getTodayMatches(date),
+      () => SECONDARY.getTodayMatches(date),
     );
   },
 

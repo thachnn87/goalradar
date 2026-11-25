@@ -152,7 +152,7 @@ describe('A2 — recent / finished results dispatch', () => {
     pm.getResults.mockResolvedValue(everyStatus());
     const r = await refreshEndpoint(RECENT_KEY, 900, 1800, { caller: 'test' });
     expect(r.status).toBe('ok');
-    expect(pm.getResults).toHaveBeenCalledWith('PL');
+    expect(pm.getResults).toHaveBeenCalledWith('PL', { dateFrom: W.from, dateTo: W.to }); // DEP-0.1 F4: pinned to the key window
     expect(pm.getAllMatches).not.toHaveBeenCalled();
     expect(main(RECENT_KEY)?.data.matches.map((x) => x.status)).toEqual(['FINISHED']);
   });

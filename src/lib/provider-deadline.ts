@@ -47,7 +47,11 @@ export type RetryDecision =
   | { retry: false; waitMs: number; reason: 'wait_exceeds_cap' | 'exceeds_deadline' };
 
 export function retryDecision(waitMs: number, nowMs: number, deadlineMs: number | null): RetryDecision {
-  const w = Number.isFinite(waitMs) && waitMs > 0 ? waitMs : 0;
+  // DEP-0.1 (F6): a non-finite wait (an absurdly long Retry-After that parsed to
+  // Infinity, or NaN) exceeds the cap — it is never treated as 0, which would
+  // retry immediately. Negative finite waits still clamp to 0.
+  if (!Number.isFinite(waitMs)) return { retry: false, waitMs, reason: 'wait_exceeds_cap' };
+  const w = waitMs > 0 ? waitMs : 0;
   if (w > MAX_RETRY_WAIT_MS) return { retry: false, waitMs: w, reason: 'wait_exceeds_cap' };
   if (deadlineMs !== null && nowMs + w + RETRY_ATTEMPT_RESERVE_MS > deadlineMs) {
     return { retry: false, waitMs: w, reason: 'exceeds_deadline' };
@@ -58,13 +62,17 @@ export function retryDecision(waitMs: number, nowMs: number, deadlineMs: number 
 /**
  * Parse a Retry-After header into milliseconds.
  *   delta-seconds ("120", "0")  → seconds × 1000
+ *                                 (too large to represent → Infinity = "longer than any cap")
  *   HTTP-date                   → max(0, date − now)
  *   missing / invalid           → 60 000 (provider-safe default, unchanged)
  */
 export function parseRetryAfterMs(raw: string | null | undefined, nowMs: number = Date.now()): number {
   if (raw == null) return 60_000;
   const v = raw.trim();
-  if (/^\d+$/.test(v)) return parseInt(v, 10) * 1_000;
+  if (/^\d+$/.test(v)) {
+    const ms = Number(v) * 1_000;
+    return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+  }
   if (/[A-Za-z]/.test(v)) {
     const t = Date.parse(v);
     if (Number.isFinite(t)) return Math.max(0, t - nowMs);

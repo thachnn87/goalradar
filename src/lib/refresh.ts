@@ -185,7 +185,12 @@ export class WindowMismatchError extends Error {
  *                                                         F/T must equal the provider window
  *   /competitions/{C}/matches                           → getAllMatches(C)
  *   /matches?status=IN_PLAY,PAUSED                      → getLiveMatches()
- *   /matches?dateFrom=D&dateTo=D                        → getTodayMatches(); D must be today (UTC)
+ *   /matches?dateFrom=D&dateTo=D                        → getTodayMatches(D); D must be today (UTC)
+ *
+ * DEP-0.1 (F4): `nowMs` is the caller's single clock reading (the orchestrator
+ * derives the key from the same instant), and the key's own dates are passed
+ * to the provider, so the fetched date always equals the cache key's date —
+ * a payload for one UTC day can never be written under another day's key.
  *   /teams/{id}                                         → getTeam(id)
  *   (anything else)                                     → throws
  *
@@ -206,13 +211,13 @@ async function dispatchToProvider(endpoint: string, nowMs = Date.now()): Promise
     case 'recent': {
       const w = resultsWindow(nowMs);
       if (feed.dateFrom !== w.dateFrom || feed.dateTo !== w.dateTo) throw new WindowMismatchError(endpoint);
-      const data = await providerManager.getResults(c);
+      const data = await providerManager.getResults(c, { dateFrom: w.dateFrom, dateTo: w.dateTo });
       return isValidMatchList(data) ? onlyFinished(data) : data;
     }
     case 'all':       return providerManager.getAllMatches(c);
     case 'today': {
       if (feed.dateFrom !== new Date(nowMs).toISOString().slice(0, 10)) throw new WindowMismatchError(endpoint);
-      return providerManager.getTodayMatches();
+      return providerManager.getTodayMatches(feed.dateFrom);
     }
     default: break;
   }
@@ -249,7 +254,12 @@ export async function refreshEndpoint(
   endpoint: string,
   freshSec: number,
   staleSec: number,
-  options?: { minIntervalSec?: number; caller?: string },
+  options?: {
+    minIntervalSec?: number;
+    caller?: string;
+    /** DEP-0.1 (F4): the instant the caller derived a date-scoped key from (default: now). */
+    nowMs?: number;
+  },
 ): Promise<RefreshResult> {
   const start  = Date.now();
   const caller = options?.caller ?? 'cron';
@@ -305,7 +315,7 @@ export async function refreshEndpoint(
   try {
     // Route through ProviderManager so failover to api-football is active
     // when football-data.org is down. Endpoint → method mapping mirrors api.ts.
-    data = await dispatchToProvider(endpoint);
+    data = await dispatchToProvider(endpoint, options?.nowMs ?? Date.now());
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] FAIL  ${endpoint} | caller=${caller}: ${msg}${err instanceof ApiUnavailableError ? ' [both providers failed]' : ''}`);

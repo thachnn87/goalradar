@@ -175,10 +175,17 @@ type OrchestratorTask = {
  * ORCH-001 classification: WC-2026 is ARCHIVED and public WC surfaces are served
  * from the frozen dataset (wc-frozen gate), so the Phase C WC provider tasks are
  * non-critical. Exported so orchestrator-order tests can assert the invariants.
+ *
+ * DEP-0.1 (F4): date-scoped keys (today, WC recent window) are derived INSIDE
+ * each task, from one reading of `clock` taken when the task runs, and that
+ * same instant is handed to refreshEndpoint (which pins the provider query to
+ * the key's dates). A run that starts before UTC midnight and reaches the task
+ * after it refreshes the new day's key — never yesterday's payload under
+ * today's key, and no spurious window_mismatch failure. `clock` is injected
+ * (no global mutable clock); production passes Date.now.
  */
-export function buildTasks(): OrchestratorTask[] {
-  const today = new Date().toISOString().split('T')[0];
-  const from  = new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
+export function buildTasks(clock: () => number = Date.now): OrchestratorTask[] {
+  const day = (ms: number) => new Date(ms).toISOString().split('T')[0];
 
   // Shared standings task definition — identical shape for league and WC codes.
   // PERF-6: standings skip if already refreshed within 30 min.
@@ -208,12 +215,16 @@ export function buildTasks(): OrchestratorTask[] {
     {
       label:    'today-matches',
       critical: true,
-      run:      () => refreshEndpoint(
-        `/matches?dateFrom=${today}&dateTo=${today}`,
-        TODAY_FRESH_SEC,   // DEP-0 A1: was 60 s
-        TODAY_STALE_SEC,   // DEP-0 A1: was 120 s (shorter than the 15-min cadence)
-        { minIntervalSec: TODAY_MIN_INTERVAL_SEC, caller: CALLER },
-      ),
+      run:      () => {
+        const nowMs = clock();
+        const today = day(nowMs);
+        return refreshEndpoint(
+          `/matches?dateFrom=${today}&dateTo=${today}`,
+          TODAY_FRESH_SEC,   // DEP-0 A1: was 60 s
+          TODAY_STALE_SEC,   // DEP-0 A1: was 120 s (shorter than the 15-min cadence)
+          { minIntervalSec: TODAY_MIN_INTERVAL_SEC, caller: CALLER, nowMs },
+        );
+      },
     },
     // Writes to goalradar:live:matches (30 s TTL) — NOT handled by refreshEndpoint.
     // Live matches are NOT throttled — always refresh every run.
@@ -261,12 +272,15 @@ export function buildTasks(): OrchestratorTask[] {
     {
       label:    'wc-recent',
       critical: false,
-      run:      () => refreshEndpoint(
-        `/competitions/WC/matches?dateFrom=${from}&dateTo=${today}`,
-        FIXTURES_FRESH,
-        FIXTURES_STALE,
-        { minIntervalSec: WC_MIN_INTERVAL_SEC, caller: CALLER },
-      ),
+      run:      () => {
+        const nowMs = clock();
+        return refreshEndpoint(
+          `/competitions/WC/matches?dateFrom=${day(nowMs - 30 * 86_400_000)}&dateTo=${day(nowMs)}`,
+          FIXTURES_FRESH,
+          FIXTURES_STALE,
+          { minIntervalSec: WC_MIN_INTERVAL_SEC, caller: CALLER, nowMs },
+        );
+      },
     },
     standingsTask('WC', false),
   ];

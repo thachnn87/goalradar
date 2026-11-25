@@ -200,9 +200,9 @@ export class FootballDataProvider implements MatchProvider {
     return fetchRaw(`/competitions/${competition}/matches?status=SCHEDULED,TIMED`);
   }
 
-  getResults(competition: string): Promise<{ matches: Match[] }> {
-    const today = new Date().toISOString().split('T')[0];
-    const from  = new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
+  getResults(competition: string, window?: { dateFrom: string; dateTo: string }): Promise<{ matches: Match[] }> {
+    const today = window?.dateTo   ?? new Date().toISOString().split('T')[0];
+    const from  = window?.dateFrom ?? new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
     return fetchRaw(`/competitions/${competition}/matches?dateFrom=${from}&dateTo=${today}`);
   }
 
@@ -221,8 +221,8 @@ export class FootballDataProvider implements MatchProvider {
     return fetchRaw(`/competitions/${competition}/matches`);
   }
 
-  getTodayMatches(): Promise<{ matches: Match[] }> {
-    const today = new Date().toISOString().split('T')[0];
+  getTodayMatches(date?: string): Promise<{ matches: Match[] }> {
+    const today = date ?? new Date().toISOString().split('T')[0];
     return fetchRaw(`/matches?dateFrom=${today}&dateTo=${today}`);
   }
 

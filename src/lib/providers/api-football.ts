@@ -459,10 +459,10 @@ export class ApiFootballProvider implements MatchProvider {
     return { matches, resultSet: { count: matches.length } };
   }
 
-  async getResults(competition: string): Promise<{ matches: Match[] }> {
+  async getResults(competition: string, window?: { dateFrom: string; dateTo: string }): Promise<{ matches: Match[] }> {
     const { leagueId, season } = leagueFor(competition);
-    const from  = new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
-    const today = new Date().toISOString().split('T')[0];
+    const from  = window?.dateFrom ?? new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
+    const today = window?.dateTo   ?? new Date().toISOString().split('T')[0];
     const res = await fetchRaw<AFFixtureItem[]>(
       `/fixtures?league=${leagueId}&season=${season}&status=FT-AET-PEN&from=${from}&to=${today}`,
     );
@@ -496,8 +496,8 @@ export class ApiFootballProvider implements MatchProvider {
     return { matches: (res.response as AFFixtureItem[]).map(normaliseMatch) };
   }
 
-  async getTodayMatches(): Promise<{ matches: Match[] }> {
-    const today = new Date().toISOString().split('T')[0];
+  async getTodayMatches(date?: string): Promise<{ matches: Match[] }> {
+    const today = date ?? new Date().toISOString().split('T')[0];
     const res   = await fetchRaw<AFFixtureItem[]>(`/fixtures?date=${today}`);
     return { matches: (res.response as AFFixtureItem[]).map(normaliseMatch) };
   }
