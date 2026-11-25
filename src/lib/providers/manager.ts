@@ -30,7 +30,7 @@
 
 import { FootballDataProvider } from './football-data';
 import { ApiFootballProvider }  from './api-football';
-import { ApiUnavailableError }  from '@/lib/errors';
+import { ApiUnavailableError, SeasonUnverifiedError }  from '@/lib/errors';
 import type {
   MatchProvider,
   ProviderName,
@@ -258,6 +258,17 @@ async function withFailover<T>(
       console.error(formatLog(
         `[FAILOVER] api-football also failed | endpoint: ${endpoint} | err: ${secondaryErr instanceof Error ? secondaryErr.message : String(secondaryErr)}`,
       ));
+
+      // DEP-0 A3: the secondary refused because it cannot prove it would query
+      // the current season. That is "no fallback available", not a new failure:
+      // surface the PRIMARY error so callers classify the real cause (timeout,
+      // 429, 5xx …) and keep their existing cached data.
+      if (secondaryErr instanceof SeasonUnverifiedError) {
+        console.warn(formatLog(
+          `[FAILOVER] api-football season not verified — fallback skipped, keeping primary error | endpoint: ${endpoint}`,
+        ));
+        throw primaryErr;
+      }
 
       // Both providers failed — throw the secondary error as the final result.
       throw secondaryErr;

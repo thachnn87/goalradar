@@ -27,7 +27,7 @@ import type {
   Competition, Team, Score,
   HeadToHead, TeamDetail,
 } from '@/lib/types';
-import { NotFoundError, ApiUnavailableError } from '@/lib/errors';
+import { NotFoundError, SeasonUnverifiedError, ApiUnavailableError } from '@/lib/errors';
 import type { MatchProvider } from './types';
 
 const BASE_URL   = 'https://v3.football.api-sports.io';
@@ -38,22 +38,62 @@ const TIMEOUT_MS  = 10_000;
 // Competition code → api-football league/season mapping
 // ---------------------------------------------------------------------------
 
-interface LeagueSeason { leagueId: number; season: number }
+/**
+ * DEP-0 A3 — season protection.
+ *
+ * api-football season ids are the START year of a season (2025 = 2025/26 for
+ * European leagues) and must match the competition's CURRENT season. The
+ * previous map hard-coded 2025 for every league; on 2026-11-25 that is last
+ * season, so a failover could serve (and the cron would persist) 2025/26
+ * standings, or an empty/last-season fixture list, as current data.
+ *
+ * Rules:
+ *   - `fixedSeason` — competitions whose cache keys mean ONE specific edition
+ *     (WC = the 2026 tournament). Always valid.
+ *   - `verified` — a season id is used only inside an explicit, reviewed
+ *     [validFrom, validTo] window (inclusive, UTC days). Outside it, every
+ *     season-scoped call (standings, fixtures, results, all matches) throws
+ *     SeasonUnverifiedError; the manager then keeps the primary provider's
+ *     error and callers keep their cached data (fail closed).
+ *   - Never derive the season from the calendar year.
+ *
+ * Re-enabling a league: add `verified: { season, validFrom, validTo }` only
+ * after confirming the id against api-football (`/leagues?id=<leagueId>&current=true`)
+ * on an isolated preview environment, and add a test for the new window.
+ * Season-independent calls (live, today, match detail, team) are unaffected.
+ */
+interface SeasonWindow { season: number; validFrom: string; validTo: string }
+interface LeagueSeasonConfig {
+  leagueId:     number;
+  fixedSeason?: number;
+  verified?:    SeasonWindow;
+  /** Previous unverified value, kept for audit only — never used. */
+  legacySeason?: number;
+}
 
-const COMPETITION_MAP: Record<string, LeagueSeason> = {
-  WC:  { leagueId: 1,   season: 2026 },
-  PL:  { leagueId: 39,  season: 2025 },
-  PD:  { leagueId: 140, season: 2025 },
-  BL1: { leagueId: 78,  season: 2025 },
-  SA:  { leagueId: 135, season: 2025 },
-  FL1: { leagueId: 61,  season: 2025 },
-  CL:  { leagueId: 2,   season: 2025 },
+export const API_FOOTBALL_SEASONS: Readonly<Record<string, LeagueSeasonConfig>> = {
+  WC:  { leagueId: 1,   fixedSeason: 2026 },
+  PL:  { leagueId: 39,  legacySeason: 2025 },
+  PD:  { leagueId: 140, legacySeason: 2025 },
+  BL1: { leagueId: 78,  legacySeason: 2025 },
+  SA:  { leagueId: 135, legacySeason: 2025 },
+  FL1: { leagueId: 61,  legacySeason: 2025 },
+  CL:  { leagueId: 2,   legacySeason: 2025 },
 };
 
-function leagueFor(competition: string): LeagueSeason {
-  const mapping = COMPETITION_MAP[competition];
-  if (!mapping) throw new Error(`ApiFootballProvider: unknown competition code "${competition}"`);
-  return mapping;
+/** Resolve the api-football league + season for a season-scoped call, or throw. */
+export function leagueFor(
+  competition: string,
+  nowMs: number = Date.now(),
+  config: Readonly<Record<string, LeagueSeasonConfig>> = API_FOOTBALL_SEASONS,
+): { leagueId: number; season: number } {
+  const c = config[competition];
+  if (!c) throw new Error(`ApiFootballProvider: unknown competition code "${competition}"`);
+  if (c.fixedSeason !== undefined) return { leagueId: c.leagueId, season: c.fixedSeason };
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const v = c.verified;
+  if (v && day >= v.validFrom && day <= v.validTo) return { leagueId: c.leagueId, season: v.season };
+  throw new SeasonUnverifiedError('api-football', competition);
 }
 
 // ---------------------------------------------------------------------------
@@ -102,7 +142,7 @@ function normaliseCompetition(league: AFLeague): Competition {
   return {
     id:     league.id,
     name:   league.name,
-    code:   Object.keys(COMPETITION_MAP).find((k) => COMPETITION_MAP[k].leagueId === league.id) ?? '',
+    code:   Object.keys(API_FOOTBALL_SEASONS).find((k) => API_FOOTBALL_SEASONS[k].leagueId === league.id) ?? '',
     type:   'CUP',
     emblem: league.logo ?? '',
     area:   { id: 0, name: league.country ?? '', code: '', flag: null },
