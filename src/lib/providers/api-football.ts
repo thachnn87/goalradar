@@ -156,7 +156,11 @@ function normaliseMatch(item: AFFixtureItem): Match {
     matchday,
     stage,
     group,
+    // api-football has no "last updated" field. The kick-off time is kept here
+    // only for backward compatibility of existing consumers; `provider` tells
+    // freshness code not to treat it as an update time (DEP-0 A4).
     lastUpdated: item.fixture.date,
+    provider:    'api-football',
     competition: normaliseCompetition(item.league),
     homeTeam:    normaliseTeam(item.teams.home),
     awayTeam:    normaliseTeam(item.teams.away),

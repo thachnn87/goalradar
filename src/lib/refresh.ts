@@ -11,15 +11,18 @@
 
 import { kv }                from '@vercel/kv';
 import { providerManager }  from './providers/manager';
-import { ApiUnavailableError, NotFoundError } from './errors';
+import { ApiUnavailableError, NotFoundError, SeasonUnverifiedError } from './errors';
 import { isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
+import {
+  classifyEndpoint, resultsWindow, isValidMatchList, onlyFinished,
+  shouldRejectEmpty, drTtlSec, standingsSeasonVerdict,
+} from './match-feed-policy';
 
 const KV_PREFIX  = 'goalradar:';
 
-// INC-STANDINGS-AVAILABILITY-002: 7-day last-known-good disaster-recovery
-// retention for standings — matches the live DR key (refreshLiveMatches) and
-// kv-cache.ts DISASTER_TTL_SECONDS. readKVOnly() already falls back MAIN -> DR.
-const STANDINGS_DR_TTL_SEC = 7 * 24 * 3_600;
+// INC-STANDINGS-AVAILABILITY-002 / DEP-0: last-known-good DR retention per feed
+// kind lives in match-feed-policy.ts drTtlSec() (standings 7 d, date-scoped
+// match feeds 26 h). readKVOnly() already falls back MAIN -> DR.
 
 /**
  * True when a provider standings payload has at least one non-empty TOTAL table
@@ -124,7 +127,11 @@ export type RefreshReason =
   | 'provider_http_error'      // 5xx / other 4xx
   | 'provider_unavailable'     // network / unknown provider failure
   | 'provider_not_found'       // HTTP 404
-  | 'invalid_payload'          // standings payload failed validation — not written
+  | 'invalid_payload'          // payload failed validation — not written (MAIN/DR kept)
+  | 'suspicious_empty'         // DEP-0: empty answer for a date window that already held matches — not written
+  | 'season_regression'        // DEP-0: standings from an older season than cached — not written
+  | 'season_unverified'        // DEP-0: season cannot be verified (provider or payload) — not written
+  | 'window_mismatch'          // DEP-0: key's date window differs from the provider query window
   | 'kv_write_failed'          // provider OK but MAIN KV write failed
   | 'exception';               // anything else (e.g. no provider mapping)
 
@@ -140,6 +147,8 @@ export interface RefreshResult {
 /** Map a provider-layer error to a stable RefreshReason. Pure. */
 export function classifyProviderError(err: unknown): RefreshReason {
   if (err instanceof NotFoundError) return 'provider_not_found';
+  if (err instanceof SeasonUnverifiedError) return 'season_unverified';
+  if (err instanceof WindowMismatchError) return 'window_mismatch';
   if (err instanceof ApiUnavailableError) {
     switch (err.reason) {
       case 'disabled':   return 'provider_forbidden';
@@ -156,49 +165,60 @@ export function classifyProviderError(err: unknown): RefreshReason {
 // Endpoint → ProviderManager method dispatch
 // ---------------------------------------------------------------------------
 
+/** DEP-0 A2: the cache key's date window does not match the provider query window. */
+export class WindowMismatchError extends Error {
+  constructor(endpoint: string) {
+    super(`[Refresh] date window of ${endpoint} does not match the provider query window`);
+    this.name = 'WindowMismatchError';
+  }
+}
+
 /**
- * Maps a football-data.org endpoint path to the correct providerManager
- * method so the refresh layer benefits from the same failover as page routes.
+ * Maps a football-data.org-shaped cache key to the providerManager method that
+ * returns exactly the data that key promises (DEP-0 A2), so the refresh layer
+ * gets the same failover as page routes.
  *
- * Matched patterns (longest-match order):
- *   /competitions/{code}/matches?status=SCHEDULED,TIMED  → getFixtures(code)
- *   /competitions/{code}/matches?status=FINISHED          → getResults(code)  ← best-effort
- *   /competitions/{code}/matches                          → getAllMatches(code)
- *   /competitions/{code}/standings                        → getStandings(code)
- *   /matches?status=IN_PLAY,PAUSED                        → getLiveMatches()
- *   /matches?dateFrom=…&dateTo=…                          → getTodayMatches()
- *   (fallback)                                            → throws Error
+ *   /competitions/{C}/standings                         → getStandings(C)
+ *   /competitions/{C}/matches?status=SCHEDULED,TIMED    → getFixtures(C)
+ *   /competitions/{C}/matches?status=FINISHED           → getAllMatches(C), FINISHED only
+ *   /competitions/{C}/matches?dateFrom=F&dateTo=T       → getResults(C), FINISHED only;
+ *                                                         F/T must equal the provider window
+ *   /competitions/{C}/matches                           → getAllMatches(C)
+ *   /matches?status=IN_PLAY,PAUSED                      → getLiveMatches()
+ *   /matches?dateFrom=D&dateTo=D                        → getTodayMatches(); D must be today (UTC)
+ *   /teams/{id}                                         → getTeam(id)
+ *   (anything else)                                     → throws
+ *
+ * Before DEP-0 the date-window key fell through to getAllMatches (whole season
+ * stored under a "last 30 days" key) and status=FINISHED went to getResults
+ * (a 30-day window of every status stored under a "finished" key).
  */
-async function dispatchToProvider(endpoint: string): Promise<unknown> {
-  // Standings
-  const standingsM = endpoint.match(/^\/competitions\/([^/]+)\/standings/);
-  if (standingsM) return providerManager.getStandings(standingsM[1]);
-
-  // Fixtures (scheduled/timed)
-  if (endpoint.includes('/matches') && endpoint.includes('SCHEDULED,TIMED')) {
-    const m = endpoint.match(/^\/competitions\/([^/]+)\/matches/);
-    if (m) return providerManager.getFixtures(m[1]);
+async function dispatchToProvider(endpoint: string, nowMs = Date.now()): Promise<unknown> {
+  const feed = classifyEndpoint(endpoint);
+  const c = feed.competition ?? '';
+  switch (feed.kind) {
+    case 'standings': return providerManager.getStandings(c);
+    case 'upcoming':  return providerManager.getFixtures(c);
+    case 'finished': {
+      const data = await providerManager.getAllMatches(c);
+      return isValidMatchList(data) ? onlyFinished(data) : data;
+    }
+    case 'recent': {
+      const w = resultsWindow(nowMs);
+      if (feed.dateFrom !== w.dateFrom || feed.dateTo !== w.dateTo) throw new WindowMismatchError(endpoint);
+      const data = await providerManager.getResults(c);
+      return isValidMatchList(data) ? onlyFinished(data) : data;
+    }
+    case 'all':       return providerManager.getAllMatches(c);
+    case 'today': {
+      if (feed.dateFrom !== new Date(nowMs).toISOString().slice(0, 10)) throw new WindowMismatchError(endpoint);
+      return providerManager.getTodayMatches();
+    }
+    default: break;
   }
-
-  // Finished results
-  if (endpoint.includes('/matches') && endpoint.includes('FINISHED')) {
-    const m = endpoint.match(/^\/competitions\/([^/]+)\/matches/);
-    if (m) return providerManager.getResults(m[1]);
-  }
-
-  // All competition matches (bracket / knockout)
-  const allMatchesM = endpoint.match(/^\/competitions\/([^/]+)\/matches(\?.*)?$/);
-  if (allMatchesM) return providerManager.getAllMatches(allMatchesM[1]);
 
   // Live matches
-  if (endpoint.includes('/matches') && endpoint.includes('IN_PLAY')) {
-    return providerManager.getLiveMatches();
-  }
-
-  // Today's matches
-  if (endpoint.includes('/matches') && endpoint.includes('dateFrom')) {
-    return providerManager.getTodayMatches();
-  }
+  if (/^\/matches\?status=IN_PLAY/.test(endpoint)) return providerManager.getLiveMatches();
 
   // Team detail
   const teamM = endpoint.match(/^\/teams\/(\d+)$/);
@@ -292,29 +312,62 @@ export async function refreshEndpoint(
     return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg, reason: classifyProviderError(err) };
   }
 
+  const feed        = classifyEndpoint(endpoint);
+  const isStandings = feed.kind === 'standings';
+  const isMatchList = feed.kind === 'today' || feed.kind === 'recent' || feed.kind === 'finished'
+    || feed.kind === 'upcoming' || feed.kind === 'all';
+  const reject = (reason: RefreshReason, error: string): RefreshResult => {
+    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | ${reason}: ${error} — MAIN/DR left intact | caller=${caller}`);
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error, reason };
+  };
+
   // INC-STANDINGS-AVAILABILITY-002: never persist a malformed/empty standings
   // payload. Leave the existing MAIN and DR last-known-good intact rather than
-  // overwriting them with garbage. Standings endpoints only; every other endpoint
-  // keeps its existing write behavior unchanged.
-  const isStandings = endpoint.endsWith('/standings');
-  if (isStandings && !standingsPayloadIsGood(data)) {
-    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | invalid/empty standings payload — MAIN/DR left intact | caller=${caller}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: 'invalid standings payload', reason: 'invalid_payload' };
+  // overwriting them with garbage.
+  if (isStandings && !standingsPayloadIsGood(data)) return reject('invalid_payload', 'invalid standings payload');
+  // DEP-0 A1/A2: the same protection for match-list feeds (provider error bodies,
+  // partial objects and non-array payloads are never written).
+  if (isMatchList && !isValidMatchList(data)) return reject('invalid_payload', 'invalid match-list payload');
+
+  // DEP-0: guards that need the currently cached MAIN + DR values. Read only
+  // when a guard can apply (standings; empty date-scoped match lists).
+  const needsExisting = isStandings
+    || ((feed.kind === 'today' || feed.kind === 'recent') && (data as { matches: unknown[] }).matches.length === 0);
+  if (needsExisting && KV_ENABLED) {
+    let existing: unknown[];
+    try {
+      const [main, dr] = await Promise.all([
+        kv.get<KVEntry<unknown>>(`${KV_PREFIX}${endpoint}`),
+        kv.get<KVEntry<unknown>>(`${KV_PREFIX}dr:${endpoint}`),
+      ]);
+      existing = [main?.data, dr?.data].filter((v) => v != null);
+    } catch (err) {
+      // Cannot see what is cached → cannot prove the write is safe → fail closed.
+      return reject(isStandings ? 'season_unverified' : 'suspicious_empty',
+        `existing entry unreadable: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (isStandings) {
+      const verdict = standingsSeasonVerdict(data, existing);
+      if (verdict !== 'ok') return reject(verdict, 'standings season older than, or not comparable with, cached data');
+    } else if (shouldRejectEmpty(feed.kind, data as { matches: unknown[] }, existing as Array<{ matches?: unknown[] }>)) {
+      return reject('suspicious_empty', 'empty answer for a date window that already holds matches');
+    }
   }
 
   const now        = Date.now();
   const freshUntil = now + freshSec * 1000;
   const entry: KVEntry<unknown> = { data, fetchedAt: now, freshUntil };
+  const drTtl      = drTtlSec(feed.kind);
 
   try {
     await kv.set(`${KV_PREFIX}${endpoint}`, entry, { ex: staleSec });
-    // INC-STANDINGS-AVAILABILITY-002: persist a 7-day last-known-good DR copy for
-    // standings (mirrors refreshLiveMatches). readKVOnly() falls back MAIN -> DR,
-    // so an expired MAIN during a provider/scheduler/rate-safe refresh gap no
-    // longer blanks a previously-healthy standings page. Fire-and-forget: a DR
-    // write failure must never fail the task or roll back the MAIN write.
-    if (isStandings) {
-      kv.set(`${KV_PREFIX}dr:${endpoint}`, entry, { ex: STANDINGS_DR_TTL_SEC })
+    // INC-STANDINGS-AVAILABILITY-002 (standings, 7 d) + DEP-0 A1 (today / recent
+    // date-scoped feeds, 26 h): persist a last-known-good DR copy. readKVOnly()
+    // falls back MAIN -> DR, so a refresh gap never blanks a healthy page. Only
+    // payloads that passed every guard above reach this point. Fire-and-forget:
+    // a DR write failure must never fail the task or roll back the MAIN write.
+    if (drTtl !== null) {
+      kv.set(`${KV_PREFIX}dr:${endpoint}`, entry, { ex: drTtl })
         .catch((err) => console.error(`[Refresh] DR-WRITE-FAIL ${endpoint}: ${err instanceof Error ? err.message : String(err)}`));
     }
   } catch (err) {

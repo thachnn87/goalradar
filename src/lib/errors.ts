@@ -13,6 +13,20 @@ export class NotFoundError extends Error {
   constructor() { super('Not found'); this.name = 'NotFoundError'; }
 }
 
+/**
+ * DEP-0 A3: a provider was asked for season-scoped data (standings, league
+ * fixtures/results) but the season it would use is not verified for the
+ * current date. Thrown instead of silently querying a possibly-wrong season.
+ * Deliberately NOT an ApiUnavailableError: it must never trigger failover and
+ * callers must keep their existing (valid) cached data.
+ */
+export class SeasonUnverifiedError extends Error {
+  constructor(public readonly provider: string, public readonly competition: string) {
+    super(`${provider}: season for ${competition} is not verified for the current date`);
+    this.name = 'SeasonUnverifiedError';
+  }
+}
+
 export class ApiUnavailableError extends Error {
   constructor(public readonly reason: 'http' | 'timeout' | 'rate_limit' | 'disabled' | 'unknown' = 'unknown') {
     super('Data temporarily unavailable');

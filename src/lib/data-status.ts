@@ -120,18 +120,26 @@ export function resolveStandingsState(
   return { status: 'AVAILABLE', reason: 'ok', lastUpdated: null };
 }
 
-/** Latest provider `lastUpdated` across matches (ISO), or null. */
-export function latestProviderUpdate(matches: readonly Pick<Match, 'lastUpdated'>[]): string | null {
-  let best: string | null = null;
+type TimedMatch = Pick<Match, 'lastUpdated'> & Partial<Pick<Match, 'provider'>>;
+
+/**
+ * The provider's own update time for a match, in ms, or NaN when there is none.
+ * api-football records carry the kick-off time in `lastUpdated` (DEP-0 A4), so
+ * they never yield an update time. Never fabricates a value.
+ */
+export function providerUpdateMs(m: TimedMatch): number {
+  if (m.provider === 'api-football') return NaN;
+  return m.lastUpdated ? Date.parse(m.lastUpdated) : NaN;
+}
+
+/** Latest provider update time across matches (ISO), or null. */
+export function latestProviderUpdate(matches: readonly TimedMatch[]): string | null {
   let bestMs = -Infinity;
   for (const m of matches) {
-    const ms = m.lastUpdated ? Date.parse(m.lastUpdated) : NaN;
-    if (Number.isFinite(ms) && ms > bestMs) {
-      bestMs = ms;
-      best = new Date(ms).toISOString();
-    }
+    const ms = providerUpdateMs(m);
+    if (Number.isFinite(ms) && ms > bestMs) bestMs = ms;
   }
-  return best;
+  return Number.isFinite(bestMs) ? new Date(bestMs).toISOString() : null;
 }
 
 /** In-play match not updated by the provider for this long is flagged. */
@@ -147,12 +155,11 @@ export function isInProgress(m: Pick<Match, 'status'>): boolean {
  * and STALE when the provider timestamp is older than LIVE_STALE_AFTER_MS.
  */
 export function resolveLiveMatchState(
-  m: Pick<Match, 'status' | 'lastUpdated'>,
+  m: Pick<Match, 'status'> & TimedMatch,
   nowMs: number,
 ): DisplayState {
-  const lastUpdated = m.lastUpdated && Number.isFinite(Date.parse(m.lastUpdated))
-    ? new Date(Date.parse(m.lastUpdated)).toISOString()
-    : null;
+  const ms = providerUpdateMs(m);
+  const lastUpdated = Number.isFinite(ms) ? new Date(ms).toISOString() : null;
   if (!isInProgress(m)) return { status: 'AVAILABLE', reason: 'ok', lastUpdated };
   if (lastUpdated && nowMs - Date.parse(lastUpdated) > LIVE_STALE_AFTER_MS) {
     return { status: 'STALE', reason: 'provider_timestamp_old', lastUpdated };
@@ -162,7 +169,7 @@ export function resolveLiveMatchState(
 
 /** Display state for a list of matches returned by a page-safe read. */
 export function resolveMatchListState(
-  matches: readonly Pick<Match, 'lastUpdated'>[],
+  matches: readonly TimedMatch[],
   opts: { inWindow?: boolean } = {},
 ): DisplayState {
   if (opts.inWindow === false) {

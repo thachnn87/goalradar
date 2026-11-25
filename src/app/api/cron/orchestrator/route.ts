@@ -121,6 +121,15 @@ const WC_MIN_INTERVAL_SEC        = 1_800; // 30 min
 const STANDINGS_MIN_INTERVAL_SEC = 1_800; // 30 min
 const TODAY_MIN_INTERVAL_SEC     =    55; // ~1 min
 
+// DEP-0 A1: today's cross-competition feed. The scheduler cadence is 15 min
+// (.github/workflows/orchestrator-cron.yml), so the previous 120 s KV TTL left
+// the key missing for ~13 of every 15 minutes. KV TTL now spans the cadence
+// plus two missed runs (3 × 15 min); "fresh" equals one cadence. A 26 h DR copy
+// is written by refreshEndpoint (match-feed-policy.ts drTtlSec('today')).
+export const TODAY_FEED_CADENCE_SEC = 900;                         // */15 cron
+export const TODAY_FRESH_SEC        = TODAY_FEED_CADENCE_SEC;      // 15 min
+export const TODAY_STALE_SEC        = TODAY_FEED_CADENCE_SEC * 3;  // 45 min KV TTL
+
 // ── Phase 4: Team detail constants ──────────────────────────────────────────
 // Team detail data (name, crest, venue, coach) rarely changes — 6 h TTL is safe.
 // Rate math: football-data.org ≤10 req/min (7 s/req enforced by rate limiter).
@@ -200,8 +209,8 @@ export function buildTasks(): OrchestratorTask[] {
       critical: true,
       run:      () => refreshEndpoint(
         `/matches?dateFrom=${today}&dateTo=${today}`,
-        60,    // fresh 60s (live page-level data)
-        120,   // stale 120s (matches SWR window)
+        TODAY_FRESH_SEC,   // DEP-0 A1: was 60 s
+        TODAY_STALE_SEC,   // DEP-0 A1: was 120 s (shorter than the 15-min cadence)
         { minIntervalSec: TODAY_MIN_INTERVAL_SEC, caller: CALLER },
       ),
     },

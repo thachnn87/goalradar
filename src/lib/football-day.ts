@@ -9,6 +9,7 @@
 
 import type { Match, MatchStatus } from './types';
 import { LEAGUES } from './leagues';
+import { providerUpdateMs } from './data-status';
 
 const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -71,8 +72,8 @@ export function mergeMatches(...lists: readonly (readonly Match[])[]): Match[] {
       if (!m || typeof m.id !== 'number') continue;
       const prev = byId.get(m.id);
       if (!prev) { byId.set(m.id, m); continue; }
-      const a = Date.parse(prev.lastUpdated ?? '');
-      const b = Date.parse(m.lastUpdated ?? '');
+      const a = providerUpdateMs(prev);
+      const b = providerUpdateMs(m);
       const newer = Number.isFinite(b) && (!Number.isFinite(a) || b > a);
       const sameTime = (Number.isFinite(a) && Number.isFinite(b) && a === b) || (!Number.isFinite(a) && !Number.isFinite(b));
       if (newer || (sameTime && STATUS_RANK[m.status] > STATUS_RANK[prev.status])) byId.set(m.id, m);
