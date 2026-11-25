@@ -66,6 +66,15 @@ export function leaguePath(league: Pick<League, 'slug'>, tab: LeagueTab = 'overv
 }
 
 /**
+ * Internal-link helper for any competition code found in match/team data:
+ * tracked leagues → League Center, WC → archive, anything else → /leagues.
+ * Use this instead of building /competition/{code} links (legacy route).
+ */
+export function competitionPath(code: string | null | undefined, tab: LeagueTab = 'overview'): string {
+  return legacyCompetitionDestination(code, tab) ?? '/leagues';
+}
+
+/**
  * Map a legacy competition code (e.g. /competition/PL, /standings?competition=PL)
  * to its new canonical path. Returns null for unknown codes; WC maps to the archive.
  */

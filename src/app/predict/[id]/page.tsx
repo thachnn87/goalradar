@@ -17,6 +17,7 @@
  * no API calls, deterministic).
  */
 
+import { competitionPath } from '@/lib/leagues';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -262,7 +263,7 @@ function MatchInfoStrip({ match }: { match: MatchDetail }) {
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 text-center space-y-3">
       <Link
-        href={`/competition/${match.competition?.code}`}
+        href={competitionPath(match.competition?.code)}
         className="text-xs text-gray-500 hover:text-white transition-colors uppercase tracking-wider font-medium"
       >
         {match.competition?.name}
@@ -830,7 +831,7 @@ function InternalLinks({ match }: { match: MatchDetail }) {
       icon:  '✈️',
     },
     ...(match.competition?.code
-      ? [{ href: `/competition/${match.competition.code}`, label: match.competition.name, icon: '🏆' }]
+      ? [{ href: competitionPath(match.competition.code), label: match.competition.name, icon: '🏆' }]
       : []),
     ...(isWC
       ? [
@@ -937,7 +938,7 @@ export default async function PredictionPage({ params }: Params) {
         { label: 'Home', href: '/' },
         {
           label: match.competition?.name ?? 'Football',
-          href:  match.competition?.code ? `/competition/${match.competition.code}` : '/standings',
+          href:  match.competition?.code ? competitionPath(match.competition.code) : '/standings',
         },
         { label: `${home} vs ${away} Prediction` },
       ];

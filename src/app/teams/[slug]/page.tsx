@@ -18,6 +18,7 @@
  * first request then serves from cache. Zero API calls at build time.
  */
 
+import { competitionPath } from '@/lib/leagues';
 import Link from 'next/link';
 import { permanentRedirect, notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -185,7 +186,7 @@ function TeamJsonLd({
             {
               '@type': 'SportsOrganization',
               name:    leagueName,
-              url:     `${BASE_URL}/competition/${leagueCode}`,
+              url:     `${BASE_URL}${competitionPath(leagueCode)}`,
             },
           ],
         }
@@ -198,7 +199,7 @@ function TeamJsonLd({
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
       ...(leagueName && leagueCode
-        ? [{ '@type': 'ListItem', position: 2, name: leagueName, item: `${BASE_URL}/competition/${leagueCode}` }]
+        ? [{ '@type': 'ListItem', position: 2, name: leagueName, item: `${BASE_URL}${competitionPath(leagueCode)}` }]
         : []),
       { '@type': 'ListItem', position: leagueName ? 3 : 2, name: team.name, item: canonicalUrl },
     ],
@@ -405,7 +406,7 @@ function RecentResultsCard({
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
       <SectionHeader action={
         leagueCode
-          ? <SectionLink href={`/competition/${leagueCode}`}>View all →</SectionLink>
+          ? <SectionLink href={competitionPath(leagueCode)}>View all →</SectionLink>
           : undefined
       }>Recent Results</SectionHeader>
 
@@ -480,7 +481,7 @@ function CompetitionLinksCard({
   leagueFlag: string;
 }) {
   const links = [
-    { href: `/competition/${leagueCode}`,         label: `${leagueFlag} ${leagueName}`, sub: 'Competition hub' },
+    { href: competitionPath(leagueCode),         label: `${leagueFlag} ${leagueName}`, sub: 'Competition hub' },
     { href: `/standings?competition=${leagueCode}`, label: 'League Table',             sub: 'Full standings' },
     { href: `/fixtures?competition=${leagueCode}`,  label: 'Fixtures',                 sub: 'All matches' },
   ];
@@ -638,7 +639,7 @@ export default async function TeamSlugPage({ params }: Params) {
           items={[
             { label: 'Home', href: '/' },
             leagueName
-              ? { label: leagueName, href: `/competition/${leagueCode}` }
+              ? { label: leagueName, href: competitionPath(leagueCode) }
               : { label: 'Leagues', href: '/standings' },
             { label: team.name },
           ]}
@@ -672,7 +673,7 @@ export default async function TeamSlugPage({ params }: Params) {
               )}
               {leagueName && leagueCode && (
                 <Link
-                  href={`/competition/${leagueCode}`}
+                  href={competitionPath(leagueCode)}
                   className="inline-block mt-2 text-sm text-gray-400 hover:text-white transition-colors"
                 >
                   {leagueFlag && <span className="mr-1">{leagueFlag}</span>}
@@ -814,7 +815,7 @@ export default async function TeamSlugPage({ params }: Params) {
               <Link href={`/standings?competition=${leagueCode}`} className="text-gray-500 hover:text-white transition-colors">
                 📊 {leagueName || 'League'} standings
               </Link>
-              <Link href={`/competition/${leagueCode}`} className="text-gray-500 hover:text-white transition-colors">
+              <Link href={competitionPath(leagueCode)} className="text-gray-500 hover:text-white transition-colors">
                 {leagueName || 'Competition'} hub →
               </Link>
             </>

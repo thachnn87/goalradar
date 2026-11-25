@@ -159,3 +159,14 @@ describe('match-day helpers', () => {
     expect(groupByCompetition([other, cl, pl]).map((g) => g.code)).toEqual(['PL', 'CL', 'DED']);
   });
 });
+
+describe('legacy competition link helper', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { competitionPath } = require('../leagues');
+  test('tracked → league center, WC → archive, unknown → /leagues', () => {
+    expect(competitionPath('PD')).toBe('/league/la-liga');
+    expect(competitionPath('WC')).toBe('/world-cup-2026');
+    expect(competitionPath('DED')).toBe('/leagues');
+    expect(competitionPath(undefined)).toBe('/leagues');
+  });
+});

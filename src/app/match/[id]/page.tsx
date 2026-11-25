@@ -1,3 +1,4 @@
+import { competitionPath } from '@/lib/leagues';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import React, { Suspense } from 'react';
@@ -333,7 +334,7 @@ function ScoreHero({ match, effectiveScore, isReliableScore = true, centerSlot }
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 sm:p-8">
       <div className="text-center mb-4">
         <Link
-          href={`/competition/${match.competition?.code}`}
+          href={competitionPath(match.competition?.code)}
           className="text-xs text-gray-500 uppercase tracking-wider font-medium hover:text-white transition-colors"
         >
           {match.competition?.name}
@@ -1001,7 +1002,7 @@ function buildBreadcrumb(match: MatchDetail): BreadcrumbItem[] {
     { label: 'Home',  href: '/' },
     {
       label: match.competition?.name ?? 'League',
-      href: match.competition?.code ? `/competition/${match.competition.code}` : '/standings',
+      href: match.competition?.code ? competitionPath(match.competition.code) : '/standings',
     },
     { label: matchLabel },
   ];
@@ -1122,7 +1123,7 @@ function CompetitionLinks({ match }: { match: MatchDetail }) {
         { href: homePath,  icon: '🔵', label: homeLabel, desc: 'Team page' },
         { href: awayPath,  icon: '🔴', label: awayLabel, desc: 'Team page' },
         ...(compCode
-          ? [{ href: `/competition/${compCode}`, icon: '📊', label: compName,    desc: 'Standings & fixtures' }]
+          ? [{ href: competitionPath(compCode), icon: '📊', label: compName,    desc: 'Standings & fixtures' }]
           : []
         ),
         { href: '/standings',  icon: '🏅', label: 'All Standings', desc: 'League tables' },
@@ -1565,7 +1566,7 @@ function ProjectedHero({ match }: { match: MatchDetail }) {
       {/* Stage header */}
       <div className="text-center mb-6">
         <Link
-          href={isWC ? '/world-cup-2026/bracket' : `/competition/${match.competition?.code}`}
+          href={isWC ? '/world-cup-2026/bracket' : competitionPath(match.competition?.code)}
           className="inline-flex items-center gap-1.5 text-xs text-yellow-400/80 uppercase tracking-wider font-semibold hover:text-yellow-400 transition-colors"
         >
           <span aria-hidden="true">🏆</span>
@@ -1640,7 +1641,7 @@ function CancelledHero({ match }: { match: MatchDetail }) {
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 sm:p-8">
       <div className="text-center mb-4">
         <Link
-          href={isWC ? '/world-cup-2026' : `/competition/${match.competition?.code}`}
+          href={isWC ? '/world-cup-2026' : competitionPath(match.competition?.code)}
           className="text-xs text-gray-500 uppercase tracking-wider font-medium hover:text-white transition-colors"
         >
           {isWC ? 'FIFA World Cup 2026' : (match.competition?.name ?? '')}
@@ -1894,7 +1895,7 @@ function JsonLd({ match, effectiveScore }: { match: MatchDetail; effectiveScore:
       '@type': 'Organization',
       name:    compName,
       url:     match.competition?.code
-                 ? `https://goalradar.org/competition/${match.competition.code}`
+                 ? `https://goalradar.org${competitionPath(match.competition.code)}`
                  : 'https://goalradar.org',
     },
   };
