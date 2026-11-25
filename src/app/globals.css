@@ -21,7 +21,7 @@
   --gr-border-strong: 51 65 85;
   --gr-text: 241 245 249;     /* #f1f5f9  primary text                 */
   --gr-muted: 148 163 184;    /* #94a3b8  secondary text (AA on bg)    */
-  --gr-subtle: 100 116 139;   /* #64748b  tertiary / meta              */
+  --gr-subtle: 125 140 163;   /* #7d8ca3  tertiary / meta (AA ≥ 5:1)    */
   --gr-accent: 34 197 94;     /* #22c55e  brand green                  */
   --gr-accent-strong: 74 222 128;
   --gr-accent-fg: 5 46 22;    /* text on accent fills                  */
@@ -40,9 +40,9 @@
   --gr-border-strong: 203 213 225;
   --gr-text: 15 23 42;
   --gr-muted: 71 85 105;
-  --gr-subtle: 100 116 139;
-  --gr-accent: 22 163 74;
-  --gr-accent-strong: 21 128 61;
+  --gr-subtle: 90 104 125;
+  --gr-accent: 21 128 61;
+  --gr-accent-strong: 22 101 52;
   --gr-accent-fg: 255 255 255;
   --gr-live: 220 38 38;
   --gr-warn: 180 83 9;
