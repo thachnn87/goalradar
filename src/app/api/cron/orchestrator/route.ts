@@ -37,6 +37,7 @@ import { readRateSafeFromKV, isRateSafeModeActive, getRateSafeState } from '@/li
 import { COMPETITIONS } from '@/lib/types';
 import { revalidateWCPaths, type RevalidationRecord } from '@/lib/revalidation';
 import { recordCronRun }                             from '@/lib/cron-recorder';
+import { enterProviderDeadline }                     from '@/lib/provider-deadline';
 import { writeAuthorityCache, type AuthorityCacheEnvelope } from '@/lib/authority-cache';
 import {
   acquireRunLock,
@@ -350,6 +351,9 @@ async function runOrchestrator(
   const L       = ORCHESTRATOR_LIMITS;
   const budget  = new RunBudget(L.maxDurationSec * 1_000, L.finaliseReserveMs);
   const started = budget.startedAt;
+  // DEP-0 B1: provider retries (Retry-After sleeps) in this run must finish
+  // before the run's safe deadline — never sleep past maxDuration.
+  enterProviderDeadline(budget.deadline);
   console.log(`[Cron] orchestrator started | runId=${lock.runId}`);
 
   // ── RATE-SAFE MODE: sync in-process flag from KV before any provider calls ─

@@ -29,6 +29,7 @@
  *     .reason: 'rate_limit' | 'disabled' | 'http' | 'timeout' | 'unknown'
  */
 
+import { parseRetryAfterMs, retryDecision, currentProviderDeadline } from '../provider-deadline';
 import type { Match, MatchDetail, StandingTable, HeadToHead, TeamDetail } from '@/lib/types';
 import { NotFoundError, ApiUnavailableError } from '@/lib/errors';
 import { footballDataLimiter } from '@/lib/rate-limiter';
@@ -56,15 +57,22 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-/** Returns the Retry-After value in **milliseconds**. Defaults to 60 000. */
-function parseRetryAfterMs(headers: Headers): number {
-  const raw = headers.get('retry-after');
-  if (!raw) return 60_000;
-  const sec = parseInt(raw, 10);
-  if (!isNaN(sec) && sec > 0) return sec * 1_000;
-  const date = Date.parse(raw);
-  if (!isNaN(date)) return Math.max(1_000, date - Date.now());
-  return 60_000;
+/** Retry-After in ms (strict delta-seconds or HTTP-date; default 60 s) — provider-deadline.ts. */
+function retryAfterMsOf(headers: Headers): number {
+  return parseRetryAfterMs(headers.get('retry-after'));
+}
+
+/**
+ * DEP-0 B1: may this attempt sleep `waitMs` and retry? Never sleeps past
+ * MAX_RETRY_WAIT_MS, nor past the caller's execution deadline (cron runs set
+ * one via enterProviderDeadline). Logs when a retry is abandoned.
+ */
+function mayRetry(endpoint: string, waitMs: number): boolean {
+  const d = retryDecision(waitMs, Date.now(), currentProviderDeadline());
+  if (!d.retry) {
+    console.warn(`[FD] RETRY-SKIPPED ${endpoint} | waitMs=${d.waitMs} | reason=${d.reason}`);
+  }
+  return d.retry;
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +113,7 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
         ` (attempt ${attempt}/${MAX_ATTEMPTS}):` +
         ` ${isTimeout ? `${TIMEOUT_MS / 1_000}s exceeded` : (err instanceof Error ? err.message : String(err))}`,
       );
-      if (attempt < MAX_ATTEMPTS) { await sleep(1_000); continue; }
+      if (attempt < MAX_ATTEMPTS && mayRetry(endpoint, 1_000)) { await sleep(1_000); continue; }
       // All attempts exhausted — open circuit breaker so no further requests queue.
       if (isTimeout) {
         const cbMs = timeoutCircuitMs();
@@ -143,7 +151,7 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
 
     // ── 429 — rate limited; respect Retry-After exactly ─────────────────────
     if (res.status === 429) {
-      const waitMs = parseRetryAfterMs(res.headers);
+      const waitMs = retryAfterMsOf(res.headers);
       console.warn(
         `[RETRY_AFTER] football-data | endpoint=${endpoint}` +
         ` | waitMs=${waitMs} | attempt=${attempt}/${MAX_ATTEMPTS}`,
@@ -152,7 +160,9 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
       // Retry-After window so the orchestrator stops hammering the API.
       enableRateSafeMode('rate_limit', waitMs);
       recordRetry();
-      if (attempt < MAX_ATTEMPTS) { await sleep(waitMs); continue; }
+      // DEP-0 B1: the rate-safe window above still covers the full Retry-After
+      // (clamped to 1 h by rate-safe.ts); only the in-process SLEEP is bounded.
+      if (attempt < MAX_ATTEMPTS && mayRetry(endpoint, waitMs)) { await sleep(waitMs); continue; }
       throw new ApiUnavailableError('rate_limit');
     }
 
@@ -162,7 +172,7 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
         `[FD] ${res.status} SERVER_ERROR ${endpoint}` +
         ` (attempt ${attempt}/${MAX_ATTEMPTS}): ${body.slice(0, 200)}`,
       );
-      if (attempt < MAX_ATTEMPTS) { await sleep(1_000); continue; }
+      if (attempt < MAX_ATTEMPTS && mayRetry(endpoint, 1_000)) { await sleep(1_000); continue; }
       throw new ApiUnavailableError('http');
     }
 

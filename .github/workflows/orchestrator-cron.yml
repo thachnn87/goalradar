@@ -35,6 +35,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # DEP-0 B2: only the outcome gate script is needed from the repository.
+      - name: Fetch outcome gate
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/cron-outcome-gate.cjs
+          sparse-checkout-cone-mode: false
+
       - name: Call orchestrator
         run: |
           if [ -z "${CRON_SECRET}" ]; then
@@ -44,9 +51,15 @@ jobs:
           code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
             --max-time 540 \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "https://www.goalradar.org/api/cron/orchestrator")
+            "https://www.goalradar.org/api/cron/orchestrator" || true)
           echo "HTTP ${code}"
-          cat /tmp/out.json
-          [ "${code}" = "200" ] || exit 1
+          cat /tmp/out.json 2>/dev/null || true
+          echo
+          # DEP-0 B2: pass/fail on the run OUTCOME, not the HTTP status.
+          # SUCCESS → pass · PARTIAL (non-critical only) → pass + warning ·
+          # PARTIAL with critical data not refreshed → fail · FAILED → fail ·
+          # SKIPPED lock_held → pass · SKIPPED lock_unavailable (503) → fail.
+          # Policy: scripts/cron-outcome-gate.cjs, docs/ORCHESTRATOR_DURABILITY.md.
+          node scripts/cron-outcome-gate.cjs "${code}" /tmp/out.json
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
