@@ -35,6 +35,7 @@ import type { Match }                           from '@/lib/types';
 import { recordCronRun, detectTriggerSource }   from '@/lib/cron-recorder';
 import { acquireRunLock, releaseRunLock, type RunLock } from '@/lib/cron-run-lock';
 import type { RunOutcome }                      from '@/lib/orchestrator-tasks';
+import { WC_2026_HISTORICAL_AVAILABLE }         from '@/lib/wc-frozen';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,16 @@ export async function GET(req: NextRequest) {
   if (!kvEnabled) {
     await recordCronRun('repair-enrichment', Date.now() - _start, 'error', triggerSource, { outcome: 'FAILED' });
     return respond({ error: 'KV not configured' }, 'FAILED', 503);
+  }
+
+  // ── DEP-0.1 (F1): archived tournament → nothing to repair ─────────────────
+  // While WC-2026 is served from the frozen dataset, archived match pages do
+  // not use enrichment snapshots, so the job does no KV reads and invalidates
+  // nothing. (Before DEP-0 the FINISHED feed was an empty 30-day window, so
+  // the job already checked 0 matches; since DEP-0 it holds all 104.)
+  if (WC_2026_HISTORICAL_AVAILABLE) {
+    await recordCronRun('repair-enrichment', Date.now() - _start, 'ok', triggerSource, { outcome: 'SUCCESS' });
+    return respond({ reason: 'wc_archived_frozen', checked: 0, repaired: 0 }, 'SUCCESS', 200);
   }
 
   // ── ORCH-001: run lock (fail-closed) ──────────────────────────────────────

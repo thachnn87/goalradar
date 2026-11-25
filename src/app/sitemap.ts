@@ -36,6 +36,7 @@ import {
   getStandingsCached       as getStandings,
 } from '@/lib/api';
 import { matchPath, predictPath, teamPath, slugify } from '@/lib/url';
+import { wcMatchSitemapEntries } from '@/lib/wc-seo-matches';
 import { WC_TEAM_SLUGS } from '@/lib/wc-teams';
 import { WC_WATCH_COUNTRY_SLUGS } from '@/lib/wc-watch-countries';
 import { WC_TV_COUNTRY_SLUGS } from '@/lib/wc-tv-countries';
@@ -477,11 +478,20 @@ function competitionSitemap(): MetadataRoute.Sitemap {
 
 async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
   const KV_KEY = 'goalradar:sitemap:matches';
+  // DEP-0.1 (F1): WC-2026 match URLs come from the frozen dataset (KV-free,
+  // stable), never from the dynamic recent/upcoming cache keys. They are
+  // listed first and are present even when every KV read fails.
+  const wcEntries: MetadataRoute.Sitemap = wcMatchSitemapEntries(BASE_URL);
+  const withWc = (dynamic: MetadataRoute.Sitemap): MetadataRoute.Sitemap => {
+    const wcUrls = new Set(wcEntries.map((e) => e.url));
+    return [...wcEntries, ...dynamic.filter((e) => !wcUrls.has(e.url))];
+  };
+  const dynamicComps = COMPETITIONS.filter((c) => c.code !== 'WC');
 
   try {
     const [recentResults, upcomingResults] = await Promise.all([
-      Promise.allSettled(COMPETITIONS.map((c) => getRecentMatches(c.code))),
-      Promise.allSettled(COMPETITIONS.map((c) => getUpcomingMatches(c.code))),
+      Promise.allSettled(dynamicComps.map((c) => getRecentMatches(c.code))),
+      Promise.allSettled(dynamicComps.map((c) => getUpcomingMatches(c.code))),
     ]);
 
     const allMatches = [
@@ -498,6 +508,7 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
     const entries: MetadataRoute.Sitemap = [];
 
     for (const match of allMatches) {
+      if (match.competition?.code === 'WC') continue; // WC comes from the frozen dataset
       if (seen.has(match.id)) continue;
       seen.add(match.id);
 
@@ -544,10 +555,10 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
 
-    // Seed the KV cache for future fallback use
+    // Seed the KV cache for future fallback use (dynamic league entries only)
     if (entries.length > 0) setCachedSitemap(KV_KEY, entries);
 
-    return entries;
+    return withWc(entries);
 
   } catch (err) {
     console.error(
@@ -556,10 +567,10 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
     const cached = await getCachedSitemap(KV_KEY);
     if (cached && cached.length > 0) {
       console.warn(`[SITEMAP] FALLBACK sitemap/4 | serving ${cached.length} cached match entries`);
-      return cached;
+      return withWc(cached);
     }
-    console.warn(`[SITEMAP] FALLBACK sitemap/4 | no cache available — returning empty`);
-    return [];
+    console.warn(`[SITEMAP] FALLBACK sitemap/4 | no cache available — WC archive entries only`);
+    return withWc([]);
   }
 }
 

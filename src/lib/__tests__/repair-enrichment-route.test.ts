@@ -9,6 +9,10 @@ jest.mock('@vercel/kv', () => {
 });
 jest.mock('@/lib/match-snapshot', () => ({ invalidateMatchSnapshot: jest.fn() }));
 jest.mock('@/lib/espn-id-map',    () => ({ espnEventKvKey: (id: string) => `goalradar:espn:event:${id}` }));
+// DEP-0.1: the frozen-archive gate is controllable so the existing tests keep
+// exercising the repair path (gate off) and one test covers the archived no-op.
+let mockWcFrozen = false;
+jest.mock('@/lib/wc-frozen', () => ({ get WC_2026_HISTORICAL_AVAILABLE() { return mockWcFrozen; } }));
 jest.mock('@/lib/cron-recorder',  () => ({
   recordCronRun:       jest.fn(async () => undefined),
   detectTriggerSource: jest.fn(() => 'github-actions'),
@@ -51,7 +55,19 @@ beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { jest.restoreAllMocks(); mockWcFrozen = false; });
+
+test('DEP-0.1: archived WC (frozen gate on) → SUCCESS no-op: no feed/snapshot reads, no invalidation, no lock', async () => {
+  mockWcFrozen = true;
+  const res  = await GET(req());
+  const body = await res.json();
+  expect(res.status).toBe(200);
+  expect(body).toMatchObject({ outcome: 'SUCCESS', reason: 'wc_archived_frozen', checked: 0, repaired: 0 });
+  expect(fakeKv.get).not.toHaveBeenCalled();
+  expect(fakeKv.set).not.toHaveBeenCalled();
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(recordMock).toHaveBeenCalledWith('repair-enrichment', expect.any(Number), 'ok', 'github-actions', { outcome: 'SUCCESS' });
+});
 
 test('maxDuration is 60 s (≤ scheduler curl --max-time 60) and the lock TTL outlives it', () => {
   expect(maxDuration).toBe(60);
