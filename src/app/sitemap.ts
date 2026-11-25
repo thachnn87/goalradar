@@ -22,6 +22,7 @@
  *     /competition/WC also removed — canonical authority is /world-cup-2026.
  */
 
+import { LEAGUES, LEAGUE_TABS, leaguePath } from '@/lib/leagues';
 import { MetadataRoute } from 'next';
 import { kv } from '@vercel/kv';
 import { COMPETITIONS } from '@/lib/types';
@@ -87,7 +88,9 @@ function setCachedSitemap(key: string, entries: MetadataRoute.Sitemap): void {
 const CRITICAL_URLS: MetadataRoute.Sitemap = [
   { url: BASE_URL,                          lastModified: new Date(), changeFrequency: 'daily',  priority: 1.0 },
   { url: `${BASE_URL}/world-cup-2026`,      lastModified: new Date(), changeFrequency: 'always', priority: 0.95 },
-  { url: `${BASE_URL}/schedule`,            lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/fixtures`,            lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/results`,             lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/leagues`,             lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
   { url: `${BASE_URL}/standings`,           lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
   { url: `${BASE_URL}/live`,                lastModified: new Date(), changeFrequency: 'always', priority: 0.9 },
 ];
@@ -160,9 +163,21 @@ function coreStaticSitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      url: `${BASE_URL}/schedule`,
+      url: `${BASE_URL}/fixtures`,
       lastModified: new Date(),
       changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}/results`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}/leagues`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
@@ -442,27 +457,18 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
 // ---------------------------------------------------------------------------
 
 function competitionSitemap(): MetadataRoute.Sitemap {
-  // League competitions only (WC hub is handled by sitemap/2)
-  const leagueComps = COMPETITIONS.filter((c) => c.code !== 'WC');
-
-  return [
-    // /competition/[code] — combined standings + fixtures + results per competition.
-    // SITEMAP-3: /competition/WC is excluded — its canonical authority is
-    // /world-cup-2026 (sitemap/2).  Listing /competition/WC here would create
-    // a duplicate-content signal; Google would have to choose between the two
-    // and might demote both.  The WC hub page already appears in sitemap/2 at
-    // priority 0.95.
-    ...leagueComps.map((comp) => ({
-      url: `${BASE_URL}/competition/${comp.code}`,
+  // PRODUCT-002: the League Center replaced /competition/[code] (now a 308).
+  // One overview + four tab pages per tracked league; all are evergreen
+  // search intents ("premier league table", "la liga fixtures", ...).
+  // /competition/WC stays excluded — the WC archive lives in sitemap/2.
+  return LEAGUES.flatMap((league) =>
+    LEAGUE_TABS.map(({ tab }) => ({
+      url: `${BASE_URL}${leaguePath(league, tab)}`,
       lastModified: new Date(),
-      changeFrequency: 'hourly' as const,
-      priority: 0.82,
+      changeFrequency: (tab === 'teams' ? 'weekly' : 'hourly') as 'weekly' | 'hourly',
+      priority: tab === 'overview' || tab === 'standings' ? 0.85 : tab === 'teams' ? 0.6 : 0.8,
     })),
-    // NOTE: /schedule?competition=X and /standings?competition=X were removed
-    // in SITEMAP-3.  Query-parameter URLs are not crawlable canonical pages;
-    // Google typically ignores them in sitemaps and they inflated the URL count
-    // without adding indexable surface area.
-  ];
+  );
 }
 
 // ---------------------------------------------------------------------------
