@@ -398,7 +398,7 @@ export default async function WatchLivePage() {
               {upcoming.map((m) => <FixtureRow key={m.id} match={m} />)}
             </div>
             <Link
-              href="/schedule?competition=WC"
+              href="/world-cup-2026-schedule"
               className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors"
             >
               View full World Cup schedule →

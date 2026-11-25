@@ -382,7 +382,7 @@ export default async function MatchesTomorrowPage() {
               Tomorrow may be a rest day, or the schedule hasn&apos;t been updated yet.
             </p>
             <Link
-              href="/schedule?competition=WC"
+              href="/world-cup-2026-schedule"
               className="inline-block bg-yellow-500 hover:bg-yellow-400 text-black px-5 py-2 rounded-lg text-sm font-bold transition-colors mt-2"
             >
               Full WC Schedule →
@@ -433,7 +433,7 @@ export default async function MatchesTomorrowPage() {
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Coming in 2 Days</h2>
-              <Link href="/schedule?competition=WC" className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors">
+              <Link href="/world-cup-2026-schedule" className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors">
                 Full schedule →
               </Link>
             </div>
@@ -472,7 +472,7 @@ export default async function MatchesTomorrowPage() {
               { href: '/world-cup-2026/groups',            label: '🗂️ Groups'       },
               { href: '/world-cup-2026/bracket',           label: '🔗 Bracket'      },
               { href: '/world-cup-2026/matches-today',     label: '⚽ Today'        },
-              { href: '/schedule?competition=WC',          label: '📋 All Fixtures' },
+              { href: '/world-cup-2026-schedule',          label: '📋 All Fixtures' },
             ].map(({ href, label }) => (
               <Link
                 key={href}

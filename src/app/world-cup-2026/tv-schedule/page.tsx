@@ -310,7 +310,7 @@ export default function TVSchedulePage() {
         </Prose>
         <ul className="list-disc list-inside text-gray-400 text-sm space-y-2 my-4 ml-2">
           <li><strong className="text-white">Set calendar reminders:</strong> Add key matches — especially your national team's games — to your calendar with the correct kick-off time for your time zone.</li>
-          <li><strong className="text-white">Use GoalRadar's live schedule:</strong> Our <Link href="/schedule?competition=WC" className="text-yellow-400 hover:text-yellow-300 underline">World Cup fixtures page</Link> shows all match times in real time.</li>
+          <li><strong className="text-white">Use GoalRadar's live schedule:</strong> Our <Link href="/world-cup-2026-schedule" className="text-yellow-400 hover:text-yellow-300 underline">World Cup fixtures page</Link> shows all match times in real time.</li>
           <li><strong className="text-white">Check for scheduling conflicts:</strong> The Group Stage often has two simultaneous matches. Plan ahead to decide which to watch live and which to record.</li>
           <li><strong className="text-white">Record for time zone clashes:</strong> If you're in Australia or Asia, many matches will air at inconvenient local times. Set recordings on your DVR or use catch-up services.</li>
           <li><strong className="text-white">Subscribe to streaming services early:</strong> Sign up for your preferred streaming service before the tournament starts to avoid missing opening matches.</li>

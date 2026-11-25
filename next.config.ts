@@ -116,6 +116,23 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
 
+      // ── PRODUCT-002 route migration (docs/product/INFORMATION_ARCHITECTURE.md) ──
+      // /schedule was replaced by /fixtures. Query strings (?competition=…)
+      // are forwarded automatically; /fixtures sends competition=WC on to the
+      // World Cup archive schedule in one further hop. The WC variant is
+      // matched first so /schedule?competition=WC stays a single hop.
+      {
+        source: '/schedule',
+        has: [{ type: 'query', key: 'competition', value: '(WC|wc|Wc|wC)' }],
+        destination: '/world-cup-2026-schedule',
+        permanent: true,
+      },
+      {
+        source: '/schedule',
+        destination: '/fixtures',
+        permanent: true,
+      },
+
       // ── Schedule aliases ─────────────────────────────────────────────────
       {
         source: '/wc2026-schedule',

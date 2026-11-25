@@ -1126,7 +1126,7 @@ function CompetitionLinks({ match }: { match: MatchDetail }) {
           : []
         ),
         { href: '/standings',  icon: '🏅', label: 'All Standings', desc: 'League tables' },
-        { href: '/schedule',   icon: '📅', label: 'Schedule',      desc: 'Upcoming fixtures' },
+        { href: '/fixtures',   icon: '📅', label: 'Schedule',      desc: 'Upcoming fixtures' },
         { href: '/live',       icon: '🔴', label: 'Live Scores',   desc: 'Matches in play' },
       ];
 
@@ -1213,7 +1213,7 @@ function WCNavBox({
   const navLinks = [
     { href: teamPath(homeTeam.id, homeTeam.name), icon: '🔵', label: homeTeam.shortName || homeTeam.name, desc: 'Team page' },
     { href: teamPath(awayTeam.id, awayTeam.name), icon: '🔴', label: awayTeam.shortName || awayTeam.name, desc: 'Team page' },
-    { href: '/schedule?competition=WC',   icon: '📅', label: 'WC Fixtures', desc: 'Upcoming matches'         },
+    { href: '/world-cup-2026-schedule',   icon: '📅', label: 'WC Fixtures', desc: 'Upcoming matches'         },
     { href: '/world-cup-2026/results',    icon: '🏁', label: 'Results',     desc: 'All scores & reports'     },
     { href: '/world-cup-2026/bracket',    icon: '🔗', label: 'Bracket',     desc: 'Knockout tournament tree'  },
     ...(groupSlug && groupLabel
@@ -2234,7 +2234,7 @@ export default async function MatchDetailPage({ params }: Params) {
           <div className="text-4xl">🔍</div>
           <h1 className="text-white font-bold text-lg">Match Not Found</h1>
           <p className="text-gray-400 text-sm">This match URL is invalid.</p>
-          <Link href="/schedule" className="text-sm text-green-400 hover:text-green-300 transition-colors">Browse schedule</Link>
+          <Link href="/fixtures" className="text-sm text-green-400 hover:text-green-300 transition-colors">Browse schedule</Link>
         </div>
       </div>
     );
@@ -2327,7 +2327,7 @@ export default async function MatchDetailPage({ params }: Params) {
             <Link href="/world-cup-2026" className="text-sm text-yellow-400 hover:text-yellow-300 transition-colors">
               World Cup hub
             </Link>
-            <Link href="/schedule" className="text-sm text-green-400 hover:text-green-300 transition-colors">
+            <Link href="/fixtures" className="text-sm text-green-400 hover:text-green-300 transition-colors">
               Browse schedule
             </Link>
             <Link href="/live" className="text-sm text-gray-400 hover:text-white transition-colors">

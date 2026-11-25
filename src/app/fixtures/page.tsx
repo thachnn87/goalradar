@@ -1,0 +1,119 @@
+/**
+ * Fixtures — PRODUCT-002 UX-003. Replaces /schedule (301 in next.config.ts).
+ *
+ * Date navigation (yesterday / today / tomorrow / picker) + competition,
+ * status and team filters, all URL-driven and crawlable without JS.
+ * Data: existing page-safe feeds only (football-view.getMatchPool).
+ */
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+
+import { getMatchPool } from '@/lib/football-view';
+import {
+  isoDay, matchDay, parseDayParam, longDayLabel, dayLabel,
+  parseStatusFilter, applyStatusFilter, applyTeamFilter, STATUS_FILTERS,
+} from '@/lib/football-day';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
+import { resolveMatchListState } from '@/lib/data-status';
+import Breadcrumb from '@/components/Breadcrumb';
+import { PageHeader } from '@/components/ui/Section';
+import DateNav from '@/components/ui/DateNav';
+import FilterBar, { withParams } from '@/components/ui/FilterBar';
+import MatchListByCompetition from '@/components/ui/MatchList';
+import StateMessage from '@/components/ui/StateMessage';
+import FreshnessNote from '@/components/ui/FreshnessNote';
+import TimezoneSelector from '@/components/TimezoneSelector';
+
+export const revalidate = 300;
+
+type SP = Promise<Record<string, string | string[] | undefined>>;
+
+const DESCRIPTION =
+  "Today's football fixtures and kick-off times for the Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the Champions League. Browse yesterday, tomorrow or any date.";
+
+export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
+  const sp = await searchParams;
+  const title = "Football Fixtures Today — Kick-off Times & Schedule";
+  return {
+    title,
+    description: DESCRIPTION,
+    alternates: { canonical: 'https://goalradar.org/fixtures' },
+    robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
+    openGraph: { title: `${title} | GoalRadar`, description: DESCRIPTION, type: 'website', url: 'https://goalradar.org/fixtures' },
+  };
+}
+
+export default async function FixturesPage({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const competition = parseCompetitionParam(sp.competition);
+  if (competition === 'WC') redirect('/world-cup-2026-schedule');
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const today = isoDay(now);
+  const date = parseDayParam(sp.date, today) ?? today;
+  const status = parseStatusFilter(sp.status);
+  const team = (Array.isArray(sp.team) ? sp.team[0] : sp.team)?.slice(0, 40) ?? '';
+
+  const pool = await getMatchPool(now);
+  const dayMatches = pool.matches.filter((m) => matchDay(m) === date);
+  const filtered = applyTeamFilter(applyStatusFilter(applyCompetitionFilter(dayMatches, competition), status), team);
+
+  const inWindow = date === today || (date >= pool.windowStart && (pool.windowEnd ? date <= pool.windowEnd : date <= today));
+  const state = resolveMatchListState(dayMatches, { inWindow: inWindow || dayMatches.length > 0 });
+  const keep = { competition: competition === 'all' ? undefined : competition, status: status === 'all' ? undefined : status, team: team || undefined };
+  const dateParam = date === today ? undefined : date;
+
+  const compOptions = competitionOptions(dayMatches).map((o) => ({
+    ...o, href: withParams('/fixtures', { ...keep, date: dateParam, competition: o.value === 'all' ? undefined : o.value }),
+  }));
+  const statusOptions = STATUS_FILTERS.map((o) => ({
+    value: o.value, label: o.label, href: withParams('/fixtures', { ...keep, date: dateParam, status: o.value === 'all' ? undefined : o.value }),
+  }));
+
+  const heading = date === today ? "Today's fixtures" : `Fixtures — ${dayLabel(date, today)}`;
+
+  return (
+    <div className="space-y-5">
+      <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Fixtures' }]} />
+      <PageHeader title={heading} subtitle={longDayLabel(date)} />
+      <DateNav base="/fixtures" selected={date} today={today} extraParams={keep} />
+      <div className="space-y-2">
+        <FilterBar label="Filter by competition" options={compOptions} selected={competition} />
+        <FilterBar label="Filter by match status" options={statusOptions} selected={status} />
+      </div>
+      <form action="/fixtures" method="get" className="flex flex-wrap items-center gap-2" role="search">
+        {dateParam && <input type="hidden" name="date" value={dateParam} />}
+        {keep.competition && <input type="hidden" name="competition" value={keep.competition} />}
+        {keep.status && <input type="hidden" name="status" value={keep.status} />}
+        <label htmlFor="team-q" className="text-sm text-gr-muted">Team</label>
+        <input id="team-q" name="team" defaultValue={team} placeholder="e.g. Arsenal" maxLength={40}
+          className="gr-focus w-44 rounded-gr-sm border border-gr-border bg-gr-surface px-2 py-1 text-sm text-gr-text placeholder:text-gr-subtle" />
+        <button type="submit" className="gr-focus rounded-gr-sm border border-gr-border bg-gr-surface-2 px-2.5 py-1 text-sm font-medium text-gr-text">Filter</button>
+        <span className="ml-auto"><TimezoneSelector /></span>
+      </form>
+
+      {filtered.length > 0 ? (
+        <>
+          <MatchListByCompetition matches={filtered} nowMs={nowMs} headingLevel={2} />
+          <p className="text-xs text-gr-subtle">Match days follow UTC. Kick-off times show UTC and your local time.</p>
+          <FreshnessNote state={state} />
+        </>
+      ) : dayMatches.length > 0 ? (
+        <StateMessage title="No matches match these filters"
+          actions={[{ href: withParams('/fixtures', { date: dateParam }), label: 'Clear filters' }]} />
+      ) : state.reason === 'outside_window' ? (
+        <StateMessage title="We don't hold fixture data for this date"
+          body="GoalRadar keeps recent results and the upcoming schedule we receive from our data provider. This date is outside that window."
+          actions={[{ href: '/fixtures', label: "Today's fixtures" }, { href: '/results', label: 'Recent results' }]} />
+      ) : (
+        <StateMessage title={`No matches found for ${date === today ? 'today' : longDayLabel(date)}`}
+          body="We couldn't find matches for this date in the competitions we track. If you expected games, the data may still be updating."
+          actions={[
+            { href: withParams('/fixtures', { date: undefined }), label: "Today's fixtures" },
+            { href: '/results', label: 'Recent results' },
+          ]} />
+      )}
+    </div>
+  );
+}

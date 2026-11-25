@@ -349,7 +349,7 @@ export default async function TVScheduleCountryPage({
               { href: `/world-cup-2026/watch-live/${watchLiveSlug}`, label: `📡 Watch Live (${country.name})` },
               { href: '/world-cup-2026/watch-live',        label: '🌍 Watch Live (All)' },
               { href: '/world-cup-2026/streaming-guide',   label: '📡 Streaming Guide' },
-              { href: '/schedule?competition=WC',           label: '📅 WC Fixtures' },
+              { href: '/world-cup-2026-schedule',           label: '📅 WC Fixtures' },
             ].map(({ href, label }) => (
               <Link key={href + label} href={href}
                 className="bg-gray-900 hover:bg-gray-800 border border-gray-800 rounded-xl p-3 text-sm text-gray-300 hover:text-white transition-colors text-center">

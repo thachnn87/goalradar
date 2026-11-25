@@ -844,7 +844,7 @@ function InternalLinks({ match }: { match: MatchDetail }) {
         ]
       : [
           { href: '/standings', label: 'All Standings', icon: '📊' },
-          { href: '/schedule',  label: 'Schedule',      icon: '📅' },
+          { href: '/fixtures',  label: 'Schedule',      icon: '📅' },
           { href: '/live',      label: 'Live Scores',   icon: '🔴' },
         ]),
   ];

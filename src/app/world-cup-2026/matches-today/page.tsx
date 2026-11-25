@@ -440,7 +440,7 @@ export default async function MatchesTodayPage() {
                 className="bg-yellow-500 hover:bg-yellow-400 text-black px-4 py-2 rounded-lg text-sm font-bold transition-colors">
                 Tomorrow's Matches →
               </Link>
-              <Link href="/schedule?competition=WC"
+              <Link href="/world-cup-2026-schedule"
                 className="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                 Full Schedule
               </Link>
@@ -535,7 +535,7 @@ export default async function MatchesTodayPage() {
               { href: '/world-cup-2026/groups',             label: '🗂️ Groups'       },
               { href: '/world-cup-2026/bracket',            label: '🔗 Bracket'      },
               { href: '/world-cup-2026/matches-tomorrow',   label: '📅 Tomorrow'     },
-              { href: '/schedule?competition=WC',           label: '📋 All Fixtures' },
+              { href: '/world-cup-2026-schedule',           label: '📋 All Fixtures' },
             ].map(({ href, label }) => (
               <Link key={href} href={href}
                 className="bg-gray-900 hover:bg-gray-800 border border-gray-800 rounded-xl p-3 text-sm text-gray-300 hover:text-white transition-colors text-center">

@@ -328,7 +328,7 @@ function UpcomingCard({
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
       <SectionHeader action={
-        <SectionLink href={`/schedule?competition=${leagueCode}`}>Full schedule →</SectionLink>
+        <SectionLink href={`/fixtures?competition=${leagueCode}`}>Full schedule →</SectionLink>
       }>
         Upcoming Fixtures
       </SectionHeader>
@@ -482,7 +482,7 @@ function CompetitionLinksCard({
   const links = [
     { href: `/competition/${leagueCode}`,         label: `${leagueFlag} ${leagueName}`, sub: 'Competition hub' },
     { href: `/standings?competition=${leagueCode}`, label: 'League Table',             sub: 'Full standings' },
-    { href: `/schedule?competition=${leagueCode}`,  label: 'Fixtures',                 sub: 'All matches' },
+    { href: `/fixtures?competition=${leagueCode}`,  label: 'Fixtures',                 sub: 'All matches' },
   ];
 
   return (
@@ -808,7 +808,7 @@ export default async function TeamSlugPage({ params }: Params) {
         <nav aria-label={`${team.name} quick links`} className="flex flex-wrap gap-4 text-sm border-t border-gray-800 pt-4">
           {leagueCode && (
             <>
-              <Link href={`/schedule?competition=${leagueCode}`} className="text-gray-500 hover:text-white transition-colors">
+              <Link href={`/fixtures?competition=${leagueCode}`} className="text-gray-500 hover:text-white transition-colors">
                 📅 {leagueName || 'League'} fixtures
               </Link>
               <Link href={`/standings?competition=${leagueCode}`} className="text-gray-500 hover:text-white transition-colors">
@@ -819,7 +819,7 @@ export default async function TeamSlugPage({ params }: Params) {
               </Link>
             </>
           )}
-          <Link href="/schedule" className="text-gray-500 hover:text-white transition-colors">
+          <Link href="/fixtures" className="text-gray-500 hover:text-white transition-colors">
             All fixtures →
           </Link>
         </nav>
