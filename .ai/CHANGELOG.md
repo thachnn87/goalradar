@@ -8,6 +8,15 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-25 — DEP-0: data correctness and orchestrator safety
+
+- Today feed: KV TTL 120 s → 45 min (cadence × 3) + 26 h DR; match-list payload validation; date-window shrink guard (`suspicious_empty`) (`4ef64eb`).
+- Results dispatch is key-exact: recent window → `getResults` (FINISHED only, window must match), `status=FINISHED` → `getAllMatches` (FINISHED only) (`4ef64eb`).
+- api-football: `provider` tag; kick-off `lastUpdated` never used as update time (`4ef64eb`). Season-scoped calls require an explicitly verified season window (none today → fail closed, primary error kept); standings never regress to an older season (`da38a36`).
+- football-data retry sleeps capped (60 s) and bound to the cron run deadline; GitHub workflow gates on the JSON run outcome (`scripts/cron-outcome-gate.cjs`); extra lock tests (`93226b8`).
+- Homepage "In play now": one-MGET cached fallback with real ages and DELAYED/STALE/EMPTY_VALID/UNAVAILABLE states (`06ea1e3`).
+- Tests +89 (jest 329/329). Local commits only; no push, deploy, KV write, workflow run or env change. Docs: OPERATIONS, ORCHESTRATOR_DURABILITY §9, DATA_DISPLAY_CONTRACT.
+
 ## 2026-11-25 — PRODUCT-002: year-round football platform (UX-001…UX-004, SEO-001)
 
 - Repositioned GoalRadar as "The Football Companion" (ADR-010); World Cup 2026 moved to an archive role.

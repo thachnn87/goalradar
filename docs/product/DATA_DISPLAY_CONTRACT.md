@@ -37,6 +37,15 @@ Target envelope (to agree with backend): `{ source, competition, season, fetched
 - **DEP-3 — Season history.** Season selector needs `/competitions/{code}/standings?season=YYYY` cached per season (free plan season coverage unverified).
 - **DEP-4 — Today feed timezone.** `today` keys are UTC days; a viewer in UTC-8 sees "today" end at 16:00 local. Acceptable now; document in UI ("Match days follow UTC").
 
+### DEP-0 status (2026-11-25, local commits)
+
+- Today feed is retained 45 min (+26 h DR) instead of 120 s, so the homepage, `/fixtures` and `/live` no longer go blank between cron runs. Write-side guards: `docs/deployment/OPERATIONS.md` §Cache Write Policy.
+- Recent and finished results keys now hold FINISHED matches for the correct window (previously whole season / all statuses).
+- `lastUpdated` semantics: football-data = provider update time; api-football = kick-off time, tagged `provider: 'api-football'` and ignored by `providerUpdateMs()` for freshness, staleness and merge precedence.
+- Homepage "In play now" uses real KV `fetchedAt` ages (`src/lib/home-live.ts`, one MGET): DELAYED (live ≤ 60 s or today ≤ 20 min), STALE (today ≤ 45 min or live DR ≤ 20 min), EMPTY_VALID (a recent source shows nothing in play), UNAVAILABLE otherwise (section hidden). First frontend use of `fetchedAt`; the general envelope is still DEP-1.
+- api-football standings/fixtures/results fallback is disabled until a season is verified (OPERATIONS §api-football Season Restrictions).
+- Still open (DEP-1): `source`, `fetchedAt`, `tier`, `dataStatus` on every page-safe read; EMPTY_VALID vs miss for fixtures, results and standings pages.
+
 ## 4. Provider capability matrix
 
 Facts marked † were read from the provider's own pages on 2026-11-25; "unverified" items need an owner check before any commercial reliance.

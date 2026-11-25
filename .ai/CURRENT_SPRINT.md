@@ -18,17 +18,18 @@ Execute the Production Remediation Program (P0 → P1) from the audit, resolving
 
 - IMPLEMENTED, NOT DEPLOYED — **PRODUCT-002 (year-round platform transformation, ADR-010).** UX-001 design system + nav (`3ba1bae`), UX-002 homepage (`24dc291`), UX-003 live/fixtures/results + `/schedule` 308 (`33c9314`, `bd7c43a`), UX-004 League Center + `/standings` hub + `/competition` 308 (`e6596d8`), SEO-001 sitemap (`50da43f`), docs (`docs/product/`). Local commits on `feature/goalradar-platform-rebuild`; ORCH-001 commits untouched. Verified: jest 240/240, build PASS, tsc only the 2 pre-existing errors, local redirect + mobile layout checks. Remaining: UX-005, UX-006, PERF-001, GROWTH-001 (`docs/product/IMPLEMENTATION_ROADMAP.md`).
 
+- IMPLEMENTED, NOT DEPLOYED — **DEP-0 (data correctness + orchestrator safety).** `4ef64eb` today feed TTL/DR + results dispatch + payload guards + api-football `lastUpdated`; `da38a36` api-football season guard + standings season-regression guard; `93226b8` bounded Retry-After + workflow outcome gate + lock tests; `06ea1e3` homepage cached live fallback. Verified locally: jest 329/329, build PASS, tsc only the 2 baseline errors, WC guard PASS, frozen checksum unchanged. Status: READY FOR ISOLATED PREVIEW VALIDATION. DEP-2 not started.
+
 ## Blockers
 
 - **Org monthly spend limit active** — cannot be lifted by AI; requires an org admin. Node/npm now installed locally, so the toolchain half of Gate 0 is cleared and local gates (lint/test/build) run.
 - **Uncommitted P1-3 working tree** — 17 files carry unrelated REL-01 + ESLint-migration work. Batch-0 commits were isolated from them via selective staging. `.ai/CHANGELOG.md` and `.ai/HANDOFF.md` updates for Batch 0 are **DEFERRED** because those files hold the P1-3 content; editing them now would mix changesets. They are updated when Batch 8 lands the P1-3 set (or the maintainer decides the dirty-tree handling).
 - **Discovery (out of scope):** Vercel KV (Upstash) request quota exhausted (`ERR max requests limit exceeded`, limit 500000) — surfaced during build, handled gracefully (build still passes). Needs a separate task.
 
-- **PRODUCT-002 DEP-2:** league fixtures/results pages are empty in production until the orchestrator refreshes per-league upcoming/recent feeds — needs an owner-approved change to ORCH-001 files (`docs/product/DATA_DISPLAY_CONTRACT.md` §3).
 
 ## Next Action
 
-- Owner review of Batch 1 (ORCH-001) and PRODUCT-002 UX-001…UX-004 on `feature/goalradar-platform-rebuild`; decide DEP-1/DEP-2; then a preview deployment with real KV data for visual QA. The P1-3 dirty-tree blocker above refers to the retired OneDrive working copy; the clean clone at `C:\dev\goalradar` does not contain those 17 files.
+- Owner review of ORCH-001, PRODUCT-002 and DEP-0 on `feature/goalradar-platform-rebuild`. Then an isolated preview (separate KV store, no production `CRON_SECRET`) to verify Upstash `EVAL`, the workflow gate and real-data pages; then approve DEP-2 (Option A: A1 recent results, A2 upcoming fixtures).
 
 ## Review Date
 

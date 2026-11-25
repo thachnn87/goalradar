@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-06-29
+Last Reviewed: 2026-11-25
 Update Trigger: Update when deployment flow, Vercel settings, KV, cron, cache, provider dependencies, or operational risks change.
 Authority: Authoritative production operations summary.
 
@@ -38,6 +38,37 @@ This document summarizes current operational knowledge without replacing deploym
 - Cron endpoints exist for orchestration, prewarming, repair, drift scanning, and health/archive-style work.
 - Cron routes should be protected, idempotent, and safe to retry before schedules are enabled.
 - If production depends on cron behavior, verify schedule configuration and endpoint protection together.
+
+## Cache Write Policy (DEP-0, 2026-11-25)
+
+Implemented in `src/lib/match-feed-policy.ts` and `src/lib/refresh.ts`; key strings and readers unchanged.
+
+| Feed | Key | Written by | Fresh / KV TTL | DR copy |
+|---|---|---|---|---|
+| Standings | `/competitions/{C}/standings` | orchestrator Phase A (min 30 min) | 1 h / 2 h | 7 d |
+| Today (all comps) | `/matches?dateFrom=D&dateTo=D` | orchestrator Phase B (every run) | 15 min / **45 min** (was 60 s / 120 s) | **26 h** (new) |
+| Recent results | `/competitions/{C}/matches?dateFrom=D−30&dateTo=D` | no cron task yet (DEP-2) | 15 min / 30 min | 26 h |
+| Finished (WC) | `/competitions/{C}/matches?status=FINISHED` | orchestrator Phase C | 15 min / 12 h | none |
+| Upcoming | `/competitions/{C}/matches?status=SCHEDULED,TIMED` | WC only (leagues: DEP-2) | 15 min / 30 min | none |
+| Live | `live:matches` | orchestrator + `/live` page miss | 30 s | 7 d |
+
+Write rules (a rejected write leaves MAIN and DR untouched and returns a stable reason):
+
+- Provider error → nothing written (`provider_*`).
+- Malformed payload (non-array `matches`; items without numeric `id`, string `utcDate`, string `status`; empty standings) → `invalid_payload`.
+- Date-scoped feeds (today, recent): an **empty** answer while the same window's MAIN or DR already holds matches → `suspicious_empty`. Matches do not vanish from a fixed date window (postponed ones keep status `POSTPONED`), so this contradicts already-verified data. An empty answer for a window that never held matches is a valid empty list and is written. Not applied to `upcoming` (legitimately empty at season end).
+- Results feeds keep `FINISHED` only. The recent key is refreshed only when its dates equal the provider query window, and today's key only for today's UTC date (`window_mismatch` otherwise).
+- Standings: never overwrite cached data from a newer season (`season_regression`) or season-identified data with a payload lacking a season (`season_unverified`); unreadable cache → fail closed.
+- A cache miss is `null` from `readKVOnly`; a valid empty list is `{ matches: [] }`. Page helpers that turn misses into `[]` (e.g. `getTodayMatchesCached`) still must not claim EMPTY_VALID — that needs DEP-1 metadata.
+- The GitHub schedule has historically fired far less often than `*/15` (OPS-2 measured ~2 h). The 26 h DR copy of the today feed is the safety net for such gaps.
+
+## api-football Season Restrictions (DEP-0)
+
+- Season-scoped calls (standings, league fixtures, results, all matches) use a season id only from an explicit reviewed window in `API_FOOTBALL_SEASONS` (`src/lib/providers/api-football.ts`); WC is the fixed 2026 edition. No league has a verified window today, so these calls throw `SeasonUnverifiedError` before any HTTP request; the manager rethrows football-data's original error and callers keep cached data.
+- The previous hard-coded `2025` (= 2025/26) is kept as `legacySeason` for audit only.
+- To re-enable a league: add `verified: { season, validFrom, validTo }` after confirming the id with `/leagues?id=<id>&current=true` on an isolated preview, plus a test for the window. Never derive the season from the calendar year.
+- Live, today, match detail and team calls are unaffected.
+- api-football records carry `provider: 'api-football'`; their `lastUpdated` is the kick-off time and is never used as an update time.
 
 ## Provider Dependencies
 

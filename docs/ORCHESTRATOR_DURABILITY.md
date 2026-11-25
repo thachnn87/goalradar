@@ -158,9 +158,44 @@ Unchanged behaviour, now made explicit and visible:
 ## 8. Limitations
 
 - Verified with unit/integration tests against an in-memory KV fake only. The Upstash `EVAL` release path has **not** been exercised against real Upstash; verify on a preview environment before production.
-- Completed runs still return HTTP 200 when `outcome` is `FAILED`/`PARTIAL`; the GitHub workflow only checks for 200. Making the workflow fail on `outcome != SUCCESS` needs owner approval (workflow change).
-- The 429 path in the provider sleeps the full `Retry-After` inside the request (uncapped). A long Retry-After can consume the budget; the platform may kill the run — the lock then expires via TTL.
+- Completed runs still return HTTP 200 when `outcome` is `FAILED`/`PARTIAL`. **DEP-0:** the workflow now gates on the JSON outcome via `scripts/cron-outcome-gate.cjs` (§9). Changed in the repository only; not run.
+- ~~The 429 path sleeps the full `Retry-After` (uncapped).~~ **Fixed in DEP-0 B1** (§9): retry sleeps are capped at 60 s and must fit the run deadline.
 - The rate-safe latch is global for `refreshEndpoint`: a non-critical timeout (e.g. a team endpoint) can hold back critical standings on subsequent runs for 15–60 min, and rate-safe pre-empts api-football failover for those tasks. Now visible as `PARTIAL`/`rate_safe`; behaviour not changed in this sprint.
 - `cron-status` will show `error` for `PARTIAL` runs (stricter than before, intentional).
 - Local development without KV: the orchestrator fails closed (503).
 - repair-enrichment still reads up to 104 snapshots per run (KV quota) — unchanged.
+
+## 9. DEP-0 changes (2026-11-25, local commits — not deployed)
+
+### Retry budget (B1)
+
+- `src/lib/provider-deadline.ts`: the orchestrator publishes `RunBudget.deadline` (start + 300 s − 20 s finalise reserve) via `enterProviderDeadline()` (AsyncLocalStorage, scoped to the run's async context; concurrent page renders in the same instance are unaffected).
+- `football-data.ts` calls `retryDecision(waitMs, now, deadline)` before every retry sleep (429 Retry-After, 5xx, timeout/network): retry only if `waitMs ≤ 60 s` **and** `now + waitMs + 20 s ≤ deadline`. Otherwise the call fails at once with the same `ApiUnavailableError` reason as before (log `[FD] RETRY-SKIPPED … reason=wait_exceeds_cap|exceeds_deadline`).
+- The rate-safe window still covers the full Retry-After (clamped 60 s–1 h by `rate-safe.ts`); only the in-process sleep is bounded. Rate limiter and rate-safe architecture unchanged.
+- Retry-After parsing is strict: delta-seconds (including `0`), HTTP-date (`max(0, date − now)`), otherwise the 60 s default.
+- Invariant (tested): a retry started under the deadline ends before `maxDuration` (300 s), which is below the lock TTL (360 s).
+
+### Workflow outcome gate (B2)
+
+| HTTP | outcome | condition | GitHub job |
+|---|---|---|---|
+| 200 | SUCCESS | — | pass |
+| 200 | PARTIAL | `criticalNotRefreshed` empty (only non-critical tasks failed) | pass + `::warning::` listing failed tasks |
+| 200 | PARTIAL | `criticalNotRefreshed` non-empty | **fail** |
+| 200 | FAILED | — | **fail** |
+| 200 | SKIPPED | `reason=lock_held` | pass + `::notice::` |
+| 503 | SKIPPED | `reason=lock_unavailable` | **fail** (KV down / quota — nothing refreshed) |
+| anything else, non-JSON, no outcome | — | — | **fail** |
+
+Rationale: PARTIAL caused only by non-critical WC/team tasks is expected while WC-2026 is archived and would otherwise alert every 15 min; PARTIAL that left league standings, today or live unrefreshed is a real data-freshness incident. Run id and failed-task reasons are printed in the job log.
+
+### Lock (B3)
+
+Extra fake-KV tests: release script shape (`GET KEYS[1] == ARGV[1]` → `DEL KEYS[1]`, else 0), lost ownership after TTL expiry, an expired run cannot release the new owner's lock, string `"1"` script results. **These do not prove Upstash compatibility.**
+
+### Remaining production gates
+
+1. Upstash `EVAL` compare-and-delete on an **isolated preview KV** (acquire → verify → release; non-owner release returns 0). Never against production KV.
+2. Vercel plan / Fluid compute confirms `maxDuration = 300` for the orchestrator (owner).
+3. Observe the first workflow runs with the outcome gate after activation (owner).
+4. KV quota status (`ERR max requests limit exceeded`) and preview KV isolation (owner).

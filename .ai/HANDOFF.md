@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-25
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## DEP-0 — Data correctness & orchestrator safety (2026-11-25) — READY FOR ISOLATED PREVIEW VALIDATION
+
+Four local commits on `feature/goalradar-platform-rebuild` after `a95e69c` (see `.ai/CURRENT_SPRINT.md`). Not pushed, not deployed, workflow not run. Next: isolated preview with its own KV (Upstash EVAL, workflow gate, real-data visual QA), then DEP-2 approval. Do not start DEP-2 before that. Policies: `docs/deployment/OPERATIONS.md` §Cache Write Policy / §api-football Season Restrictions, `docs/ORCHESTRATOR_DURABILITY.md` §9.
+
+---
+
 ## PRODUCT-002 — Year-round platform transformation (2026-11-25) — IN PROGRESS
 
 Repo `C:devgoalradar`, branch `feature/goalradar-platform-rebuild`, on top of ORCH-001 (`f8d1672`). Done: UX-001…UX-004 + SEO-001 sitemap + docs (see `.ai/CURRENT_SPRINT.md` for commits). Not pushed, not deployed.
