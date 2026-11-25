@@ -13,7 +13,6 @@ import {
   getStandingsCached,
   getLiveMatchesCached,
 } from './api';
-import { readKVLiveMatches } from './live-cache';
 import type { Match } from './types';
 import { LEAGUES, type League } from './leagues';
 import { mergeMatches, byKickoff, matchDay, isoDay, shiftDay } from './football-day';
@@ -28,17 +27,7 @@ export async function getTodayFeed(): Promise<Match[]> {
   return (await settled(getTodayMatchesCached(), { matches: [] })).matches;
 }
 
-/**
- * Live matches for the homepage: KV-only read (never triggers a provider call).
- * Falls back to in-progress matches in today's feed when the 30 s live key
- * has expired.
- */
-export async function getLiveSnapshotPageSafe(today: Match[]): Promise<Match[]> {
-  const kvLive = await settled(readKVLiveMatches(), null);
-  const fromToday = today.filter((m) => m.status === 'IN_PLAY' || m.status === 'PAUSED');
-  const merged = mergeMatches(fromToday, kvLive ?? []);
-  return merged.filter((m) => m.status === 'IN_PLAY' || m.status === 'PAUSED').sort(byKickoff);
-}
+// Homepage live board: see src/lib/home-live.ts (DEP-0 cached fallback with known ages).
 
 /**
  * Live matches for /live — keeps the existing /live data path

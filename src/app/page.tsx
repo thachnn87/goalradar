@@ -9,7 +9,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { getMatchPool, getLiveSnapshotPageSafe, getAllLeagueStandings } from '@/lib/football-view';
+import { getMatchPool, getAllLeagueStandings } from '@/lib/football-view';
+import { getHomeLive } from '@/lib/home-live';
 import { matchDay, isoDay, byKickoff, groupByCompetition } from '@/lib/football-day';
 import { leaguePath } from '@/lib/leagues';
 import { resolveStandingsState, resolveMatchListState, totalTable, seasonLabel, readSeason } from '@/lib/data-status';
@@ -52,7 +53,13 @@ export default async function HomePage() {
 
   const [pool, tables] = await Promise.all([getMatchPool(now), getAllLeagueStandings()]);
   const todayMatches = pool.matches.filter((m) => matchDay(m) === today);
-  const live = await getLiveSnapshotPageSafe(todayMatches);
+  // DEP-0: cached live fallback with known ages (src/lib/home-live.ts) — KV only.
+  const homeLive = await getHomeLive(now);
+  const live = homeLive.matches;
+  const liveKnown = homeLive.status !== 'UNAVAILABLE';
+  const asOf = homeLive.asOfMs
+    ? new Date(homeLive.asOfMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC'
+    : null;
   const liveIds = new Set(live.map((m) => m.id));
   const todayRest = todayMatches.filter((m) => !liveIds.has(m.id));
 
@@ -110,7 +117,7 @@ export default async function HomePage() {
         <h1 id="home-h" className="mt-2 text-3xl sm:text-4xl font-black tracking-tight text-gr-text">Football, all in one place.</h1>
         <p className="mt-2 max-w-xl text-gr-muted">Follow today&apos;s matches, track your leagues and never miss a result.</p>
         <dl className="mt-6 grid grid-cols-3 gap-4 max-w-md">
-          <Stat value={hasToday || live.length ? live.length : null} label="In play now" />
+          <Stat value={liveKnown ? live.length : null} label="In play now" />
           <Stat value={hasToday ? todayMatches.length : null} label="Matches today" />
           <Stat value={hasToday ? todayCompetitions : null} label="Competitions today" />
         </dl>
@@ -129,7 +136,11 @@ export default async function HomePage() {
         <Section id="live-h" title="In play now" href="/live" hrefLabel="All live scores"
           aside={<span className="inline-flex items-center gap-1 text-xs font-semibold text-gr-live"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gr-live motion-safe:animate-pulse" />{live.length}</span>}>
           <MatchRows matches={live} nowMs={nowMs} showCompetition />
-          <p className="text-xs text-gr-subtle">Scores may be delayed.</p>
+          {homeLive.status === 'STALE' ? (
+            <p role="status" className="text-xs text-gr-warn">Last update {asOf} — these scores may be out of date. Check the live page for the latest.</p>
+          ) : (
+            <p className="text-xs text-gr-subtle">Scores may be delayed{asOf ? ` · updated ${asOf}` : ''}.</p>
+          )}
         </Section>
       )}
 
