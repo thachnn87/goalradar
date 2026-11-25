@@ -2,9 +2,17 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-06-29
+Last Reviewed: 2026-11-25
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
+
+## PRODUCT-002 — Year-round platform transformation (2026-11-25) — IN PROGRESS
+
+Repo `C:devgoalradar`, branch `feature/goalradar-platform-rebuild`, on top of ORCH-001 (`f8d1672`). Done: UX-001…UX-004 + SEO-001 sitemap + docs (see `.ai/CURRENT_SPRINT.md` for commits). Not pushed, not deployed.
+
+Next agent: start with `docs/product/IMPLEMENTATION_ROADMAP.md`. Open items: UX-005 (team/match redesign), UX-006 (WC archive copy, legacy component removal, light theme), PERF-001, GROWTH-001; backend dependencies DEP-1…DEP-4 need owner approval (`docs/product/DATA_DISPLAY_CONTRACT.md` §3). Local preview has no KV credentials, so populated states were verified by unit tests only — do a preview deployment for visual QA.
+
+---
 
 ## WC-2026 Frozen-Data Recovery — CLOSED (2026-08-26)
 

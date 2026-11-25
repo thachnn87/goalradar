@@ -1,0 +1,56 @@
+# Data Display Contract & Provider Matrix
+
+Status: Current (PRODUCT-002) — frontend side implemented; backend metadata pending owner approval (DEP-1, DEP-2)
+Owner: Project maintainer
+Last Reviewed: 2026-11-25
+Update Trigger: Update when page-safe read contracts, freshness rules, providers or competitions change.
+Authority: How data state is shown to users. Provider/cache ownership remains ADR-006; operations in `docs/deployment/OPERATIONS.md`.
+
+## 1. Rules (non-negotiable)
+
+1. Never show "Off Season"/"season concluded" unless the payload's own `season.endDate` is in the past (`ARCHIVED`) — missing data is `UNAVAILABLE`.
+2. Never fabricate a timestamp. Only the provider's `lastUpdated` (matches) is shown; otherwise "Update time not available".
+3. Never call delayed data "Live". In-progress = "In play" + "scores may be delayed" (football-data.org free plan: "Scores delayed").
+4. Never replace a valid last-known-good dataset with an empty one (already enforced backend-side: `832d0a0` standings DR; `refresh.ts` guards).
+5. Never present provider errors as an off-season or an empty day.
+6. Never mix seasons or providers in one table without an authority/normalisation rule.
+
+## 2. Display states (`src/lib/data-status.ts`)
+
+| State | Meaning | Today's source |
+|---|---|---|
+| `FRESH` | present, age known and within window | *needs DEP-1* |
+| `AVAILABLE` | present, age unknown (interim) | any non-empty page-safe read |
+| `DELAYED` | in-progress match from a delayed feed | every IN_PLAY/PAUSED match |
+| `STALE` | provider `lastUpdated` > 10 min on an in-progress match | `resolveLiveMatchState` |
+| `UNAVAILABLE` | nothing to show; reason `no_data` or `outside_window` | empty read |
+| `EMPTY_VALID` | confirmed empty (e.g. genuinely no matches) | *needs DEP-1* (can't distinguish from a miss today) |
+| `UPCOMING` | season not started (`season.startDate` > today) | raw FD standings payload |
+| `ARCHIVED` | season completed (`season.endDate` < today); WC 2026 archive | raw FD payload / frozen dataset |
+
+Target envelope (to agree with backend): `{ source, competition, season, fetchedAt, lastUpdated, freshness, dataStatus, stale, errorReason }`.
+
+## 3. Backend dependencies (require owner approval — not implemented in PRODUCT-002)
+
+- **DEP-1 — Read metadata.** Add an additive `readKVOnlyWithMeta(key)` (or optional `meta` out-param) in `src/lib/kv-cache.ts` returning `{ data, fetchedAt, freshUntil, tier: 'main' | 'dr' | 'miss' | 'error' }`, and `*CachedWithMeta` variants in `api.ts`. Unlocks FRESH/STALE for standings and fixtures, a real "Updated hh:mm" line, and EMPTY_VALID vs UNAVAILABLE. No provider or write-path change. KV cost: zero extra commands (same GET).
+- **DEP-2 — League fixture/result refresh.** The orchestrator refreshes standings (Phase A), today + live (B) and WC (C) only; per-league `/competitions/{code}/matches?status=SCHEDULED,TIMED` and `?dateFrom…dateTo` keys are never refreshed by cron, so `/league/*/fixtures|results`, `/results` and non-today `/fixtures` are empty or DR-stale in production. Proposal: add 12 low-frequency tasks (upcoming every 6 h, recent every 2 h, skip-if-fresh) within the 10 req/min limit and the ORCH-001 run budget. **Touches ORCH-001 files → separate, owner-approved change after ORCH-001 review.**
+- **DEP-3 — Season history.** Season selector needs `/competitions/{code}/standings?season=YYYY` cached per season (free plan season coverage unverified).
+- **DEP-4 — Today feed timezone.** `today` keys are UTC days; a viewer in UTC-8 sees "today" end at 16:00 local. Acceptable now; document in UI ("Match days follow UTC").
+
+## 4. Provider capability matrix
+
+Facts marked † were read from the provider's own pages on 2026-11-25; "unverified" items need an owner check before any commercial reliance.
+
+| | football-data.org (primary, integrated) | API-Football (optional failover/enrichment, integrated) | ESPN public endpoints (integrated, enrichment) | TheSportsDB (not integrated) | OpenLigaDB (not integrated) |
+|---|---|---|---|---|---|
+| Request limits | **10 calls/min**† free | 100 req/day free (repo analysis DATA11A; pricing page refused automated access — unverified) | undocumented | 30 req/min free† | unverified (site refused fetch) |
+| Competitions | 12 free†: CL, PL, Championship, PD, BL1, SA, FL1, DED, PPL, BSA, WC, EC | broad | broad | partial | German leagues |
+| Live scores | **"Scores delayed"** free†; live from €12/mo† | yes, quota-bound (25 min of play on free per DATA11A) | yes, unofficial | paid only (2-min)† | yes (community) |
+| Fixtures / results / standings | yes | yes | yes | limited free | yes (DE only) |
+| Lineups / scorers / stats / odds | no on free† (paid tiers/add-ons) | yes (quota) | partial | not stated | partial |
+| Logos | crest URLs in payload | yes | yes | artwork licence restrictions† | some |
+| Attribution | not stated on pricing/coverage pages† — check terms | unverified | n/a (no public terms) | required for paid use† | unverified |
+| Commercial / ad-supported use | **not stated**† — owner must confirm terms | unverified | **no licence — risk** | free key: dev projects only; paid for apps/services† | unverified |
+| Integration cost | done | done | done | new adapter + licence | new adapter, DE-only value |
+
+**Recommendation:** keep football-data.org as the single authority for tables/fixtures/results; keep API-Football as failover/enrichment only (season must match the FD season — never let it silently fill a different season). Do not add TheSportsDB/OpenLigaDB: no meaningful coverage gain for the six tracked competitions. The €12/mo "Free w/ Livescores" FD tier is the cheapest path to honestly label matches "Live" — owner decision. Owner/legal should confirm FD and ESPN commercial-use terms before monetisation scales.

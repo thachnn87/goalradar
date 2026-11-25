@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-06-29
+Last Reviewed: 2026-11-25
 Update Trigger: Update when authoritative documentation is added, moved, deprecated, or superseded.
 Authority: Authoritative documentation map. Lower authority than `docs/PROJECT_CONTEXT.md` and `.ai/AI_RULES.md`.
 
@@ -17,6 +17,7 @@ This index tells AI agents and maintainers which GoalRadar documents are current
 - `docs/seo/CANONICAL_MAP.md`: current SEO route, canonical, sitemap, robots, and internal-linking rules.
 - `docs/deployment/OPERATIONS.md`: current production operations, cache, KV, cron, and provider notes.
 - `docs/ORCHESTRATOR_DURABILITY.md`: cron run lock, runtime limits, task classification and run outcome for `/api/cron/orchestrator` and `/api/cron/repair-enrichment` (ORCH-001; subordinate to `OPERATIONS.md`).
+- `docs/product/` (PRODUCT-002): `PRODUCT_STRATEGY.md`, `INFORMATION_ARCHITECTURE.md` (route inventory + redirect map), `DESIGN_SYSTEM.md`, `PAGE_SPECIFICATIONS.md`, `DATA_DISPLAY_CONTRACT.md` (display states, provider matrix, backend dependencies), `FRONTEND_ARCHITECTURE.md`, `SEO_GROWTH_STRATEGY.md`, `IMPLEMENTATION_ROADMAP.md`. `UX_AUDIT.md` is the historical baseline audit.
 - `docs/business/REVENUE_READINESS.md`: current analytics, AdSense, affiliate, SEO, and revenue blockers.
 
 ## AI Workspace Documents

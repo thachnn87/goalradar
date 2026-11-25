@@ -97,3 +97,13 @@ Decision: AdSense, GA4, server-side GA4 reporting, OneSignal, Resend, and relate
 Rationale: The app must degrade safely when credentials are absent.
 Consequences: Do not hardcode production credentials or publisher IDs. Public pages should remain functional when integrations are disabled.
 Supersedes: N/A
+
+## ADR-010: Year-Round Football Platform; Frontend Transformation Reusing the Backend
+
+ID: ADR-010
+Status: Accepted (owner product decision, PRODUCT-002)
+Date: 2026-11-25
+Decision: GoalRadar is repositioned as "The Football Companion" — a year-round platform for live scores, fixtures, results, league tables, league, team and match pages. FIFA World Cup 2026 becomes a historical archive. The frontend is transformed (Option C: new design system, navigation and route families) while the provider/cache/cron backend and the frozen WC-2026@v1 archive are reused unchanged.
+Rationale: The World Cup is over; the backend reliability stack is the most valuable asset and needs no rewrite; a full rebuild (Option D) would add SEO and reliability risk without user benefit. Evidence and comparison: `docs/product/PRODUCT_STRATEGY.md` §5.
+Consequences: New pages use `src/components/ui/*` tokens and the page-safe view layer (`src/lib/football-view.ts`); `/schedule` → `/fixtures` and `/competition/{code}` → `/league/{slug}` are permanent single-hop redirects (`docs/product/INFORMATION_ARCHITECTURE.md`); data-state honesty rules in `docs/product/DATA_DISPLAY_CONTRACT.md` apply to all pages; backend changes needed by the frontend (DEP-1…DEP-4) require separate owner approval. ADR-004…ADR-009 remain in force.
+Supersedes: The World Cup-first business focus in `docs/PROJECT_CONTEXT.md` §2 (updated).

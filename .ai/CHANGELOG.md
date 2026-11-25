@@ -8,6 +8,14 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-25 — PRODUCT-002: year-round football platform (UX-001…UX-004, SEO-001)
+
+- Repositioned GoalRadar as "The Football Companion" (ADR-010); World Cup 2026 moved to an archive role.
+- UX-001: design tokens (`globals.css`, Tailwind `gr-*`), new header / mobile bottom tab bar / footer, `src/components/ui/*` primitives, rebuilt `StandingsTable`, removed `Navbar.tsx`; pure helpers `leagues.ts`, `nav.ts`, `data-status.ts`, `football-day.ts`, `filters.ts`, view assembly `football-view.ts`, `league-view.ts` (page-safe reads only).
+- UX-002: league-first homepage. UX-003: `/live` redesign, new `/fixtures` and `/results`; `/schedule` → `/fixtures` (308). UX-004: `/league/{slug}` + 4 tabs × 6 leagues, `/leagues`, `/standings` hub (no WC default, no false "Off Season"), `/competition/{code}` → `/league/{slug}` (308). SEO-001: sitemap/0 and sitemap/3 updated.
+- Tests +33 (jest 240/240); build PASS; no backend, provider, cache, cron, KV, workflow, Vercel or frozen WC data change. Local commits only — not pushed, not deployed.
+- Docs: `docs/product/*` (9 files), ADR-010, `PROJECT_CONTEXT.md` §2, `CANONICAL_MAP.md`, `docs/INDEX.md`.
+
 ## 2026-11-25 — Orchestrator durability (ORCH-001, Production Remediation Batch 1)
 
 - Added `src/lib/cron-run-lock.ts`: ownership-aware KV run lock (`SET NX EX` + Lua compare-and-delete, unique run id, TTL, fail-closed when lock state cannot be verified).

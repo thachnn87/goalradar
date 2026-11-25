@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-06-29
+Last Reviewed: 2026-11-25
 Update Trigger: Update when routes, canonicals, sitemap generation, robots rules, schema strategy, or internal linking rules change.
 Authority: Authoritative SEO route and crawlability guide.
 
@@ -39,6 +39,15 @@ Indexable routes should be:
 - Internally linked from relevant hubs, navigation, or related-link components.
 - Backed by stable metadata, canonical URLs, and schema where appropriate.
 - Resilient when provider, KV, analytics, ads, or newsletter services are unavailable.
+
+## Year-Round Route Families (PRODUCT-002, 2026-11-25)
+
+- Indexable: `/`, `/live`, `/fixtures`, `/results`, `/leagues`, `/standings`, `/league/{slug}` and its `/standings`, `/fixtures`, `/results`, `/teams` tabs for the six tracked leagues. Existing `/teams/{id}-{slug}`, `/match/{id}-…` and WC archive families unchanged.
+- Parameterised variants (`?date`, `?competition`, `?status`, `?team`) are `noindex,follow` with canonical to the bare path; they are never listed in sitemaps.
+- Permanent single-hop redirects: `/schedule` → `/fixtures` (`?competition=WC` → `/world-cup-2026-schedule`); `/competition/{code}` → `/league/{slug}` (WC → `/world-cup-2026`); `/standings?competition={code}` → `/league/{slug}/standings` (WC → `/world-cup-2026-standings`).
+- Internal links must target final URLs (use `competitionPath()` from `src/lib/leagues.ts`), never a redirect source.
+- Full inventory and rationale: `docs/product/INFORMATION_ARCHITECTURE.md`; strategy: `docs/product/SEO_GROWTH_STRATEGY.md`.
+- Open: canonical host — canonicals use `https://goalradar.org` while production is served at `https://www.goalradar.org`; owner to confirm the apex/www redirect and align.
 
 ## Noindex Rules
 
