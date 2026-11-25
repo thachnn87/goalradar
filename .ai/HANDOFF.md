@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-25
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## DEP-0.1 — DEP-0 review regression fixes (2026-11-25) — READY FOR ISOLATED PREVIEW PREFLIGHT
+
+Three fix commits on top of DEP-0 (`de1a0e3`, `a24cf99`, `3302db8`) plus a docs commit; see `.ai/CURRENT_SPRINT.md`. Not pushed, not deployed, workflow not run, no KV touched. Rules recorded in `docs/product/DATA_DISPLAY_CONTRACT.md` (DEP-0.1 status), `docs/ORCHESTRATOR_DURABILITY.md` §10, `docs/seo/CANONICAL_MAP.md` (WC aliases / sitemap/4). Visual QA still pending: the local preview tool serves the retired OneDrive checkout, so verification is unit/render tests + build only. Next: isolated preview (own KV, preview-only secrets), then DEP-2 approval. Do not start DEP-2 before that.
+
+---
+
 ## DEP-0 — Data correctness & orchestrator safety (2026-11-25) — READY FOR ISOLATED PREVIEW VALIDATION
 
 Four local commits on `feature/goalradar-platform-rebuild` after `a95e69c` (see `.ai/CURRENT_SPRINT.md`). Not pushed, not deployed, workflow not run. Next: isolated preview with its own KV (Upstash EVAL, workflow gate, real-data visual QA), then DEP-2 approval. Do not start DEP-2 before that. Policies: `docs/deployment/OPERATIONS.md` §Cache Write Policy / §api-football Season Restrictions, `docs/ORCHESTRATOR_DURABILITY.md` §9.

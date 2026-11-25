@@ -44,7 +44,25 @@ Target envelope (to agree with backend): `{ source, competition, season, fetched
 - `lastUpdated` semantics: football-data = provider update time; api-football = kick-off time, tagged `provider: 'api-football'` and ignored by `providerUpdateMs()` for freshness, staleness and merge precedence.
 - Homepage "In play now" uses real KV `fetchedAt` ages (`src/lib/home-live.ts`, one MGET): DELAYED (live ≤ 60 s or today ≤ 20 min), STALE (today ≤ 45 min or live DR ≤ 20 min), EMPTY_VALID (a recent source shows nothing in play), UNAVAILABLE otherwise (section hidden). First frontend use of `fetchedAt`; the general envelope is still DEP-1.
 - api-football standings/fixtures/results fallback is disabled until a season is verified (OPERATIONS §api-football Season Restrictions).
-- Still open (DEP-1): `source`, `fetchedAt`, `tier`, `dataStatus` on every page-safe read; EMPTY_VALID vs miss for fixtures, results and standings pages.
+- Still open (DEP-1): `source`, `fetchedAt`, `tier`, `dataStatus` on every page-safe read; EMPTY_VALID vs miss for non-today fixtures, results and standings pages (DEP-0.1 covers today's feed only).
+
+### DEP-0.1 status (2026-11-25, local commits)
+
+**Today's match lists (F2).** `getTodayMatchesCachedWithMeta()` (via the additive `readKVOnlyWithMeta`) returns the served entry's tier (`main` / `dr` / `miss`) and real KV `fetchedAt`. `src/lib/match-freshness.ts` decides how it may be shown:
+
+| Today feed | In-progress rows | Finished / upcoming rows | List notice (`TodayFeedNotice`) |
+|---|---|---|---|
+| ≤ 45 min old (MAIN or DR), nothing in play | — | shown | CURRENT: "Updated HH:MM UTC." |
+| ≤ 45 min old, matches in play | "In play" | shown | DELAYED: "Updated HH:MM UTC · in-play scores may be delayed." |
+| > 45 min old, or fetch time unknown | **"Last known"** (never "In play"; excluded from in-play counts and the In play filter) | shown | LAST_KNOWN (amber, `role=status`): "Last known data from HH:MM UTC — this may be out of date…" or "(update time not available)" |
+| ≤ 45 min old and empty | — | — | EMPTY_VALID: "No matches today in the competitions we track." |
+| Miss / KV error | other feeds' in-progress rows "Last known" | shown | UNAVAILABLE ("isn't available right now"), or LAST_KNOWN if other feeds contributed rows. A miss is never EMPTY_VALID. |
+
+Times shown are only real KV fetch times or provider `lastUpdated`; nothing is invented. Applied on the homepage "Today's matches", `/fixtures` (today) and `/live`.
+
+**Fresh-live authority (F3).** A live feed fetched ≤ 60 s ago with a valid match list is authoritative for **which** matches are in play (homepage "In play now", homepage today list, `/live`). An in-progress record from today's feed or the live DR copy whose id is absent from it is not shown as in play (it is "Last known"); a fresh, valid, empty live feed means nothing is in play. A stale, missing, unknown-age or malformed live feed is never read as "not in play" — the fallback rules above apply. Within the authoritative set, a newer provider record (e.g. FINISHED) still wins. `/live` shows "We can't confirm which matches are in play right now" instead of "No matches in play" when neither a fresh live feed nor a current today feed can vouch. `live-cache` reports the real data age (DR copies keep their old `fetchedAt`); L1 expiry is unchanged.
+
+**WC-2026 SEO (F1).** WC aliases and sitemap/4 WC match URLs come from the frozen `WC-2026@v1` dataset (`docs/seo/CANONICAL_MAP.md`). They no longer depend on the dynamic recent-results key.
 
 ## 4. Provider capability matrix
 

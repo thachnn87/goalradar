@@ -163,7 +163,7 @@ Unchanged behaviour, now made explicit and visible:
 - The rate-safe latch is global for `refreshEndpoint`: a non-critical timeout (e.g. a team endpoint) can hold back critical standings on subsequent runs for 15–60 min, and rate-safe pre-empts api-football failover for those tasks. Now visible as `PARTIAL`/`rate_safe`; behaviour not changed in this sprint.
 - `cron-status` will show `error` for `PARTIAL` runs (stricter than before, intentional).
 - Local development without KV: the orchestrator fails closed (503).
-- repair-enrichment still reads up to 104 snapshots per run (KV quota) — unchanged.
+- ~~repair-enrichment still reads up to 104 snapshots per run (KV quota).~~ **DEP-0.1:** skipped while the frozen WC archive is active (§10).
 
 ## 9. DEP-0 changes (2026-11-25, local commits — not deployed)
 
@@ -199,3 +199,22 @@ Extra fake-KV tests: release script shape (`GET KEYS[1] == ARGV[1]` → `DEL KEY
 2. Vercel plan / Fluid compute confirms `maxDuration = 300` for the orchestrator (owner).
 3. Observe the first workflow runs with the outcome gate after activation (owner).
 4. KV quota status (`ERR max requests limit exceeded`) and preview KV isolation (owner).
+
+## 10. DEP-0.1 changes (2026-11-25, local commits — not deployed)
+
+### UTC midnight (F4)
+
+- `buildTasks(clock = Date.now)` no longer computes date-scoped keys up front. The `today-matches` and `wc-recent` tasks read the injected clock **when they run**, derive the key from that single reading, and pass the same instant to `refreshEndpoint` (`options.nowMs`). The dispatcher then asks the provider for the key's own dates (`getTodayMatches(date)`, `getResults(c, window)`; both parameters optional, defaults unchanged).
+- Effect: a run that starts before 00:00 UTC and reaches the task after it refreshes the new day's key; the fetched date always equals the cache key's date, so one day's payload is never written under another day's key. The previous behaviour (critical `today-matches` FAILED with `window_mismatch` → run FAILED → job fails) no longer occurs.
+- The dispatcher still refuses a key whose date differs from the caller's instant (`window_mismatch`, no provider call, no write).
+- No global mutable clock: tests inject the clock as a parameter.
+
+### Retry-After non-finite values (F6)
+
+- `parseRetryAfterMs`: a delta-seconds value too large for a double returns `Infinity` ("longer than any cap"), never `0` or `NaN`.
+- `retryDecision`: any non-finite wait → `{ retry: false, reason: 'wait_exceeds_cap' }`. Finite negative waits still clamp to 0. The 60 s cap and the 20 s reserve are unchanged. The rate-safe window for `Infinity` clamps to 1 h as before.
+
+### Archived WC jobs (F1)
+
+- While the frozen WC-2026 archive is active, `repair-enrichment` returns `SUCCESS` with `reason: 'wc_archived_frozen'`, `checked: 0` before taking the lock (no feed or snapshot reads, no invalidations). Before DEP-0 the FINISHED feed was an empty 30-day window, so the job already checked 0 matches; DEP-0's corrected dispatch made it 104.
+- The authority-cache cold rebuild (run by the orchestrator) skips the WC `status=FINISHED` feed under the same gate, so it does not batch-read 104 snapshots per run.

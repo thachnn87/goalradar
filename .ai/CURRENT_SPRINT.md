@@ -20,6 +20,8 @@ Execute the Production Remediation Program (P0 → P1) from the audit, resolving
 
 - IMPLEMENTED, NOT DEPLOYED — **DEP-0 (data correctness + orchestrator safety).** `4ef64eb` today feed TTL/DR + results dispatch + payload guards + api-football `lastUpdated`; `da38a36` api-football season guard + standings season-regression guard; `93226b8` bounded Retry-After + workflow outcome gate + lock tests; `06ea1e3` homepage cached live fallback. Verified locally: jest 329/329, build PASS, tsc only the 2 baseline errors, WC guard PASS, frozen checksum unchanged. Status: READY FOR ISOLATED PREVIEW VALIDATION. DEP-2 not started.
 
+- IMPLEMENTED, NOT DEPLOYED — **DEP-0.1 (regression fixes from the DEP-0 review).** `de1a0e3` F1 WC aliases + sitemap/4 from the frozen `WC-2026@v1` dataset, archived-WC skip in repair-enrichment and the authority rebuild; `a24cf99` F2 today-feed age (MAIN/DR, real `fetchedAt`) → "Last known" in-play rows + list notice, F3 fresh live feed authoritative for the in-play set; `3302db8` F4 date keys derived at task run time (injected clock, provider pinned to key dates), F6 non-finite Retry-After never retries immediately. Verified locally: jest 400/400, build PASS, tsc only the 2 baseline errors, WC guard PASS, frozen checksum unchanged. Status: READY FOR ISOLATED PREVIEW PREFLIGHT. DEP-2 not started.
+
 ## Blockers
 
 - **Org monthly spend limit active** — cannot be lifted by AI; requires an org admin. Node/npm now installed locally, so the toolchain half of Gate 0 is cleared and local gates (lint/test/build) run.
@@ -29,7 +31,7 @@ Execute the Production Remediation Program (P0 → P1) from the audit, resolving
 
 ## Next Action
 
-- Owner review of ORCH-001, PRODUCT-002 and DEP-0 on `feature/goalradar-platform-rebuild`. Then an isolated preview (separate KV store, no production `CRON_SECRET`) to verify Upstash `EVAL`, the workflow gate and real-data pages; then approve DEP-2 (Option A: A1 recent results, A2 upcoming fixtures).
+- Owner review of ORCH-001, PRODUCT-002, DEP-0 and DEP-0.1 on `feature/goalradar-platform-rebuild`. Then an isolated preview (separate KV store, no production `CRON_SECRET`) to verify Upstash `EVAL`, the workflow gate and real-data pages; then approve DEP-2 (Option A: A1 recent results, A2 upcoming fixtures).
 
 ## Review Date
 

@@ -72,3 +72,10 @@ Noindex should apply to:
 - Use schema where it matches page intent: `Organization`, `WebSite`, `BreadcrumbList`, `CollectionPage`, `SportsEvent`, `SportsTeam`, and FAQ-style schema where appropriate.
 - Do not add schema that is unsupported by visible page content.
 - Keep schema stable during provider outages by using static or cached fallback data where possible.
+
+## WC-2026 Match Aliases and sitemap/4 (DEP-0.1, 2026-11-25)
+
+- WC match URLs in sitemap/4 and the `/{home}-vs-{away}-live-score|-prediction` aliases are derived from the frozen `WC-2026@v1` dataset (`src/lib/wc-seo-matches.ts`), never from the dynamic WC recent/upcoming cache keys. Output is stable and KV-free; all 104 match URLs are present even when every KV read fails.
+- Match URLs use the frozen (FIFA) ids — the same `/match/{id}-…` URLs the WC archive pages link to, rendered by `FrozenMatchDetail`.
+- Aliases resolve by FIFA name, frozen team slug, or the football-data.org name used when the alias was first published (e.g. `united-states`, `bosnia-herzegovina`, `cape-verde-islands`). Unknown pairs and unknown suffixes return 404.
+- Every WC-2026 match is finished, so a `-prediction` alias 308s to the match page (no `/predict/{id}` renderer exists for frozen ids); no prediction aliases are listed in sitemaps.

@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-25 — DEP-0.1: DEP-0 review regression fixes
+
+- F1: WC aliases and sitemap/4 WC match URLs from the frozen `WC-2026@v1` dataset (`src/lib/wc-seo-matches.ts`; KV-free, stable, legacy provider-name aliases kept); repair-enrichment and the authority cold rebuild skip the 104-match FINISHED feed while the archive is active; recent-results dispatcher unchanged (`de1a0e3`).
+- F2/F3: `readKVOnlyWithMeta` + `getTodayMatchesCachedWithMeta` (tier + real `fetchedAt`); `src/lib/match-freshness.ts` — today feed > 45 min or of unknown age → in-progress rows "Last known", list notice CURRENT/DELAYED/LAST_KNOWN/EMPTY_VALID/UNAVAILABLE; fresh (≤ 60 s) valid live feed authoritative for the in-play set (homepage, `/live`) (`a24cf99`).
+- F4/F6: `buildTasks(clock)` derives date keys at task run time and pins provider queries to the key dates; non-finite Retry-After treated as exceeding the 60 s cap (`3302db8`).
+- Tests +71 (jest 400/400). Local commits only; no push, deploy, KV write, workflow run or env change. Docs: DATA_DISPLAY_CONTRACT, ORCHESTRATOR_DURABILITY §10, CANONICAL_MAP.
+
 ## 2026-11-25 — DEP-0: data correctness and orchestrator safety
 
 - Today feed: KV TTL 120 s → 45 min (cadence × 3) + 26 h DR; match-list payload validation; date-window shrink guard (`suspicious_empty`) (`4ef64eb`).
