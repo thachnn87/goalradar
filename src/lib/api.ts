@@ -6,6 +6,7 @@ import { recordAuditCall } from './api-audit';
 import { getCachedLiveMatches, getCachedWCLiveMatches, getCachedLiveMatchesWithMeta, type LiveFetchResult } from './live-cache';
 import { providerManager } from './providers/manager';
 import { recordDataSource } from './data-source-tracker';
+import { LEAGUES } from './leagues';
 import { getStaticWCGroupTables } from './wc-static-groups';
 
 const BASE_URL = 'https://api.football-data.org/v4';
@@ -789,14 +790,26 @@ export async function getHeadToHeadCached(id: string): Promise<HeadToHead | null
  * The cron orchestrator pre-warms team matches for WC squads via snapshot builds.
  */
 export async function getTeamMatchesCached(id: string): Promise<{ matches: Match[] }> {
-  const key = `/teams/${id}/matches?status=FINISHED&limit=10`;
+  // Batch 3: derived from the stored league RECENT feeds (orchestrator-written,
+  // Batch 1). The former `/teams/{id}/matches` key never had a writer, so team
+  // and prediction pages always showed an empty form. football-data ids only;
+  // other provider namespaces are dropped before matching (no id collisions).
+  const teamId = Number(id);
+  if (!Number.isInteger(teamId) || teamId <= 0) return { matches: [] };
   try {
-    return await withCache(key, TTL.FIXTURES, async () => {
-      const data = await readKVOnly<{ matches: Match[] }>(key);
-      if (data) return data;
-      console.warn(`[API] getTeamMatchesCached: KV miss for team ${id}, returning empty`);
-      return { matches: [] };
-    });
+    const lists = await Promise.all(
+      LEAGUES.map((l) => getRecentMatchesCached(l.code).catch(() => ({ matches: [] as Match[] }))),
+    );
+    const seen = new Set<number>();
+    const matches = lists
+      .flatMap((l) => l.matches)
+      .filter((m) => (m.provider === undefined || m.provider === 'football-data')
+        && m.status === 'FINISHED'
+        && (m.homeTeam?.id === teamId || m.awayTeam?.id === teamId)
+        && !seen.has(m.id) && (seen.add(m.id), true))
+      .sort((a, b) => Date.parse(b.utcDate) - Date.parse(a.utcDate))
+      .slice(0, 10);
+    return { matches };
   } catch {
     return { matches: [] };
   }
