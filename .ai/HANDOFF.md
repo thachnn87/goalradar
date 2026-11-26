@@ -2,23 +2,27 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-11-25
+Last Reviewed: 2026-11-26
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## DEP-0.2 / 0.2A / 0.2B (2026-11-26) — preview BLOCKED; audit done; step 1 implemented (uncommitted)
+## DEP-0.2 / 0.2A / 0.2B / 0.2B.1 (2026-11-26) — preview BLOCKED; step 1 committed locally (`b81fa25`) and reviewed
 
-DEP-0.2 preflight is BLOCKED: Vercel project `goalradar-v2` scopes KV, `CRON_SECRET`, provider keys and GA to Production **and** Preview, so no isolated preview is possible without owner env changes. DEP-0.2A audit (`docs/reports/DEP-0.2A-PROVIDER-ISR-AUDIT.md`) found page routes that still call providers and archived WC pages driving ISR writes. Owner approved step 1 (proposal B); implemented as DEP-0.2B in the working tree, not committed. WC provider tasks and `wc-seed` deliberately unchanged (prewarm would call the provider itself). Next: owner reviews/commits DEP-0.2B; proposal D; preview project; then C + A.
+DEP-0.2 preflight is BLOCKED: Vercel project `goalradar-v2` scopes KV, `CRON_SECRET`, provider keys and GA to Production **and** Preview, so no isolated preview is possible without owner env changes. DEP-0.2A audit (`docs/reports/DEP-0.2A-PROVIDER-ISR-AUDIT.md`) found page routes that still call providers and archived WC pages driving ISR writes. Owner approved step 1 (proposal B); implemented as DEP-0.2B and committed locally as `b81fa25` on top of `4378835`. Not pushed, merged or deployed. WC provider tasks and `wc-seed` deliberately unchanged (prewarm would call the provider itself).
+
+Review (`docs/reports/DEP-0.2B-ISR-INDEPENDENT-REVIEW.md`, a self-review by the authoring agent): PASS locally; 30 interval-only route changes, no rendering-mode changes, 385 pages / 104 aliases unchanged. Estimates only, not Vercel usage: old orchestrator WC invalidation bound ≈ 253K/month (DEP-0.2A said 127K; dated correction in its §10); remaining regeneration bound ≈ 317K/month, 82 % from `/` and the 30 league tabs. The 364K ISR writes are not attributed. Open: manual `/api/revalidate` can still invalidate 88 WC pages; provider calls possible from page rendering and the legacy match-detail fallback; WC background-task dependencies unresolved.
+
+Next (owner approval each): owner pulls Vercel Usage → ISR writes by route; DEP-0.2C provider isolation (proposed; DEP-0.2A §5 D, then C + A); separate preview project to unblock DEP-0.2. DEP-1 and DEP-2 not started.
 
 ---
 
-## DEP-0.1 — DEP-0 review regression fixes (2026-11-25) — READY FOR ISOLATED PREVIEW PREFLIGHT
+## DEP-0.1 — DEP-0 review regression fixes (2026-11-25) — READY FOR ISOLATED PREVIEW PREFLIGHT (preflight BLOCKED 2026-11-26, see above)
 
 Three fix commits on top of DEP-0 (`de1a0e3`, `a24cf99`, `3302db8`) plus a docs commit; see `.ai/CURRENT_SPRINT.md`. Not pushed, not deployed, workflow not run, no KV touched. Rules recorded in `docs/product/DATA_DISPLAY_CONTRACT.md` (DEP-0.1 status), `docs/ORCHESTRATOR_DURABILITY.md` §10, `docs/seo/CANONICAL_MAP.md` (WC aliases / sitemap/4). Visual QA still pending: the local preview tool serves the retired OneDrive checkout, so verification is unit/render tests + build only. Next: isolated preview (own KV, preview-only secrets), then DEP-2 approval. Do not start DEP-2 before that.
 
 ---
 
-## DEP-0 — Data correctness & orchestrator safety (2026-11-25) — READY FOR ISOLATED PREVIEW VALIDATION
+## DEP-0 — Data correctness & orchestrator safety (2026-11-25) — READY FOR ISOLATED PREVIEW VALIDATION (preview BLOCKED 2026-11-26, see above)
 
 Four local commits on `feature/goalradar-platform-rebuild` after `a95e69c` (see `.ai/CURRENT_SPRINT.md`). Not pushed, not deployed, workflow not run. Next: isolated preview with its own KV (Upstash EVAL, workflow gate, real-data visual QA), then DEP-2 approval. Do not start DEP-2 before that. Policies: `docs/deployment/OPERATIONS.md` §Cache Write Policy / §api-football Season Restrictions, `docs/ORCHESTRATOR_DURABILITY.md` §9.
 

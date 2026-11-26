@@ -124,7 +124,7 @@ Dynamic (`ƒ`, no ISR writes, function invocations instead): `/live`, `/fixtures
 
 - `revalidateWCPaths` (`src/lib/revalidation.ts:105-124`) calls `revalidatePath(p, 'page')` for `WC_DATA_PATHS` (`:31-52`): 16 static paths + `/world-cup-2026/[group]` (12 pages) + `/world-cup-2026/teams/[slug]` (60 pages) = **88 pages per call**.
 - Trigger (`src/app/api/cron/orchestrator/route.ts:516-531`): any of `wc-all-matches`, `wc-upcoming`, `wc-finished`, `wc-recent`, `standings-wc` (`:97-99`) returns **OK**. These tasks still run while the tournament is archived (`:244-285`), with `WC_MIN_INTERVAL_SEC = 1800` (`:121`); a `fresh` skip returns `skipped` (`src/lib/refresh.ts:300-303`) → not OK. So revalidation fires on roughly every second 15-min run.
-- Formula: `invalidations/month ≈ 88 × (runs per day with ≥1 WC task OK) × 30`; with the 30-min interval, `≤ 88 × 48 × 30 = 126 720`. Each invalidation becomes an ISR write only if the page is requested before the next invalidation (crawlers make that likely for sitemap-listed WC pages).
+- Formula: `invalidations/month ≈ 88 × (runs per day with ≥1 WC task OK) × 30`; with the 30-min interval, `≤ 88 × 48 × 30 = 126 720`. *(Clarified 2026-11-26, DEP-0.2B.1: this bound was understated; the corrected upper bound is ≈ 253 440/month, see §10.)* Each invalidation becomes an ISR write only if the page is requested before the next invalidation (crawlers make that likely for sitemap-listed WC pages).
 - These pages are **archived** (frozen `WC-2026@v1`); their content cannot change, so every one of these regenerations is unnecessary. The WC provider tasks also spend provider quota every 30 min for data no public page uses (DEP-0.1 F1 already made authority-cache and repair-enrichment skip it; the orchestrator WC tasks were not in scope).
 
 ### 3.4 Answers to Part B questions
@@ -137,7 +137,7 @@ Dynamic (`ƒ`, no ISR writes, function invocations instead): `/live`, `/fixtures
 6. **Broad revalidation:** **yes** — 88 archived WC pages every ~30 min (§3.3).
 7. **Aliases / SEO routes:** 104 aliases at 1 d revalidate ≤ 3 120/month — minor. Programmatic WC pages (60 team, 16 venue, 12 group) at 1 h contribute ≤ 63 360/month plus the on-demand invalidations above.
 8. **Amplification:** two 15-min workflows (orchestrator, health-archive) — only the orchestrator revalidates. Multiple deployments (each push to a Git-connected branch creates a preview deployment with its own ISR cache) add prerender writes per deployment; preview traffic is normally negligible.
-9. **Likely largest consumers (ranked by upper bound × plausible crawl/traffic):** (1) the ten 60 s pages, especially the 9 archived WC pages (≤ 388 800/month); (2) `/world-cup-2026` at 30 s (≤ 86 400); (3) the 30 league-tab pages at 5 min (≤ 259 200; legitimate freshness need); (4) orchestrator WC invalidations (≤ 126 720). Items (1), (2) and (4) serve **frozen, archived** content.
+9. **Likely largest consumers (ranked by upper bound × plausible crawl/traffic):** (1) the ten 60 s pages, especially the 9 archived WC pages (≤ 388 800/month); (2) `/world-cup-2026` at 30 s (≤ 86 400); (3) the 30 league-tab pages at 5 min (≤ 259 200; legitimate freshness need); (4) orchestrator WC invalidations (≤ 126 720; corrected to ≈ 253 440 in §10). Items (1), (2) and (4) serve **frozen, archived** content.
 10. **Missing evidence to attribute 364K:** Vercel Usage → ISR breakdown by route/path and by project/deployment (the 364K is a **team-level** figure; the dashboard listed `goalradar-v2` as the only project); whether Vercel counts ISR writes in size units (per Vercel pricing docs ISR writes are metered in 8 KB units — a 40 KB page + RSC payload could count as several units per regeneration; not verified here); billing period dates; request logs per route (crawler share); orchestrator run logs showing how often `revalidation` was OK. **No exact attribution is claimed.**
 
 ## 4. Evidence and unknowns
@@ -173,7 +173,7 @@ Dynamic (`ƒ`, no ISR writes, function invocations instead): `/live`, `/fixtures
 - **SEO:** neutral — frozen content; `lastModified` in sitemap 4 is already fixed (`2026-08-26`). Keep `/` at 60 s and league tabs at 5 min (live data value). Optionally raise league tabs to 10-15 min if Search Console shows no freshness benefit.
 - **Provider quota:** gating WC orchestrator tasks saves ≈ 5 provider calls per 30 min.
 - **KV:** fewer WC refresh writes and revalidation-record writes.
-- **ISR:** removes up to ≈ 388 800 (60 s WC pages) + 86 400 (`/world-cup-2026`) + ≈ 126 720 (on-demand) potential regenerations/month (upper bounds).
+- **ISR:** removes up to ≈ 388 800 (60 s WC pages) + 86 400 (`/world-cup-2026`) + ≈ 126 720 (on-demand; corrected to ≈ 253 440 in §10) potential regenerations/month (upper bounds).
 - **Tests:** route-config test asserting archived WC routes export `revalidate ≥ 86400`; orchestrator test that `revalidation` is SKIPPED with reason `wc_archived_frozen` when the gate is on; WC guard (`check:wc-arch`) and frozen checksum unchanged.
 - **Rollback:** revert; ISR resumes old intervals on next deploy.
 - **Risk:** **Low** (archived data). Must not touch frozen dataset or SEO route inventory.
@@ -259,11 +259,22 @@ DEP-1, DEP-2, UX-005 and UX-006 remain not started. Stop here pending owner appr
 
 ## 9. Implementation status
 
-**Step 1 (proposal B) — implemented 2026-11-26 as DEP-0.2B, owner-approved, uncommitted.**
+**Step 1 (proposal B) — implemented 2026-11-26 as DEP-0.2B, owner-approved.** Recorded here at the time as uncommitted; it was then committed locally as `b81fa25` on top of `4378835` (not pushed, not merged, not deployed). *(Status clarified 2026-11-26, DEP-0.2B.1.)*
 
 - 30 WC route files: `revalidate` → 86 400 s; `/world-cup-2026/{matches-today,matches-tomorrow,watch-live}` → 3 600 s because they print the current date. Build route table confirms no WC route below 1 h; `/` (1 min) and league tabs (5 min) unchanged.
 - `src/app/api/cron/orchestrator/route.ts`: `revalidation` SKIPPED (`wc_archived_frozen`) while `WC_2026_HISTORICAL_AVAILABLE`; new reason in `src/lib/orchestrator-tasks.ts`.
 - Live-feed gates: `src/components/WCTeamPageContent.tsx`, `src/app/world-cup-2026/watch-live/page.tsx`, `src/app/world-cup-2026/matches-today/page.tsx` (R2-R4).
 - **Deviation from §5 B:** the WC orchestrator provider tasks were **not** gated. `wc-seed` reads the `wc-all-matches` KV feed and calls `providerManager.getAllMatches('WC')` itself when it is stale (`src/lib/prewarm/worldcup.ts:443-462`), and its snapshots back the legacy football-data-id WC match URLs (`/match/[id]` falls back to `buildSnapshot` → provider). Gating only the refresh tasks would have moved, not removed, the provider calls. Needs its own change together with C.
 - Evidence: jest 459/459 (26 suites); tsc only the 2 baseline errors; WC guard PASS; build PASS; build-time `[PROVIDER_CALL]` 8 → 3 (remaining 3: authority cold rebuild `authority-cache.ts:323`, R7/proposal A).
-- Expected effect (upper bounds, §3.2/§3.3 formulas): the ten 30 s/60 s WC pages drop from ≤ 475 200 regenerations/month to ≤ 2 370 (3 hourly pages × 720 + 7 daily pages × 30); the other WC routes move to daily; on-demand WC invalidations ≤ 126 720 → 0. Real effect must be measured in Vercel Usage after deploy.
+- Expected effect (upper bounds, §3.2/§3.3 formulas): the ten 30 s/60 s WC pages drop from ≤ 475 200 regenerations/month to ≤ 2 370 (3 hourly pages × 720 + 7 daily pages × 30); the other WC routes move to daily; on-demand WC invalidations ≤ 126 720 → 0 (corrected bound ≈ 253 440 → 0; see §10). Real effect must be measured in Vercel Usage after deploy.
+
+## 10. Clarification (2026-11-26, DEP-0.2B.1)
+
+Appended after the review `docs/reports/DEP-0.2B-ISR-INDEPENDENT-REVIEW.md`. The sections above are kept as originally recorded; this section corrects them.
+
+- **Commit status.** Step 1 is the local commit `b81fa25` on top of `4378835`. The working tree was clean at review time. No push, merge or deployment has occurred. The change passed local review.
+- **Orchestrator invalidation bound (§3.3, §3.4 item 9, §5 B, §9).** 126 720/month assumed every WC task refreshes in the same run. The five WC tasks are throttled independently at 30 min, so at least one can be `OK` in every 15-min run: the upper bound is `88 × 96 × 30 ≈ 253 440` invalidations/month (review F2). `b81fa25` skips this task while the archive gate is on.
+- **Remaining regeneration estimate.** After `b81fa25` the time-based upper bound is ≈ 317 070 regenerations/month (from ≈ 913 470), still above the 200K Hobby allowance. About 82 % of it is `/` and the 30 league-tab pages. These are **formula estimates, not Vercel measured usage.**
+- **The observed 364K ISR writes are not explained or resolved.** Attribution needs Vercel Usage → ISR writes by route (owner action, outstanding).
+- **Still open:** the manual `/api/revalidate` endpoint can still invalidate the 88 WC pages; provider calls remain possible from page rendering and from the legacy match-detail fallback (snapshot miss / self-heal); the WC background-task dependencies (`wc-all-matches` → `wc-seed`, `wc-finished`, `wc-recent`, `standings-wc`, authority rebuild) are unresolved.
+- DEP-0.2 isolated preview remains **BLOCKED**. Production readiness is not claimed.

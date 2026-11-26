@@ -187,3 +187,11 @@ To unblock, the owner must make **one** of these environment changes. The AI mus
 - **Option 2: re-scope the existing project's variables.** Change every secret and KV variable from "Production and Preview"/"All Environments" to Production only. Then add Preview-only values pointing at a new Upstash database. This edits production env scoping and needs an explicit owner change window.
 
 After that: rerun Phases B–E against the protected preview, including the real Upstash `EVAL` lock-release test and the response `noindex` check. Also triage finding N1 (provider call during page render). DEP-1, DEP-2, UX-005 and UX-006 remain not started.
+
+## 13. Clarification (2026-11-26, DEP-0.2B.1)
+
+Appended later; the evidence above (HEAD `4378835`) is unchanged.
+
+- Since this preflight, the ISR remediation was committed locally as `b81fa25` on top of `4378835` (not pushed, not merged, not deployed) and reviewed in `docs/reports/DEP-0.2B-ISR-INDEPENDENT-REVIEW.md`.
+- The Phase B blocker is **unchanged**: Production and Preview still share KV, secrets and provider keys, so DEP-0.2 remains **BLOCKED** and no preview exists.
+- The 364K / 200K ISR Writes figure remains **unattributed**. The review's remaining upper-bound estimate (≈ 317K/month, 82 % from `/` and the 30 league tabs) is a formula estimate, not measured usage. Per-route Vercel Usage data is an outstanding owner action.

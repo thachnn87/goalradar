@@ -8,12 +8,19 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — DEP-0.2B.1: review findings reconciliation (docs only)
+
+- Added `docs/reports/DEP-0.2B-ISR-INDEPENDENT-REVIEW.md` (review of `b81fa25`: PASS locally; attribution of the 364K BLOCKED).
+- Recorded `b81fa25` as a local commit (not pushed, not deployed) in `.ai/CURRENT_SPRINT.md`, `.ai/HANDOFF.md`, `docs/ORCHESTRATOR_DURABILITY.md` §11 and DEP-0.2A §9.
+- Dated clarifications: orchestrator WC invalidation bound ≈ 253 440/month (was 126 720) in DEP-0.2A §10; remaining ISR upper bound ≈ 317K/month (estimate, not measured); 364K unattributed; preview still BLOCKED (DEP-0.2 §13).
+- No source, test, package, frozen-data or settings change.
+
 ## 2026-11-26 — DEP-0.2B: archived WC ISR reduction (step 1 of DEP-0.2A)
 
 - 30 archived WC route files: `revalidate` 30 s–1 h → 86 400 s; `matches-today`, `matches-tomorrow`, `watch-live` (print the current date) 60 s → 3 600 s. `/` and league tabs unchanged.
 - Orchestrator `revalidation` task SKIPPED (`wc_archived_frozen`) while the WC-2026 archive gate is on — no more 88-page invalidation per WC refresh.
 - `WCTeamPageContent` (6 country pages), `/world-cup-2026/watch-live`, `/world-cup-2026/matches-today` no longer read the provider-backed live feed while archived.
-- Tests: `dep02b-wc-archive-isr.test.ts` (+route-interval and gate guards), orchestrator-route archive block (+3); jest 459/459. Build: WC routes ≥ 1 h, build-time `[PROVIDER_CALL]` 8 → 3 (remaining: authority cold rebuild, proposal A). Uncommitted; no push, deploy, KV, workflow or env change.
+- Tests: `dep02b-wc-archive-isr.test.ts` (+route-interval and gate guards), orchestrator-route archive block (+3); jest 459/459. Build: WC routes ≥ 1 h, build-time `[PROVIDER_CALL]` 8 → 3 (remaining: authority cold rebuild, proposal A). Uncommitted at time of writing; later committed locally as `b81fa25` (clarified 2026-11-26, DEP-0.2B.1). No push, deploy, KV, workflow or env change.
 
 ## 2026-11-25 — DEP-0.1: DEP-0 review regression fixes
 
