@@ -141,7 +141,7 @@ describe('buildKnockoutGraph — parent linkage from identity, not order', () =>
     const parents = [spainBelgium.leftParentMatchId, spainBelgium.rightParentMatchId].sort();
     expect(parents).toEqual([5, 6]); // Portugal/Spain (5) + USA/Belgium (6)
     // its parents' teams must be Portugal/Spain and USA/Belgium, never Brazil/Mexico
-    const parentTeams = parents.flatMap((p) => [byId.get(p)!.homeTeam, byId.get(p)!.awayTeam]);
+    const parentTeams = parents.flatMap((p) => [byId.get(p!)!.homeTeam, byId.get(p!)!.awayTeam]);
     expect(parentTeams).toEqual(expect.arrayContaining(['Portugal', 'Spain', 'United States', 'Belgium']));
     expect(parentTeams).not.toContain('Brazil');
     expect(parentTeams).not.toContain('Mexico');

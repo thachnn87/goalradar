@@ -28,7 +28,11 @@ export class SeasonUnverifiedError extends Error {
 }
 
 export class ApiUnavailableError extends Error {
-  constructor(public readonly reason: 'http' | 'timeout' | 'rate_limit' | 'disabled' | 'unknown' = 'unknown') {
+  /**
+   * `not_configured` (Batch 0): the provider's API key is not set, so no request
+   * was sent. Never triggers failover and never latches rate-safe mode.
+   */
+  constructor(public readonly reason: 'http' | 'timeout' | 'rate_limit' | 'disabled' | 'not_configured' | 'unknown' = 'unknown') {
     super('Data temporarily unavailable');
     this.name = 'ApiUnavailableError';
   }

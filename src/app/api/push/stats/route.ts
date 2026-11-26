@@ -18,6 +18,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { bearerToken } from '@/lib/endpoint-auth';
 import { kv }                        from '@vercel/kv';
 
 export const revalidate = 300; // 5 minutes
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // ── Auth (production only) ─────────────────────────────────────────────────
   if (isProd) {
     const debugToken = process.env.DEBUG_TOKEN;
-    const provided   = req.nextUrl.searchParams.get('token');
+    const provided   = bearerToken(req.headers.get('authorization'));
 
     if (!debugToken) {
       return NextResponse.json({ error: 'DEBUG_TOKEN not set' }, { status: 503 });

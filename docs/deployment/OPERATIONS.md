@@ -70,6 +70,15 @@ Write rules (a rejected write leaves MAIN and DR untouched and returns a stable 
 - Live, today, match detail and team calls are unaffected.
 - api-football records carry `provider: 'api-football'`; their `lastUpdated` is the kick-off time and is never used as an update time.
 
+## Endpoint Authentication (Batch 0, 2026-11-26; ADR-011)
+
+- Central gate: `src/proxy.ts` → `src/lib/endpoint-auth.ts`. Protected: `/admin/*` (Bearer or HTTP Basic, `ADMIN_SECRET`), `/api/debug/*` and `/api/cache-stats`, `/api/newsletter/{admin,migrate}`, `/api/push/stats`, `/api/subscribers` (Bearer `ADMIN_SECRET` | `CRON_SECRET` | `DEBUG_TOKEN`), `/api/analytics/*` (Bearer `ADMIN_SECRET`).
+- Cron routes: `Authorization: Bearer <CRON_SECRET>` only. `?secret=` is accepted only while `CRON_ALLOW_QUERY_SECRET=true` (transitional, for header-less monitors). GitHub workflows already send the header.
+- Fail closed: an unset secret disables the surface (404) — including in development. Set `ADMIN_SECRET` locally to use admin pages.
+- Provider keys: without `FOOTBALL_API_KEY` the provider manager sends no request (`not_configured`); keyless builds and previews make zero provider calls.
+- Secrets never go in tracked files or URLs. `.claude/settings.local.json` is local-only (ignored).
+- After any exposure: owner rotates (checklist in `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md` §1).
+
 ## Provider Dependencies
 
 - football-data.org is the primary football data provider.

@@ -10,6 +10,10 @@ jest.mock('@vercel/kv', () => {
 });
 process.env.KV_REST_API_URL   = 'https://fake-kv.test';
 process.env.KV_REST_API_TOKEN = 'fake-token';
+// Batch 0: the manager fails closed without provider keys, so the failover
+// scenarios below need (test-only) keys configured before the module loads.
+process.env.FOOTBALL_API_KEY  = 'test-fd-key';
+process.env.API_FOOTBALL_KEY  = 'test-af-key';
 
 import type { FakeKv } from './helpers/fake-kv';
 const { kv } = require('@vercel/kv') as { kv: FakeKv };

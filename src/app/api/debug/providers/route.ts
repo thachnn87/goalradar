@@ -30,6 +30,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { bearerToken } from '@/lib/endpoint-auth';
 import { providerManager }           from '@/lib/providers/manager';
 
 export const dynamic = 'force-dynamic'; // never cache — always fresh snapshot
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // ── Auth ─────────────────────────────────────────────────────────────────
   if (isProd) {
     const debugToken = process.env.DEBUG_TOKEN;
-    const provided   = req.nextUrl.searchParams.get('token');
+    const provided   = bearerToken(req.headers.get('authorization'));
 
     if (!debugToken) {
       return NextResponse.json(

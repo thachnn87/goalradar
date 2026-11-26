@@ -181,6 +181,7 @@ async function withFailover<T>(
 ): Promise<T> {
   // ── FORCE_PROVIDER override ───────────────────────────────────────────────
   if (FORCE_PROVIDER === 'api-football') {
+    if (!AF_KEY_CONFIGURED) throw new ApiUnavailableError('not_configured');
     stats['api-football'].requestCount++;
     console.log(formatLog(`[PROVIDER_CALL] provider=api-football | endpoint=${endpoint} | forced`));
     recordDataSource('api-football');
@@ -192,6 +193,15 @@ async function withFailover<T>(
       recordError('api-football', err);
       throw err;
     }
+  }
+
+  // ── 0. Fail closed when the primary key is missing (Batch 0) ────────────
+  // Previously the primary was called even without FOOTBALL_API_KEY, sending
+  // unauthenticated requests (e.g. during keyless builds/previews). No network
+  // call and no failover: callers fall back to KV / last-known data.
+  if (!FD_KEY_CONFIGURED) {
+    console.warn(formatLog(`[PROVIDER] football-data not configured — request skipped | endpoint=${endpoint}`));
+    throw new ApiUnavailableError('not_configured');
   }
 
   // ── 1. Try primary ────────────────────────────────────────────────────────
@@ -219,10 +229,10 @@ async function withFailover<T>(
     }
 
     // ── 2. Check feature flag before attempting failover ─────────────────
-    if (!API_FOOTBALL_ENABLED) {
+    if (!API_FOOTBALL_ENABLED || !AF_KEY_CONFIGURED) {
       const reason = primaryErr.reason ?? 'unknown';
       console.warn(formatLog(
-        `[PROVIDER] api-football disabled (ENABLE_API_FOOTBALL=false)` +
+        `[PROVIDER] api-football ${API_FOOTBALL_ENABLED ? 'not configured' : 'disabled (ENABLE_API_FOOTBALL=false)'}` +
         ` | skipping failover | reason=${reason} | endpoint=${endpoint}` +
         ` | KV disaster-recovery key is next fallback`,
       ));

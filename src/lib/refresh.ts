@@ -13,6 +13,7 @@ import { kv }                from '@vercel/kv';
 import { providerManager }  from './providers/manager';
 import { ApiUnavailableError, NotFoundError, SeasonUnverifiedError } from './errors';
 import { isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
+import { configuredSecrets, isAuthorizedFor } from './endpoint-auth';
 import {
   classifyEndpoint, resultsWindow, isValidMatchList, onlyFinished,
   shouldRejectEmpty, drTtlSec, standingsSeasonVerdict,
@@ -504,51 +505,31 @@ export async function extractTeamIdsFromStandings(): Promise<number[]> {
  * would allow rate-limit exhaustion attacks.
  */
 export function isAuthorizedCronRequest(authHeader: string | null): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
+  if (configuredSecrets('cron').length === 0) {
     console.error('[Auth] CRON_SECRET is not set — cron endpoint denied.');
     return false;
   }
-  return authHeader === `Bearer ${secret}`;
+  // Header only — the query opt-in is not honoured on this path.
+  return isAuthorizedFor({ headers: { get: () => authHeader }, url: 'http://localhost/' }, 'cron', {
+    env: { ...process.env, CRON_ALLOW_QUERY_SECRET: undefined },
+  });
 }
 
 /**
- * Flexible auth check for externally-triggered endpoints.
+ * Auth check for externally-triggered cron endpoints (Batch 0, 2026-11-26).
  *
- * Accepts the CRON_SECRET via EITHER:
- *   1. Authorization: Bearer <secret>  header  — EasyCron, GitHub Actions, curl
- *   2. ?secret=<secret>                query param — UptimeRobot (free plan cannot
- *                                                    set custom headers; URL param
- *                                                    is the only option)
- *
- * The query-param path is intentional and not a security downgrade: the
- * transport is HTTPS so the secret is not exposed in plaintext, and the
- * endpoint only triggers read operations against football-data.org.
- *
- * Usage: replace isAuthorizedCronRequest on any route that external
- * schedulers need to call without header support.
+ * Accepts `Authorization: Bearer <CRON_SECRET>`. The legacy `?secret=` query
+ * parameter (UptimeRobot free plan) is accepted ONLY when the transitional
+ * opt-in `CRON_ALLOW_QUERY_SECRET=true` is set: query secrets leak into access
+ * logs and browser history. Fails closed when CRON_SECRET is unset.
  */
 export function isAuthorizedExternalRequest(req: {
   headers: { get(name: string): string | null };
   url: string;
 }): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
+  if (configuredSecrets('cron').length === 0) {
     console.error('[Auth] CRON_SECRET is not set — external endpoint denied.');
     return false;
   }
-
-  // 1. Header check (preferred)
-  if (req.headers.get('authorization') === `Bearer ${secret}`) return true;
-
-  // 2. Query param check (UptimeRobot free plan, simple curl)
-  try {
-    const url    = new URL(req.url);
-    const qParam = url.searchParams.get('secret');
-    if (qParam === secret) return true;
-  } catch {
-    // Malformed URL — deny
-  }
-
-  return false;
+  return isAuthorizedFor(req, 'cron');
 }

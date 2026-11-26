@@ -5,7 +5,8 @@
  */
 
 const BASE             = 'https://goalradar.org';
-const REVALIDATE_SECRET = '9f1e7ab483d0f9f55d71b2d80c7c84a6f1f62b4f7c2d6a1e93f0a6f8e9b3d4c115jun2026';
+const REVALIDATE_SECRET = process.env.REVALIDATE_SECRET ?? '';
+if (!REVALIDATE_SECRET) { console.error('Set REVALIDATE_SECRET in the environment.'); process.exit(1); }
 
 // All affected FD match IDs (stale or unenriched)
 const AFFECTED = [
@@ -15,16 +16,16 @@ const AFFECTED = [
 ];
 
 async function postRevalidate(matchId, secret) {
-  const res = await fetch(`${BASE}/api/revalidate/match/${matchId}?secret=${secret}`, {
+  const res = await fetch(`${BASE}/api/revalidate/match/${matchId}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
   });
   const body = await res.text();
   return { status: res.status, body };
 }
 
 async function getDebug(matchId, secret) {
-  const res = await fetch(`${BASE}/api/debug/espn-enrichment/${matchId}?secret=${secret}`);
+  const res = await fetch(`${BASE}/api/debug/espn-enrichment/${matchId}`, { headers: { Authorization: `Bearer ${secret}` } });
   const body = await res.text();
   return { status: res.status, body };
 }

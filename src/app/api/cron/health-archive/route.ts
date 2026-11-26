@@ -52,8 +52,9 @@ async function fetchJson(
   secret:  string,
 ): Promise<Record<string, unknown> | null> {
   try {
-    const res = await fetch(`${baseUrl}${path}?secret=${encodeURIComponent(secret)}`, {
-      headers: { 'Cache-Control': 'no-store' },
+    // Batch 0: secret in the Authorization header, never in the URL.
+    const res = await fetch(`${baseUrl}${path}`, {
+      headers: { 'Cache-Control': 'no-store', Authorization: `Bearer ${secret}` },
       signal:  AbortSignal.timeout(25_000),
     });
     if (!res.ok) return null;

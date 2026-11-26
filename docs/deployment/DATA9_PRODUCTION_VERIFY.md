@@ -291,7 +291,7 @@ there.
 3. **Smoke-test the endpoint** once secret is set:
    ```bash
    curl -X POST https://goalradar.org/api/revalidate \
-     -H "Authorization: Bearer 9f1e7ab483d0f9f55d71b2d80c7c84a6f1f62b4f7c2d6a1e93f0a6f8e9b3d4c115jun2026"
+     -H "Authorization: Bearer $REVALIDATE_SECRET"
    # Expected: {"success":true,"count":11,...}
    ```
 

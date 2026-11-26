@@ -8,6 +8,15 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 0: security baseline (Execution Phase 1)
+
+- Credentials removed from the working tree (football-data token rules and a query secret in `.claude/settings.local.json`, a revalidate Bearer token in a doc and a script); `.claude/settings.local.json`, `tsconfig.tsbuildinfo`, `build.log`, `deploy*.txt` untracked and ignored. Owner rotation required (values were pushed to `origin/main` history).
+- `src/lib/endpoint-auth.ts` + `src/proxy.ts`: fail-closed Bearer gate for admin/debug/analytics/operational endpoints; cron helpers header-only (query opt-in `CRON_ALLOW_QUERY_SECRET`); DEBUG_TOKEN routes read the header; `authority-compare` fails closed; health-archive sends the header; `/api/debug/match-537425-trace` retired.
+- Provider manager fails closed without `FOOTBALL_API_KEY` (no request, no failover); keyless build 0 provider calls.
+- `next` 16.2.7 → 16.4.6 (25 advisories incl. critical RCE and a Proxy bypass); `npm audit --omit=dev` 0. Baseline TS errors at `knockout-graph.test.ts:144` fixed (Next 16.4 type-checks tests during build).
+- ADR-011 (supersedes ADR-008), ADR-012 (amends ADR-006/ADR-010). Report: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`.
+- Validation: jest 477/477, tsc 0, build PASS, WC guard PASS, frozen checksum unchanged. Lint not run (toolchain broken; Batch 2).
+
 ## 2026-11-26 — Product & architecture re-baseline (docs only)
 
 - Added `docs/reports/goalradar-rebaseline/01…08`: product, architecture, keep/fix/rebuild/remove matrix, blueprint, launch roadmap, risk register, executive recommendation, backlog. Proposal only; awaiting owner decisions OD-1…OD-9.

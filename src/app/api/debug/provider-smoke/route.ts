@@ -18,6 +18,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { bearerToken } from '@/lib/endpoint-auth';
 import { FootballDataProvider }       from '@/lib/providers/football-data';
 import { ApiFootballProvider }        from '@/lib/providers/api-football';
 import { ApiUnavailableError }        from '@/lib/errors';
@@ -34,7 +35,7 @@ const isProd = process.env.NODE_ENV === 'production';
 function checkAuth(req: NextRequest): NextResponse | null {
   if (!isProd) return null;
   const debugToken = process.env.DEBUG_TOKEN;
-  const provided   = req.nextUrl.searchParams.get('token');
+  const provided   = bearerToken(req.headers.get('authorization'));
   if (!debugToken) {
     return NextResponse.json(
       { error: 'DEBUG_TOKEN env var not set — endpoint disabled in production' },
