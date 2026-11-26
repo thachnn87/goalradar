@@ -8,6 +8,11 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Product & architecture re-baseline (docs only)
+
+- Added `docs/reports/goalradar-rebaseline/01…08`: product, architecture, keep/fix/rebuild/remove matrix, blueprint, launch roadmap, risk register, executive recommendation, backlog. Proposal only; awaiting owner decisions OD-1…OD-9.
+- Read-only audit: jest 459/459, tsc 2 baseline errors, lint script broken (`next lint` removed in Next 16), npm audit 6 (1 critical in `next`), frozen checksum verified. No source, test, package, data or settings change; no production access.
+
 ## 2026-11-26 — DEP-0.2B.1: review findings reconciliation (docs only)
 
 - Added `docs/reports/DEP-0.2B-ISR-INDEPENDENT-REVIEW.md` (review of `b81fa25`: PASS locally; attribution of the 364K BLOCKED).

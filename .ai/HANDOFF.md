@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-26
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## Re-baseline (2026-11-26) — PROPOSAL, AWAITING OWNER DECISIONS
+
+Read `docs/reports/goalradar-rebaseline/07-EXECUTIVE-RECOMMENDATION.md` first. Recommendation: keep stack + new UI, simplify the data backend (scheduled ingest → KV → read-only pages), rebuild match/team pages, remove WC live pipeline and debug sprawl. Urgent owner action: rotate the football-data key and `CRON_SECRET` committed in `.claude/settings.local.json` (present in pushed `origin/main` history). Nothing implemented; next engineering task D-01 only after OD-1 approval.
+
+---
+
 ## DEP-0.2 / 0.2A / 0.2B / 0.2B.1 (2026-11-26) — preview BLOCKED; step 1 committed locally (`b81fa25`) and reviewed
 
 DEP-0.2 preflight is BLOCKED: Vercel project `goalradar-v2` scopes KV, `CRON_SECRET`, provider keys and GA to Production **and** Preview, so no isolated preview is possible without owner env changes. DEP-0.2A audit (`docs/reports/DEP-0.2A-PROVIDER-ISR-AUDIT.md`) found page routes that still call providers and archived WC pages driving ISR writes. Owner approved step 1 (proposal B); implemented as DEP-0.2B and committed locally as `b81fa25` on top of `4378835`. Not pushed, merged or deployed. WC provider tasks and `wc-seed` deliberately unchanged (prewarm would call the provider itself).
