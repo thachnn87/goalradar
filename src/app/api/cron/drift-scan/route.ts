@@ -26,6 +26,7 @@ import { readAuthorityCache }                from '@/lib/authority-cache';
 import type { CanonicalMatch }               from '@/lib/canonical-match';
 import type { MatchSnapshot }                from '@/lib/match-snapshot';
 import { recordCronRun, detectTriggerSource } from '@/lib/cron-recorder';
+import { cronEnvironmentGate } from '@/lib/env-guard';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 60;
@@ -148,6 +149,16 @@ function detectDrift(
 export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Batch 6: Preview isolation — no scheduled work on a Preview deployment unless
+  // explicitly enabled, and never against a KV database not marked "preview".
+  const envGate = await cronEnvironmentGate();
+  if (!envGate.ok) {
+    return NextResponse.json(
+      { job: 'drift-scan', outcome: 'SKIPPED', reason: envGate.reason, timestamp: new Date().toISOString() },
+      { status: 200, headers: { 'x-goalradar-outcome': 'SKIPPED' } },
+    );
   }
 
   const _start        = Date.now();

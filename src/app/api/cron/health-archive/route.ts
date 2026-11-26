@@ -26,6 +26,7 @@ import {
   type Verdict,
 } from '@/lib/health-archive';
 import { recordCronRun, detectTriggerSource } from '@/lib/cron-recorder';
+import { cronEnvironmentGate } from '@/lib/env-guard';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 60;
@@ -76,6 +77,16 @@ function num(v: unknown): number | null {
 export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Batch 6: Preview isolation — no scheduled work on a Preview deployment unless
+  // explicitly enabled, and never against a KV database not marked "preview".
+  const envGate = await cronEnvironmentGate();
+  if (!envGate.ok) {
+    return NextResponse.json(
+      { job: 'health-archive', outcome: 'SKIPPED', reason: envGate.reason, timestamp: new Date().toISOString() },
+      { status: 200, headers: { 'x-goalradar-outcome': 'SKIPPED' } },
+    );
   }
 
   const _start       = Date.now();

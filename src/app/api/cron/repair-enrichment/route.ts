@@ -36,6 +36,7 @@ import { recordCronRun, detectTriggerSource }   from '@/lib/cron-recorder';
 import { acquireRunLock, releaseRunLock, type RunLock } from '@/lib/cron-run-lock';
 import type { RunOutcome }                      from '@/lib/orchestrator-tasks';
 import { WC_2026_HISTORICAL_AVAILABLE }         from '@/lib/wc-frozen';
+import { cronEnvironmentGate } from '@/lib/env-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +76,16 @@ function respond(body: Record<string, unknown>, outcome: RunOutcome, status = 20
 export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Batch 6: Preview isolation — no scheduled work on a Preview deployment unless
+  // explicitly enabled, and never against a KV database not marked "preview".
+  const envGate = await cronEnvironmentGate();
+  if (!envGate.ok) {
+    return NextResponse.json(
+      { job: 'repair-enrichment', outcome: 'SKIPPED', reason: envGate.reason, timestamp: new Date().toISOString() },
+      { status: 200, headers: { 'x-goalradar-outcome': 'SKIPPED' } },
+    );
   }
 
   const _start        = Date.now();
