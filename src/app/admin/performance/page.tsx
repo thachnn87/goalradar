@@ -503,6 +503,8 @@ export default async function AdminPerformancePage() {
           <h1 className="mt-1 text-3xl font-black text-white">Performance Dashboard</h1>
           <p className="mt-1 text-xs text-gray-600">Checked at {checkedAt} — refresh page to re-read KV.</p>
         </div>
+        {/* Full reload on purpose: re-reads KV on the server (force-dynamic). */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           href="/admin/performance"
           className="w-fit rounded-lg border border-gray-700 bg-gray-900 px-4 py-2 text-xs font-semibold text-gray-400 transition-colors hover:border-gray-600 hover:text-white"

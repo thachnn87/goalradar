@@ -6,9 +6,9 @@ Last Reviewed: 2026-11-26
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Execution Phase 1 (2026-11-26) — Batches 0–1 committed locally
+## Execution Phase 1 (2026-11-26) — Batches 0–2 committed locally
 
-Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Next agent: Batch 2 (ESLint 9 flat config + `eslint-config-next` 16, CI workflow, dependency cleanup), then Batch 3 (Match/Team rebuild using the B1 data contract).
+Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Batch 2 (toolchain) done: `B2-TOOLCHAIN.md`. Next agent: Batch 3 — rebuild Match Detail and Team Detail on `components/ui` using the B1 data contract (team match lists derived from league feeds; no fabricated events), keeping URLs/canonicals; fix the React Compiler lint warnings in the code you replace.
 
 ---
 

@@ -440,7 +440,7 @@ export default async function MatchesTodayPage() {
             <div className="flex flex-wrap justify-center gap-3 pt-2">
               <Link href="/world-cup-2026/matches-tomorrow"
                 className="bg-yellow-500 hover:bg-yellow-400 text-black px-4 py-2 rounded-lg text-sm font-bold transition-colors">
-                Tomorrow's Matches →
+                Tomorrow&apos;s Matches →
               </Link>
               <Link href="/world-cup-2026-schedule"
                 className="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
@@ -482,7 +482,7 @@ export default async function MatchesTodayPage() {
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Coming Tomorrow</h2>
               <Link href="/world-cup-2026/matches-tomorrow" className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors">
-                All tomorrow's matches →
+                All tomorrow&apos;s matches →
               </Link>
             </div>
             <div className="space-y-2 opacity-70">

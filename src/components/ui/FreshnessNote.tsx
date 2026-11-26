@@ -22,7 +22,7 @@ export default function FreshnessNote({
   delayedNotice = false,
   fetchedAt,
   staleAfterMs,
-  nowMs = Date.now(),
+  nowMs,
 }: {
   state: Pick<DisplayState, 'status' | 'lastUpdated'>;
   source?: string;
@@ -32,7 +32,9 @@ export default function FreshnessNote({
   nowMs?: number;
 }) {
   const parts: string[] = [];
-  const ownStale = typeof fetchedAt === 'number' && staleAfterMs !== undefined && nowMs - fetchedAt > staleAfterMs;
+  // Pure render: staleness is only judged when the caller passes nowMs.
+  const ownStale = typeof fetchedAt === 'number' && staleAfterMs !== undefined && nowMs !== undefined
+    && nowMs - fetchedAt > staleAfterMs;
   if (fetchedAt !== undefined) {
     parts.push(fetchedAt === null ? 'Update time not available' : `Updated ${fmt(new Date(fetchedAt).toISOString())}`);
   } else if (state.lastUpdated) parts.push(`Provider update ${fmt(state.lastUpdated)}`);

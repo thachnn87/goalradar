@@ -27,7 +27,7 @@ export default function TeamCrest({
 }) {
   if (isUsableImage(src)) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
+       
       <img
         src={src}
         alt=""

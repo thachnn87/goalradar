@@ -6,7 +6,7 @@
  * which is what production holds once DEP-0's corrected dispatch writes the
  * 30-day FINISHED window for an archived tournament.
  */
-/* eslint-disable @typescript-eslint/no-require-imports */
+ 
 jest.mock('@vercel/kv', () => ({ kv: { get: jest.fn(async () => null), set: jest.fn(async () => 'OK') } }));
 jest.mock('@/lib/api', () => ({
   getRecentMatchesCached: jest.fn(),

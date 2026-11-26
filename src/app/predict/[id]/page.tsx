@@ -393,7 +393,7 @@ function PredictedScoreSection({
           {conf.label}
         </p>
         <p className="text-xs text-gray-600 max-w-sm mx-auto leading-relaxed">
-          Based on each team's recent goals scored and conceded over their last five matches,
+          Based on each team&apos;s recent goals scored and conceded over their last five matches,
           blended with historical head-to-head data where available.
         </p>
       </div>
@@ -695,7 +695,7 @@ function H2HSection({
               })}
             </div>
             <p className="text-[10px] text-gray-700 mt-2 text-center">
-              W/D/L shown from {homeName}'s perspective
+              W/D/L shown from {homeName}&apos;s perspective
             </p>
           </div>
         )}

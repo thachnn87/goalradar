@@ -71,7 +71,7 @@ export async function GET(
   // ── 1. Live cache ──────────────────────────────────────────────────────────
   let liveKVStatus:  string | null = null;
   let liveKVScore:   unknown       = null;
-  let liveKVAgeMs:   number | null = null;
+  const liveKVAgeMs:   number | null = null;
   let overlayMatchFound = false;
 
   try {

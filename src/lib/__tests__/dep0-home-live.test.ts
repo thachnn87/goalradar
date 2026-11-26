@@ -3,7 +3,7 @@
  * Pure resolution tests + the single-MGET reader against a mocked KV.
  * No provider module is loaded by home-live (asserted below).
  */
-/* eslint-disable @typescript-eslint/no-require-imports */
+ 
 jest.mock('@vercel/kv', () => ({ kv: { mget: jest.fn() } }));
 jest.mock('@/lib/providers/manager', () => { throw new Error('home-live must not load the provider manager'); });
 

@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 2: toolchain (Execution Phase 1)
+
+- Lint restored: ESLint 9 flat config (`eslint.config.mjs`, `eslint-config-next` 16.4.6), `npm run lint` = `eslint .` → 0 errors; 47 pre-existing errors fixed or (React Compiler rules) tracked as a documented warning baseline.
+- CI workflow (`.github/workflows/ci.yml`): lint, typecheck, jest, frozen-dataset + WC architecture checks, keyless build. Pinned checksum guard `scripts/verify-frozen-checksum.mjs`.
+- Removed unused `fs-extra`/`@types/fs-extra`; non-breaking `npm audit fix` (prod audit 0).
+- Report: `docs/reports/goalradar-rebaseline/B2-TOOLCHAIN.md`. Validation: lint 0 errors, tsc 0, jest 499/499, build PASS.
+
 ## 2026-11-26 — Batch 1: data pipeline (Execution Phase 1)
 
 - Orchestrator writes league upcoming/recent feeds for the six leagues (DEP-2); `?scope=live` runs today + live only; archived WC standings never requested.

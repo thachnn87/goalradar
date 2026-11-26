@@ -476,12 +476,12 @@ export default async function WatchLivePage() {
 
         <H3>🇮🇩 Indonesia</H3>
         <P>
-          Indonesian fans can watch World Cup 2026 on RCTI and SCTV, both free-to-air networks with nationwide coverage. For premium online streaming, Mola TV is Indonesia's leading sports streaming platform and has previously held rights to major international football, including European competitions. Check Mola TV and official Indonesian broadcaster announcements for confirmed World Cup rights ahead of the tournament.
+          Indonesian fans can watch World Cup 2026 on RCTI and SCTV, both free-to-air networks with nationwide coverage. For premium online streaming, Mola TV is Indonesia&apos;s leading sports streaming platform and has previously held rights to major international football, including European competitions. Check Mola TV and official Indonesian broadcaster announcements for confirmed World Cup rights ahead of the tournament.
         </P>
 
         <H3>🇨🇳 China</H3>
         <P>
-          In China, CCTV-5 (China Central Television Sports) is the primary broadcaster for major international football tournaments including the FIFA World Cup. Online streaming rights have previously been held by Migu Video (China Mobile's streaming platform), iQiyi, and Youku. These platforms offer mobile and web streaming with Chinese commentary. Confirm the latest rights agreements closer to the tournament start date.
+          In China, CCTV-5 (China Central Television Sports) is the primary broadcaster for major international football tournaments including the FIFA World Cup. Online streaming rights have previously been held by Migu Video (China Mobile&apos;s streaming platform), iQiyi, and Youku. These platforms offer mobile and web streaming with Chinese commentary. Confirm the latest rights agreements closer to the tournament start date.
         </P>
 
         {/* ── Legal note ───────────────────────────────────────────────────── */}

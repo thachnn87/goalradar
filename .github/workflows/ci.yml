@@ -1,0 +1,51 @@
+# Batch 2 (2026-11-26): minimum CI — verification only, never deploys.
+# Runs on pull requests and on pushes to non-main branches. No secrets are
+# used: the build is keyless (provider manager sends no request without
+# FOOTBALL_API_KEY; KV is disabled without KV_* variables).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (lockfile)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npx jest --ci
+
+      - name: World Cup integrity (frozen dataset + architecture)
+        run: |
+          npm run check:wc-frozen
+          npm run check:wc-arch
+
+      - name: Production build (keyless)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'

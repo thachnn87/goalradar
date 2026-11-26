@@ -66,7 +66,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // ── Lookup table ────────────────────────────────────────────────────────────
   let lookupTablePresent = false;
   let lookupTableEntries = 0;
-  let lookupTableAgeSeconds: number | null = null;
+  const lookupTableAgeSeconds: number | null = null;
   let afFixtureId: number | null = null;
   let mappingKey: string | null = null;
   let snapshotGoalsCount = 0;
