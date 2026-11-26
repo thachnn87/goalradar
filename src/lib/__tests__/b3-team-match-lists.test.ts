@@ -69,10 +69,11 @@ describe('buildTeamMatchLists (pure)', () => {
     expect(r.recent).toEqual([]);
   });
 
-  test('stale / unknown feed times: oldest wins; any unknown → null', () => {
+  test('stale / unknown feed times: oldest known wins; none known → null', () => {
     const old = NOW - 9 * 3_600_000;
     expect(tv.buildTeamMatchLists([feeds('PL', [m(10, ARS, CHE, day(2), 'TIMED')], [], NOW, old)], 57, NOW).fetchedAt).toBe(old);
-    expect(tv.buildTeamMatchLists([feeds('PL', [m(10, ARS, CHE, day(2), 'TIMED')], [], NOW, null)], 57, NOW).fetchedAt).toBeNull();
+    expect(tv.buildTeamMatchLists([feeds('PL', [m(10, ARS, CHE, day(2), 'TIMED')], [], NOW, null)], 57, NOW).fetchedAt).toBe(NOW);
+    expect(tv.buildTeamMatchLists([feeds('PL', [m(10, ARS, CHE, day(2), 'TIMED')], [], null, null)], 57, NOW).fetchedAt).toBeNull();
   });
 
   test('empty vs missing feeds are distinguished', () => {

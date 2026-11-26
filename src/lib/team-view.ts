@@ -53,7 +53,7 @@ export interface TeamMatchLists {
   recent: Match[];
   /** Competitions (MVP leagues) whose feeds contain this team. */
   leagues: League[];
-  /** Oldest last-successful-update across the feeds that contain the team (null = unknown). */
+  /** Oldest KNOWN last-successful-update across the feeds that contain the team (null = none known). */
   fetchedAt: number | null;
   /** Expected leagues whose feeds have never been stored (data unavailable, not "no matches"). */
   missingLeagues: League[];
@@ -95,7 +95,9 @@ export function buildTeamMatchLists(
     .sort((a, b) => Date.parse(b.utcDate) - Date.parse(a.utcDate));
 
   const known = times.filter((t): t is number => typeof t === 'number');
-  const fetchedAt = known.length > 0 && known.length === times.length ? Math.min(...known) : null;
+  // A feed that was never stored has no time; it does not make the stored ones unknown
+  // (wholly missing leagues are reported in missingLeagues).
+  const fetchedAt = known.length > 0 ? Math.min(...known) : null;
 
   const missingLeagues = feeds
     .filter((f) => expectedCodes.includes(f.league.code) && f.upcomingFetchedAt === null && f.recentFetchedAt === null)
