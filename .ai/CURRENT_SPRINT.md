@@ -26,7 +26,8 @@ Execute the Production Remediation Program (P0 → P1) from the audit, resolving
 - COMMITTED LOCALLY, NOT PUSHED/DEPLOYED — **Execution Phase 1, Batch 0 (security baseline).** Credentials removed from the tree (owner rotation pending), fail-closed proxy gate for admin/debug/analytics, `next` 16.4.6. Report: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`.
 - COMMITTED LOCALLY, NOT PUSHED/DEPLOYED — **Execution Phase 1, Batch 1 (data pipeline; supersedes DEP-2 and DEP-0.2C).** League feeds ingested, endpoint-level 403/timeout isolation, pages KV-only, freshness on Fixtures/Results. Report: `docs/reports/goalradar-rebaseline/B1-DATA-PIPELINE.md`.
 - COMMITTED LOCALLY, NOT PUSHED — **Execution Phase 1, Batch 2 (toolchain).** ESLint 9 flat config (0 errors, warning baseline tracked), CI workflow, pinned frozen-checksum guard, `fs-extra` removed. Report: `docs/reports/goalradar-rebaseline/B2-TOOLCHAIN.md`.
-- NEXT — **Batch 3 (Match Detail + Team Detail rebuild on the B1 data contract)**, then Batch 4 (WC consolidation), Batch 5 (commercial readiness).
+- COMMITTED LOCALLY, NOT PUSHED — **Execution Phase 1, Batch 3 (Match Centre + Team Centre; supersedes UX-005).** Team lists from stored league feeds, rebuilt `/match/[id]` and `/teams/[slug]`, URLs and canonicals preserved. Report: `docs/reports/goalradar-rebaseline/B3-MATCH-TEAM.md`.
+- NEXT — **Batch 4 (WC consumer graph + intent-based consolidation + redirect map)**, then Batch 5 (commercial readiness).
 - SUPERSEDED BY BATCH 1 — **DEP-0.2C (provider isolation).** Proposed next implementation; scope to be confirmed by the owner (DEP-0.2A §5 D first: keyless short-circuit + live in-flight dedupe; then C + A). Needs owner approval.
 - OWNER ACTION — **Vercel Usage → ISR writes by route** for the current period, to attribute the 364K.
 - NOT STARTED — DEP-1, UX-005 (→ Batch 3), UX-006 (→ Batch 4). DEP-2 delivered by Batch 1.

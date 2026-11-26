@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 3: Match Centre & Team Centre (Execution Phase 1)
+
+- Team match lists derived from the stored league feeds of all six leagues (`team-view.ts`); `getTeamMatchesCached` no longer reads the writer-less `/teams/{id}/matches` key; football-data id namespace enforced (`a5fdf36`).
+- `/match/[id]` rebuilt on the UI system with a pure view model (`match-centre.ts`): header, stored-only events timeline, match facts with honest unavailable notes, related table rows and fixtures; "In play" never "LIVE"; unknown ids 404 (`79d283c`).
+- `/teams/[slug]` rebuilt: identity (league-table fallback), position with neighbours and form, fixtures/results with H/A and W/D/L across competitions, freshness and missing-feed notices (`c6ae9b7`).
+- Report and route preservation: `docs/reports/goalradar-rebaseline/B3-MATCH-TEAM.md`. Validation: jest 536/536, tsc 0, lint 0 errors / 85 warnings, build 0 provider calls, frozen checksum unchanged.
+
 ## 2026-11-26 — Batch 2: toolchain (Execution Phase 1)
 
 - Lint restored: ESLint 9 flat config (`eslint.config.mjs`, `eslint-config-next` 16.4.6), `npm run lint` = `eslint .` → 0 errors; 47 pre-existing errors fixed or (React Compiler rules) tracked as a documented warning baseline.

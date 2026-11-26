@@ -6,9 +6,9 @@ Last Reviewed: 2026-11-26
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Execution Phase 1 (2026-11-26) — Batches 0–2 committed locally
+## Execution Phase 1 (2026-11-26) — Batches 0–3 committed locally
 
-Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Batch 2 (toolchain) done: `B2-TOOLCHAIN.md`. Next agent: Batch 3 — rebuild Match Detail and Team Detail on `components/ui` using the B1 data contract (team match lists derived from league feeds; no fabricated events), keeping URLs/canonicals; fix the React Compiler lint warnings in the code you replace.
+Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Batch 2 (toolchain): `B2-TOOLCHAIN.md`. Batch 3 (Match/Team Centre): `B3-MATCH-TEAM.md` — no match events for league matches in stored data (documented), visual QA still blocked on the preview. Next agent: Batch 4 — map the WC consumer graph (`wc-seed`, authority cache + telemetry, legacy fd-id match URLs) before retiring anything; consolidate WC pages by search intent with a redirect map (no 404s).
 
 ---
 

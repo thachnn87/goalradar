@@ -30,10 +30,10 @@ All categories: provider = football-data.org only; writer = orchestrator only; p
 | 3 | Upcoming fixtures (6 leagues) | `/competitions/{C}/matches?status=SCHEDULED,TIMED` | skip if < 6 h | 24 h / **7 d (new)** | "Updated hh:mm UTC"; flagged > 18 h | per-endpoint block | season-end empty list is valid |
 | 4 | Recent results (6 leagues) | `/competitions/{C}/matches?dateFrom=D-30&dateTo=D` | skip if < 1 h; new key each UTC day | 26 h / 26 h | "Updated hh:mm UTC"; flagged > 6 h | per-endpoint block; window must equal provider window | shrink to empty rejected |
 | 5 | Standings (6 leagues) | `/competitions/{C}/standings` | skip if < 30 min (critical) | 2 h / 7 d | season state; fetch time not yet surfaced (gap) | season-regression and payload guards | UNAVAILABLE |
-| 6 | Team match lists | derived from 3 + 4 filtered by team id (no extra provider call) | — | — | as 3/4 | as 3/4 | — |
-| 7 | Match detail | built from KV: `/matches/{id}` (written by `wc-seed` for legacy WC ids) → feeds 1–4 → authority (WC) | — | snapshot `match:{id}` / `dr:match:{id}` | inherits feed time | no provider call; not found → 404 | no events (goals/lineups/stats) shown unless stored |
+| 6 | Team match lists | derived from 3 + 4 of all six leagues, filtered by football-data team id (`team-view.ts`, Batch 3) | — | — | oldest known feed time | as 3/4; never-stored league listed as missing | "No upcoming fixtures / recent results in our data" |
+| 7 | Match detail | built from KV: `/matches/{id}` (written by `wc-seed` for legacy WC ids) → feeds 1–4 → authority (WC) | — | snapshot `match:{id}` / `dr:match:{id}` | provider `lastUpdated`; in-play stale flag | no provider call; unknown id → 404 (Batch 3) | events / line-ups / statistics shown only when stored, otherwise explained |
 
-Gaps kept open (not faked): category 6 is consumed today through the legacy `/teams/{id}/matches` key, which has **no writer** — the Team rebuild (Batch 3) switches to the derived source. Category 7 has no events for league matches (football-data free plan; per-match detail ingestion deferred; INFERRED that the plan omits events). Standings fetch time is not yet displayed.
+Gaps kept open (not faked): ~~category 6 read the writer-less `/teams/{id}/matches` key~~ — fixed in Batch 3 (`B3-MATCH-TEAM.md` §2). Category 7 has no events for league matches (football-data free plan; per-match detail ingestion deferred; INFERRED that the plan omits events). Standings fetch time is not yet displayed.
 
 ## 3. What changed
 
