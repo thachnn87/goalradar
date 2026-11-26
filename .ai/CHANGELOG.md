@@ -8,6 +8,14 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 6: release infrastructure & preview readiness (Execution Phase 1)
+
+- Full-history secret scan found credentials still in tracked files that the Batch 0 rescan missed (football-data token in 2 scripts, api-football key, a CRON_SECRET fallback, 2 more revalidate-token copies); removed (`a581537`). New `scripts/scan-secrets.mjs` (`npm run check:secrets`, CI step, tests).
+- Preview isolation guards: cron routes SKIPPED on Preview unless `PREVIEW_CRON_ENABLED=true` and only against KV marked `goalradar:env=preview` (`e84e23d`); every route noindex on Preview (`cded718`). `scripts/preview-validate.mjs` release validator.
+- Verified local backup bundle (`C:devgoalradar-backups`, restore-tested).
+- Incident: the app preview tool started the retired OneDrive checkout for 13 s (compile only, stopped); local browser QA BLOCKED.
+- Reports: B6 security/branch audit, preview isolation design, validation checklist, owner decisions. Validation: jest 592/592, tsc 0, lint 0 errors / 85 warnings, secret scan PASS, build 385 / 0 provider calls, frozen checksum unchanged.
+
 ## 2026-11-26 — Batch 5: commercial readiness (Execution Phase 1)
 
 - Canonical origin `https://www.goalradar.org` from one constant (production apex → www 308 verified); robots, sitemaps, canonicals, OG and JSON-LD aligned (`769a9cf`).
