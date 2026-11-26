@@ -6,9 +6,9 @@ Last Reviewed: 2026-11-26
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Execution Phase 1 (2026-11-26) — Batches 0–3 committed locally
+## Execution Phase 1 (2026-11-26) — Batches 0–4 committed locally
 
-Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Batch 2 (toolchain): `B2-TOOLCHAIN.md`. Batch 3 (Match/Team Centre): `B3-MATCH-TEAM.md` — no match events for league matches in stored data (documented), visual QA still blocked on the preview. Next agent: Batch 4 — map the WC consumer graph (`wc-seed`, authority cache + telemetry, legacy fd-id match URLs) before retiring anything; consolidate WC pages by search intent with a redirect map (no 404s).
+Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Batch 2 (toolchain): `B2-TOOLCHAIN.md`. Batch 3 (Match/Team Centre): `B3-MATCH-TEAM.md` — no match events for league matches in stored data (documented), visual QA still blocked on the preview. Batch 4 (WC): `B4-WORLD-CUP-CONSOLIDATION.md` — archived WC surfaces read frozen data only; `wc-seed`/WC feed tasks/authority kept (DEPRECATE) because legacy fd-id match URLs depend on them; no redirects or sitemap removals. Next agent: Batch 5 (commercial readiness); WC retirement waits for the owner-approved fd-id → FIFA-id mapping and a rewrite of `check-wc-architecture.mjs` R2/R3.
 
 ---
 

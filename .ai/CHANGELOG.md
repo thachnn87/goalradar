@@ -8,6 +8,12 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 4: World Cup consolidation (Execution Phase 1)
+
+- 11 archived WC consumers (6 nation pages, -groups, -predictions, matches-today, matches-tomorrow, watch-live) read the frozen WC-2026@v1 record only — no authority/KV/telemetry; sitemap/2 adds 12 missing real participants; no render-time AF/ESPN enrichment (`12f1514`).
+- Frozen match/team pages reuse the Match/Team Centre components (adapter + optional props, WC team links in the FIFA namespace); JSON-LD fixes (`9a603b0`). Three zero-consumer WC readers retired (`afedc55`).
+- Reports: `B4-CONSUMER-AUDIT.md`, `B4-WORLD-CUP-CONSOLIDATION.md`. Validation: jest 547/547, tsc 0, lint 0 errors / 85 warnings, build 0 provider calls, frozen checksum unchanged.
+
 ## 2026-11-26 — Batch 3: Match Centre & Team Centre (Execution Phase 1)
 
 - Team match lists derived from the stored league feeds of all six leagues (`team-view.ts`); `getTeamMatchesCached` no longer reads the writer-less `/teams/{id}/matches` key; football-data id namespace enforced (`a5fdf36`).
