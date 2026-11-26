@@ -47,7 +47,7 @@ Indexable routes should be:
 - Permanent single-hop redirects: `/schedule` → `/fixtures` (`?competition=WC` → `/world-cup-2026-schedule`); `/competition/{code}` → `/league/{slug}` (WC → `/world-cup-2026`); `/standings?competition={code}` → `/league/{slug}/standings` (WC → `/world-cup-2026-standings`).
 - Internal links must target final URLs (use `competitionPath()` from `src/lib/leagues.ts`), never a redirect source.
 - Full inventory and rationale: `docs/product/INFORMATION_ARCHITECTURE.md`; strategy: `docs/product/SEO_GROWTH_STRATEGY.md`.
-- Open: canonical host — canonicals use `https://goalradar.org` while production is served at `https://www.goalradar.org`; owner to confirm the apex/www redirect and align.
+- Resolved (Batch 5, 2026-11-26, ADR-013): production 308-redirects the apex to `https://www.goalradar.org` (verified); all canonicals, OG/JSON-LD URLs, robots host/sitemap and sitemap locs use `SITE_ORIGIN` (`src/lib/site.ts`). Search Console submission for the www property is an owner action after deploy.
 
 ## Noindex Rules
 

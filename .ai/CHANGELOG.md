@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 5: commercial readiness (Execution Phase 1)
+
+- Canonical origin `https://www.goalradar.org` from one constant (production apex → www 308 verified); robots, sitemaps, canonicals, OG and JSON-LD aligned (`769a9cf`).
+- First-party consent manager: GA4, AdSense and OneSignal load only after per-category consent; Cookie settings in the footer; analytics payload sanitiser and consent/affiliate/outbound events (`5611f9e`, `551efba`).
+- Legal: new `/cookie-policy`; privacy, terms and affiliate pages corrected; owner-only facts as explicit placeholders (`f923b59`).
+- Reports: `B5-COMMERCIAL-AUDIT.md`, `B5-COMMERCIAL-READINESS.md`; ADR-013. Validation: jest 583/583, tsc 0, lint 0 errors / 85 warnings, build 385 pages / 0 provider calls / no third-party script in server HTML, frozen checksum unchanged.
+
 ## 2026-11-26 — Batch 4: World Cup consolidation (Execution Phase 1)
 
 - 11 archived WC consumers (6 nation pages, -groups, -predictions, matches-today, matches-tomorrow, watch-live) read the frozen WC-2026@v1 record only — no authority/KV/telemetry; sitemap/2 adds 12 missing real participants; no render-time AF/ESPN enrichment (`12f1514`).

@@ -127,3 +127,13 @@ Decision: Keep Next.js, React, TypeScript, Tailwind, Vercel and Upstash KV; no f
 Rationale: Re-baseline (`docs/reports/goalradar-rebaseline/07-EXECUTIVE-RECOMMENDATION.md`): render-time provider calls, missing league writers and a global 403 latch blocked a reliable MVP; about 23K lines of debug/reliability code serve no user.
 Consequences: A new data category needs an ingest task and a KV contract before a page may show it. Debug and legacy modules are retired individually after consumer checks.
 Supersedes: Amends ADR-006 and ADR-010 (both kept for traceability)
+
+## ADR-013: Canonical Origin is www.goalradar.org; Third-Party Scripts Load Only After Consent
+
+ID: ADR-013
+Status: Accepted (Execution Phase 1, Batch 5)
+Date: 2026-11-26
+Decision: Every absolute GoalRadar URL (canonicals, Open Graph, JSON-LD, robots, sitemaps) is built from `SITE_ORIGIN` in `src/lib/site.ts` = `https://www.goalradar.org`. Third-party scripts (Google Analytics 4, Google AdSense, OneSignal) are loaded only by `src/components/consent/ConsentManager.tsx`, per consent category, after the visitor's choice; server HTML never contains them. Legal facts only the owner can supply are rendered as explicit `OwnerPlaceholder` markers, never invented.
+Rationale: Production 308-redirects the apex to www (verified 2026-11-26), so apex canonicals pointed at redirecting URLs. Non-essential scripts previously loaded for every visitor without consent.
+Consequences: Changing the host is a one-line change plus owner-verified domain configuration. New third-party integrations must add a consent category and go through `allowedScripts`. Serving AdSense in the EEA/UK/CH additionally requires a Google-certified CMP (owner decision). Evidence and activation checklist: `docs/reports/goalradar-rebaseline/B5-COMMERCIAL-READINESS.md`.
+Supersedes: Amends ADR-009 (revenue surfaces remain environment driven, now also consent gated)
