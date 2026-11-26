@@ -13,9 +13,8 @@ function formatUtc(utcDate: string): string {
   }) + ' UTC';
 }
 
-function TeamBlock({ team, side }: { team: MatchDetail['homeTeam']; side: 'home' | 'away' }) {
+function TeamBlock({ team, side, href }: { team: MatchDetail['homeTeam']; side: 'home' | 'away'; href: string | null }) {
   const name = team?.name || 'To be decided';
-  const linkable = typeof team?.id === 'number' && team.id > 0 && !!team?.name;
   const inner = (
     <>
       <TeamCrest src={team?.crest} name={name} size={56} className="h-12 w-12 sm:h-14 sm:w-14" />
@@ -23,8 +22,8 @@ function TeamBlock({ team, side }: { team: MatchDetail['homeTeam']; side: 'home'
       <span className="sr-only">({side === 'home' ? 'home team' : 'away team'})</span>
     </>
   );
-  return linkable ? (
-    <Link href={teamPath(team.id, team.name)} className="gr-focus flex flex-col items-center gap-2 rounded-gr-sm p-1 hover:bg-gr-surface-2">
+  return href ? (
+    <Link href={href} className="gr-focus flex flex-col items-center gap-2 rounded-gr-sm p-1 hover:bg-gr-surface-2">
       {inner}
     </Link>
   ) : (
@@ -37,11 +36,37 @@ const PHASE_TONE: Record<MatchPhase, string> = {
   postponed: 'text-gr-warn', suspended: 'text-gr-warn', cancelled: 'text-gr-subtle', awarded: 'text-gr-muted',
 };
 
-/** Score hero. Server component; the only client piece is the local kick-off time. */
-export default function MatchHeader({ match, stale }: { match: MatchDetail; stale: boolean }) {
+/** Default team link: the football-data team page (league namespace). */
+function defaultTeamHref(team: MatchDetail['homeTeam']): string | null {
+  return typeof team?.id === 'number' && team.id > 0 && team.name ? teamPath(team.id, team.name) : null;
+}
+
+/**
+ * Score hero. Server component; the only client piece is the local kick-off time.
+ *
+ * Batch 4 options (default behaviour unchanged):
+ *   teamHref        — resolve team links for another id namespace (e.g. WC-2026
+ *                     FIFA ids → /world-cup-2026/teams/{slug}); null = no link.
+ *   competitionHref — link for the competition line when it is not an MVP league.
+ *   contextLabel    — extra context after the competition (e.g. "Round of 16").
+ */
+export default function MatchHeader({
+  match,
+  stale,
+  teamHref = defaultTeamHref,
+  competitionHref,
+  contextLabel,
+}: {
+  match: MatchDetail;
+  stale: boolean;
+  teamHref?: (team: MatchDetail['homeTeam']) => string | null;
+  competitionHref?: string | null;
+  contextLabel?: string | null;
+}) {
   const phase = matchPhase(match.status);
   const score = scoreline(match);
   const league = leagueByCode(match.competition?.code ?? '');
+  const compHref = league ? leaguePath(league) : competitionHref ?? null;
   const inProgress = isInProgressPhase(phase);
   const clock = phase === 'in_play' && match.minute != null ? minuteLabel(match.minute) : null;
   const homeName = match.homeTeam?.name || 'To be decided';
@@ -53,8 +78,8 @@ export default function MatchHeader({ match, stale }: { match: MatchDetail; stal
         {match.competition?.emblem && (
           <TeamCrest src={match.competition.emblem} name={match.competition.name} size={18} />
         )}
-        {league ? (
-          <Link href={leaguePath(league)} className="gr-focus font-medium hover:text-gr-text rounded px-0.5">
+        {compHref ? (
+          <Link href={compHref} className="gr-focus font-medium hover:text-gr-text rounded px-0.5">
             {match.competition?.name}
           </Link>
         ) : (
@@ -62,6 +87,8 @@ export default function MatchHeader({ match, stale }: { match: MatchDetail; stal
         )}
         {match.matchday ? <span aria-hidden="true">·</span> : null}
         {match.matchday ? <span>Matchday {match.matchday}</span> : null}
+        {contextLabel ? <span aria-hidden="true">·</span> : null}
+        {contextLabel ? <span>{contextLabel}</span> : null}
       </div>
 
       <h1 id="match-title" className="sr-only">
@@ -70,7 +97,7 @@ export default function MatchHeader({ match, stale }: { match: MatchDetail; stal
       </h1>
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-6">
-        <TeamBlock team={match.homeTeam} side="home" />
+        <TeamBlock team={match.homeTeam} side="home" href={teamHref(match.homeTeam)} />
         <div className="flex min-w-[6.5rem] flex-col items-center gap-1 text-center" aria-live={inProgress ? 'polite' : undefined}>
           {score.show ? (
             <span className="text-4xl sm:text-5xl font-black tabular-nums text-gr-text" aria-hidden="true">
@@ -92,7 +119,7 @@ export default function MatchHeader({ match, stale }: { match: MatchDetail; stal
             <span key={n} className="text-[11px] text-gr-muted">{n}</span>
           ))}
         </div>
-        <TeamBlock team={match.awayTeam} side="away" />
+        <TeamBlock team={match.awayTeam} side="away" href={teamHref(match.awayTeam)} />
       </div>
 
       <div className="flex flex-col items-center gap-0.5 text-xs text-gr-muted">

@@ -16,7 +16,6 @@ import {
   frozenStandings,
   frozenChampion,
 } from '@/lib/wc-frozen-view';
-import { deriveMatchDisplay } from '@/lib/match-display';
 import { calculateQualificationStatus, type QualificationStatus } from '@/lib/wc-qualification';
 import type { Match } from '@/lib/types';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -24,7 +23,7 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import WCGroupTable from '@/components/WCGroupTable';
 import AdSlot from '@/components/AdSlot';
-import { matchPath } from '@/lib/url';
+import TeamMatchList from '@/components/team/TeamMatchList';
 
 const BASE_URL = 'https://goalradar.org';
 
@@ -38,10 +37,6 @@ const STAGE_LABEL: Record<string, string> = {
   FINAL: 'Final',
 };
 const STAGE_ORDER = ['GROUP_STAGE', 'LAST_32', 'LAST_16', 'QUARTER_FINALS', 'SEMI_FINALS', 'THIRD_PLACE', 'FINAL'];
-
-function fmtDate(utc: string) {
-  return new Date(utc).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-}
 
 /** Title-case a URL slug for a display name (used only for legacy "absent" slugs). */
 function slugToName(slug: string): string {
@@ -237,18 +232,15 @@ export default async function FrozenTeamProfile({ slug }: { slug: string }) {
         {knockout.length > 0 && (
           <section className="mb-8">
             <h2 className="text-lg font-bold text-white mb-3">Knockout Run</h2>
-            <div className="space-y-2">
-              {knockout.map((m) => <ResultRow key={m.id} m={m} teamId={teamId} />)}
-            </div>
+            {/* Batch 4: shared Team Centre list (H/A, opponent, score, shoot-out-aware W/D/L). */}
+            <TeamMatchList matches={knockout} teamId={teamId} nowMs={0} contextLabel={stageOf} />
           </section>
         )}
 
         {/* All matches */}
         <section className="mb-8">
           <h2 className="text-lg font-bold text-white mb-3">All {team.name} Matches</h2>
-          <div className="space-y-2">
-            {sortedAsc.map((m) => <ResultRow key={m.id} m={m} teamId={teamId} />)}
-          </div>
+          <TeamMatchList matches={sortedAsc} teamId={teamId} nowMs={0} contextLabel={stageOf} />
         </section>
 
         <AdSlot slotId={`team-${slug}-mid`} variant="rectangle" className="mx-auto mb-8" />
@@ -280,32 +272,7 @@ export default async function FrozenTeamProfile({ slug }: { slug: string }) {
   );
 }
 
-function ResultRow({ m, teamId }: { m: Match; teamId: number }) {
-  const d = deriveMatchDisplay(m);
-  const home = m.homeTeam?.id === teamId;
-  const hs = m.score.fullTime.home ?? 0, as = m.score.fullTime.away ?? 0;
-  const result = hs === as ? 'D' : (home ? hs > as : as > hs) ? 'W' : 'L';
-  const label = STAGE_LABEL[m.stage ?? ''] ?? m.stage ?? '';
-  return (
-    <Link href={matchPath(m.id, m.homeTeam?.name, m.awayTeam?.name)}
-      className="flex items-center justify-between bg-gray-900 border border-gray-800 hover:border-yellow-700/40 rounded-xl px-4 py-3 transition-colors group">
-      <div className="flex items-center gap-3 min-w-0">
-        <span className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-black border ${
-          result === 'W' ? 'bg-green-500/20 text-green-400 border-green-500/30' :
-          result === 'D' ? 'bg-gray-700 text-gray-300 border-gray-600' :
-          'bg-red-500/20 text-red-400 border-red-500/30'
-        }`}>{result}</span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-white group-hover:text-yellow-400 transition-colors truncate">
-            {m.homeTeam?.name} vs {m.awayTeam?.name}
-          </p>
-          <p className="text-xs text-gray-500 mt-0.5">{label} · {fmtDate(m.utcDate)}</p>
-        </div>
-      </div>
-      <span className="text-white font-bold font-mono text-sm shrink-0">
-        {d.homeScore ?? '–'} – {d.awayScore ?? '–'}
-        {d.showPenalty ? ' (P)' : ''}
-      </span>
-    </Link>
-  );
+/** Stage label for the shared match list (archived WC record). */
+function stageOf(m: Match): string {
+  return STAGE_LABEL[m.stage ?? ''] ?? m.stage ?? 'FIFA World Cup 2026';
 }

@@ -18,8 +18,13 @@ const RESULT_WORD = { W: 'Win', D: 'Draw', L: 'Loss' } as const;
 /**
  * A team's matches from its own perspective: date/status, Home/Away, opponent,
  * competition and — for finished matches with a stored score — the result.
+ *
+ * Batch 4 (optional, default unchanged): `contextLabel` replaces the
+ * competition line (e.g. the WC stage); shoot-outs are marked "pens".
  */
-export default function TeamMatchList({ matches, teamId, nowMs }: { matches: Match[]; teamId: number; nowMs: number }) {
+export default function TeamMatchList({
+  matches, teamId, nowMs, contextLabel,
+}: { matches: Match[]; teamId: number; nowMs: number; contextLabel?: (m: Match) => string }) {
   return (
     <ul className="gr-card divide-y divide-gr-border p-1">
       {matches.map((m) => {
@@ -30,9 +35,10 @@ export default function TeamMatchList({ matches, teamId, nowMs }: { matches: Mat
         const res = resultFor(m, teamId);
         const own = side === 'home' ? d.homeScore : d.awayScore;
         const their = side === 'home' ? d.awayScore : d.homeScore;
-        const comp = leagueByCode(m.competition?.code ?? '')?.shortName ?? m.competition?.name ?? '';
+        const comp = contextLabel?.(m) ?? leagueByCode(m.competition?.code ?? '')?.shortName ?? m.competition?.name ?? '';
+        const pens = d.showScore && m.score?.duration === 'PENALTY_SHOOTOUT';
         const live = resolveLiveMatchState(m, nowMs);
-        const label = `${side === 'home' ? 'Home' : 'Away'} vs ${oppName}, ${comp}${d.showScore && own != null && their != null ? `, ${own}–${their}` : ''}${res ? `, ${RESULT_WORD[res].toLowerCase()}` : ''}. Match details.`;
+        const label = `${side === 'home' ? 'Home' : 'Away'} vs ${oppName}, ${comp}${d.showScore && own != null && their != null ? `, ${own}–${their}${pens ? ' after penalties' : ''}` : ''}${res ? `, ${RESULT_WORD[res].toLowerCase()}` : ''}. Match details.`;
         return (
           <li key={m.id}>
             <Link
@@ -60,7 +66,9 @@ export default function TeamMatchList({ matches, teamId, nowMs }: { matches: Mat
               </span>
               <span className="flex items-center gap-2" aria-hidden="true">
                 {d.showScore && own != null && their != null && (
-                  <span className="text-sm font-bold tabular-nums text-gr-text">{own}–{their}</span>
+                  <span className="text-sm font-bold tabular-nums text-gr-text">
+                    {own}–{their}{pens && <span className="ml-1 text-[10px] font-medium text-gr-subtle">pens</span>}
+                  </span>
                 )}
                 {res && (
                   <span className={`inline-flex h-6 w-6 items-center justify-center rounded text-xs font-bold ${RESULT_STYLE[res]}`}>{res}</span>
