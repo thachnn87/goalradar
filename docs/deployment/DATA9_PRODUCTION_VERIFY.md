@@ -17,7 +17,7 @@ The endpoint exists but returns 401 for all POST requests (including with the co
 because `process.env.REVALIDATE_SECRET` is undefined server-side.
 
 **Required action:** Set `REVALIDATE_SECRET` in Vercel dashboard → Settings → Environment
-Variables → Production. Value: `9f1e7ab483d0f9f55d71b2d80c7c84a6f1f62b4f7c2d6a1e93f0a6f8e9b3d4c115jun2026`
+Variables → Production. Value: `<REVALIDATE_SECRET — value removed; generate a new one>`
 (stored in `.env.local`). Redeploy or trigger a redeployment after adding it.
 
 ---
@@ -280,7 +280,7 @@ there.
 1. **Set `REVALIDATE_SECRET`** in Vercel dashboard:
    - Vercel → Project → Settings → Environment Variables
    - Name: `REVALIDATE_SECRET`
-   - Value: `9f1e7ab483d0f9f55d71b2d80c7c84a6f1f62b4f7c2d6a1e93f0a6f8e9b3d4c115jun2026`
+   - Value: `<REVALIDATE_SECRET — value removed; generate a new one>`
    - Environments: Production (+ Preview if desired)
    - Trigger redeploy after saving
 

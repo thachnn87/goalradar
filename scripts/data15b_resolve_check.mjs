@@ -5,7 +5,8 @@
  *
  * Read-only: queries FD API + ESPN public scoreboard. No KV, no writes.
  */
-const FD_KEY = 'c433a00ff0d444e6b7df081e8edafcb7';
+const FD_KEY = process.env.FOOTBALL_API_KEY ?? '';
+if (!process.env.FOOTBALL_API_KEY) { console.error('Set FOOTBALL_API_KEY in the environment.'); process.exit(1); }
 const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world';
 
 function norm(name) {

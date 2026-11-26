@@ -7,11 +7,12 @@
  */
 
 const BASE        = 'https://goalradar.org';
-const CRON_SECRET = process.env.CRON_SECRET ?? 'goalradar_cron_12062026_a8KxP9mN4QwT7YvL2RsE5Zh';
+const CRON_SECRET = process.env.CRON_SECRET ?? '';
+if (!process.env.CRON_SECRET) { console.error('Set CRON_SECRET in the environment.'); process.exit(1); }
 const TIMEOUT_MS  = 30_000;
 
 async function callAudit() {
-  const url = `${BASE}/api/debug/data18c0-audit?secret=${CRON_SECRET}`;
+  const url = `${BASE}/api/debug/data18c0-audit`;
   console.error(`[audit] calling ${BASE}/api/debug/data18c0-audit ...`);
 
   const controller = new AbortController();
@@ -20,7 +21,7 @@ async function callAudit() {
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', Authorization: `Bearer ${CRON_SECRET}` },
     });
     clearTimeout(timer);
 

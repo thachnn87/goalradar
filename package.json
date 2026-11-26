@@ -16,7 +16,8 @@
     "crawl:links": "node scripts/crawl-links.mjs",
     "build:check": "npm run build && node scripts/crawl-links.mjs --auto-server",
     "check:wc-frozen": "node scripts/verify-frozen-checksum.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:secrets": "node scripts/scan-secrets.mjs"
   },
   "dependencies": {
     "@vercel/kv": "^3.0.0",
