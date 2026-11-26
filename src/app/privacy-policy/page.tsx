@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_ORIGIN } from '@/lib/site';
+import OwnerPlaceholder from '@/components/legal/OwnerPlaceholder';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | GoalRadar',
@@ -28,11 +29,12 @@ export default function PrivacyPolicyPage() {
       <div className="mb-8 border-b border-gray-800 pb-6">
         <p className="text-yellow-400 text-xs font-semibold uppercase tracking-wider mb-2">Legal</p>
         <h1 className="text-3xl font-black text-white mb-2">Privacy Policy</h1>
-        <p className="text-gray-500 text-sm">Last updated: 1 June 2026 · Effective immediately</p>
+        <p className="text-gray-500 text-sm">Last updated: 26 November 2026</p>
       </div>
 
       <P>
-        GoalRadar (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) operates the website at goalradar.org.
+        GoalRadar (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) operates the website at www.goalradar.org.
+        The data controller is <OwnerPlaceholder name="operator legal name and registered address" />.
         This Privacy Policy explains what personal data we collect, why we collect it, how we use it,
         and your rights under applicable privacy laws including GDPR and CCPA.
         By using GoalRadar you agree to this policy.
@@ -45,17 +47,25 @@ export default function PrivacyPolicyPage() {
         and a source label indicating which page you subscribed from.
         Data is stored in Vercel Postgres and processed via Resend.
       </P>
-      <P><strong className="text-white">b) Advertising cookies</strong></P>
+      <P><strong className="text-white">b) Advertising (only with your consent)</strong></P>
       <P>
-        We use Google AdSense to display advertisements. Google may set cookies and collect browsing data
-        to serve personalised ads. This is governed by{' '}
+        If advertising is switched on for the site and you allow it, Google AdSense displays advertisements.
+        Google may then set cookies and collect browsing data to serve and measure ads. Nothing from Google
+        AdSense loads before you consent. This is governed by{' '}
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer"
           className="text-yellow-500 hover:text-yellow-300 transition-colors">Google&apos;s Privacy Policy</a>.
         You may opt out at{' '}
         <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer"
           className="text-yellow-500 hover:text-yellow-300 transition-colors">adssettings.google.com</a>.
       </P>
-      <P><strong className="text-white">c) Server log data</strong></P>
+      <P><strong className="text-white">c) Analytics and match alerts (only with your consent)</strong></P>
+      <P>
+        If you allow analytics, Google Analytics 4 records page views and feature use with anonymised IP
+        addresses. If you allow match alerts and turn them on, OneSignal stores a browser push subscription.
+        Neither loads before you consent; you can withdraw consent at any time under &quot;Cookie settings&quot;.
+        See our <Link href="/cookie-policy" className="text-yellow-500 hover:text-yellow-300 transition-colors">Cookie Policy</Link>.
+      </P>
+      <P><strong className="text-white">d) Server log data</strong></P>
       <P>
         Our hosting provider Vercel logs IP addresses, browser types, pages visited and timestamps.
         Logs are retained for up to 30 days for security and diagnostics.
@@ -97,7 +107,9 @@ export default function PrivacyPolicyPage() {
               ['Vercel Postgres',   'Newsletter subscriber database',       'Email address, subscription date'],
               ['Vercel KV',         'Rate limiting',                        'Hashed IP address (deleted after 1 hour)'],
               ['Resend',            'Transactional email delivery',         'Email address'],
-              ['Google AdSense',    'Display advertising',                  'Cookies, browsing data'],
+              ['Google AdSense',    'Display advertising (with consent)',   'Cookies, browsing data'],
+              ['Google Analytics',  'Usage analytics (with consent)',       'Cookies, anonymised IP, page views'],
+              ['OneSignal',         'Match alerts (with consent)',          'Push subscription, browser type'],
               ['football-data.org', 'Live match data API',                  'No personal data sent'],
             ].map(([s, p, d]) => (
               <tr key={s}>
@@ -131,7 +143,8 @@ export default function PrivacyPolicyPage() {
         'Right to data portability — receive your data in a structured format',
         'CCPA right to know — California residents may request disclosure of data collected',
         'CCPA right to delete — California residents may request deletion of personal information',
-        'Right to opt out of newsletter — click the unsubscribe link in any email',
+        'Right to withdraw consent — use "Cookie settings" at the bottom of every page',
+        'Right to stop newsletter emails — contact us and we will remove your address',
       ]} />
       <P>
         To exercise any right, email{' '}
@@ -151,11 +164,14 @@ export default function PrivacyPolicyPage() {
 
       <H2>8. Cookies</H2>
       <UL items={[
-        'Strictly necessary: session and CSRF cookies required for site function',
-        'Advertising: Google AdSense cookies for personalised or contextual ads',
-        'Analytics: cookies set if Google Analytics is enabled for usage insights',
+        'Strictly necessary: GoalRadar sets no cookies itself; your browser storage keeps your privacy choice and timezone',
+        'Analytics: Google Analytics cookies — only after you consent',
+        'Advertising: Google AdSense cookies — only after you consent',
+        'Match alerts: OneSignal — only after you consent and turn alerts on',
       ]} />
-      <P>Control cookies via your browser settings. Disabling advertising cookies affects ad personalisation.</P>
+      <P>
+        Details and how to change your choice: <Link href="/cookie-policy" className="text-yellow-500 hover:text-yellow-300 transition-colors">Cookie Policy</Link>.
+      </P>
 
       <H2>9. Children&apos;s Privacy</H2>
       <P>
@@ -165,8 +181,8 @@ export default function PrivacyPolicyPage() {
 
       <H2>10. International Data Transfers</H2>
       <P>
-        Data may be processed in the United States (Vercel infrastructure). EU transfers are
-        covered by standard contractual clauses under GDPR Chapter V.
+        Data may be processed in the United States by our service providers (for example Vercel and Google).
+        Transfer safeguards: <OwnerPlaceholder name="transfer mechanism for EU/UK data, confirmed with counsel" />.
       </P>
 
       <H2>11. Changes to This Policy</H2>

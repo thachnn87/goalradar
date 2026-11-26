@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SITE_ORIGIN } from '@/lib/site';
+import OwnerPlaceholder from '@/components/legal/OwnerPlaceholder';
 
 export const metadata: Metadata = {
   title: 'Terms of Service | GoalRadar',
@@ -28,7 +29,7 @@ export default function TermsPage() {
       <div className="mb-8 border-b border-gray-800 pb-6">
         <p className="text-yellow-400 text-xs font-semibold uppercase tracking-wider mb-2">Legal</p>
         <h1 className="text-3xl font-black text-white mb-2">Terms of Service</h1>
-        <p className="text-gray-500 text-sm">Last updated: 1 June 2026 · Effective immediately</p>
+        <p className="text-gray-500 text-sm">Last updated: 26 November 2026</p>
       </div>
 
       <P>
@@ -99,7 +100,7 @@ export default function TermsPage() {
       <P>
         By subscribing to our newsletter you consent to receive match alerts and editorial emails
         from GoalRadar. All subscriptions require double opt-in confirmation. You may unsubscribe
-        at any time using the link in any email. See our{' '}
+        at any time by contacting us. See our{' '}
         <Link href="/privacy-policy" className="text-yellow-500 hover:text-yellow-300 transition-colors">
           Privacy Policy
         </Link>{' '}
@@ -140,8 +141,7 @@ export default function TermsPage() {
 
       <H2>11. Governing Law</H2>
       <P>
-        These Terms are governed by the laws of England and Wales. Any disputes shall be subject
-        to the exclusive jurisdiction of the courts of England and Wales.
+        Governing law and jurisdiction: <OwnerPlaceholder name="governing law and courts, confirmed with counsel" />.
       </P>
 
       <H2>12. Contact</H2>

@@ -220,6 +220,12 @@ function coreStaticSitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.4,
     },
+    {
+      url: `${BASE_URL}/cookie-policy`, // Batch 5
+      lastModified: new Date('2026-11-26'),
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    },
   ];
 }
 

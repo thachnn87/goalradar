@@ -21,16 +21,17 @@ export default function AffiliateDisclosurePage() {
       <div className="mb-8 border-b border-gray-800 pb-6">
         <p className="text-yellow-400 text-xs font-semibold uppercase tracking-wider mb-2">Legal</p>
         <h1 className="text-3xl font-black text-white mb-2">Affiliate Disclosure</h1>
-        <p className="text-gray-500 text-sm">Last updated: 1 June 2026 · FTC compliant</p>
+        <p className="text-gray-500 text-sm">Last updated: 26 November 2026</p>
       </div>
 
       {/* FTC-required prominent disclosure */}
       <div className="bg-yellow-950/30 border border-yellow-800/30 rounded-2xl p-5 mb-8">
         <p className="text-yellow-400 text-xs font-bold uppercase tracking-wider mb-2">⚠️ Important Disclosure</p>
         <p className="text-white text-sm font-semibold leading-relaxed">
-          GoalRadar participates in affiliate marketing programmes. When you click certain links on
-          this site and make a qualifying purchase, GoalRadar may earn a commission.
-          This comes at <strong>no extra cost to you</strong>.
+          GoalRadar may include affiliate links. When you click a link marked &quot;Partner offer&quot; and
+          sign up or buy, GoalRadar may earn a commission — at <strong>no extra cost to you</strong>.
+          At the time of this update GoalRadar has no active affiliate partnerships, so no affiliate
+          links are shown.
         </p>
       </div>
 
@@ -48,23 +49,23 @@ export default function AffiliateDisclosurePage() {
 
       <H2>Which links are affiliate links?</H2>
       <P>
-        The following categories of links on GoalRadar may be affiliate links:
+        If we add affiliate partners, they will be in these categories and listed here by name:
       </P>
       <div className="space-y-3 mb-6">
         {[
           {
             category: '📺 Streaming Services',
-            examples: 'FuboTV, Sling TV, Peacock, Hulu + Live TV, YouTube TV, TSN Direct',
+            examples: 'Legal streaming services with official broadcast rights',
             note: 'We recommend streaming services with legitimate World Cup broadcast rights.',
           },
           {
             category: '🔒 VPN Services',
-            examples: 'NordVPN, ExpressVPN, Surfshark',
+            examples: 'Virtual private network services',
             note: 'VPN links are provided for users who want to access geo-restricted broadcasts. We recommend using your country\'s official free broadcaster where available.',
           },
           {
             category: '🏨 Travel & Hotels',
-            examples: 'Booking.com, Hotels.com',
+            examples: 'Hotel and travel booking services',
             note: 'Hotel links are relevant to pages about World Cup venues for fans attending matches in person.',
           },
         ].map(({ category, examples, note }) => (
@@ -94,11 +95,16 @@ export default function AffiliateDisclosurePage() {
         free experience for viewers in those regions.
       </P>
 
-      <H2>FTC compliance</H2>
+      <H2>Disclosure principles</H2>
       <P>
-        This disclosure complies with the U.S. Federal Trade Commission&apos;s guidelines on endorsements
-        and testimonials in advertising (16 CFR Part 255) and the UK Competition and Markets Authority
-        guidance on affiliate marketing.
+        We aim to follow the U.S. Federal Trade Commission&apos;s Endorsement Guides (16 CFR Part 255)
+        and the UK Competition and Markets Authority&apos;s guidance on disclosing paid relationships.
+      </P>
+      <H2>Advertising</H2>
+      <P>
+        GoalRadar may show advertisements from Google AdSense. Ads appear only in marked advertising
+        spaces, never inside scores, fixtures or match details, and load only after you consent to
+        advertising. Advertisers do not influence our football coverage.
       </P>
       <P>
         Material connections (affiliate commissions) are always disclosed near the link or at the top
