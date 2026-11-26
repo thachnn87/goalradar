@@ -3,10 +3,11 @@ import type { Metadata } from 'next';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/tv-schedule`;
 const TITLE    = 'FIFA World Cup 2026 TV Schedule – Match Times, Channels & Kick-offs';
 const DESC     = 'Complete FIFA World Cup 2026 TV schedule. Find match kick-off times, TV channels by country, key dates, time zone conversions and how to never miss a World Cup match on TV.';

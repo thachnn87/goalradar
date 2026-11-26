@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -13,7 +14,7 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: 'https://goalradar.org/sitemap.xml',
-    host: 'https://goalradar.org',
+    sitemap: `${SITE_ORIGIN}/sitemap.xml`,
+    host: SITE_ORIGIN,
   };
 }

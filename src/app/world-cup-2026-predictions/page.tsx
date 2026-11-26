@@ -34,10 +34,11 @@ import AdSlot from '@/components/AdSlot';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import { frozenMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DATA-9: raised from 900 — predictions content is static, no live data
 
-const BASE_URL    = 'https://goalradar.org';
+const BASE_URL    = SITE_ORIGIN;
 const CANONICAL   = `${BASE_URL}/world-cup-2026-predictions`;
 const MAX_UPCOMING = 18; // prediction cards shown above the fold + scroll
 const MAX_RECENT   = 6;  // recent finished matches shown at bottom

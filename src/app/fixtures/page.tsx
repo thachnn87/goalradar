@@ -25,6 +25,7 @@ import StateMessage from '@/components/ui/StateMessage';
 import FreshnessNote from '@/components/ui/FreshnessNote';
 import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 import TimezoneSelector from '@/components/TimezoneSelector';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 300;
 
@@ -39,9 +40,9 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
   return {
     title,
     description: DESCRIPTION,
-    alternates: { canonical: 'https://goalradar.org/fixtures' },
+    alternates: { canonical: `${SITE_ORIGIN}/fixtures` },
     robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
-    openGraph: { title: `${title} | GoalRadar`, description: DESCRIPTION, type: 'website', url: 'https://goalradar.org/fixtures' },
+    openGraph: { title: `${title} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/fixtures` },
   };
 }
 

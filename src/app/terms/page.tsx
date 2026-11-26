@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Terms of Service | GoalRadar',
   description: 'GoalRadar terms of service — rules governing use of our football scores, World Cup 2026 fixtures and streaming guide website.',
-  alternates: { canonical: 'https://goalradar.org/terms' },
+  alternates: { canonical: `${SITE_ORIGIN}/terms` },
 };
 
 function H2({ children }: { children: React.ReactNode }) {

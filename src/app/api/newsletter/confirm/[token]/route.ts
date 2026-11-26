@@ -14,10 +14,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { confirmByToken } from '@/lib/db';
 import { sendWelcomeEmail } from '@/lib/email';
+import { SITE_ORIGIN } from '@/lib/site';
 
 type Params = { params: Promise<{ token: string }> };
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://goalradar.org';
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? SITE_ORIGIN;
 
 export async function GET(_req: NextRequest, { params }: Params) {
   const { token } = await params;

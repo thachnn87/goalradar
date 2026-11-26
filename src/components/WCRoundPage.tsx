@@ -34,8 +34,9 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import StoryCardStrip from '@/components/StoryCardStrip';
 import { buildRoundStoryCards } from '@/lib/match-story-engine';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Metadata builder — used by each round's page.tsx

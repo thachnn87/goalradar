@@ -14,6 +14,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import Section, { PageHeader } from '@/components/ui/Section';
 import LeagueStandings from '@/components/ui/LeagueStandings';
 import { leaguePath } from '@/lib/leagues';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 600;
 
@@ -24,8 +25,8 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: 'https://goalradar.org/standings' },
-  openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: 'https://goalradar.org/standings' },
+  alternates: { canonical: `${SITE_ORIGIN}/standings` },
+  openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/standings` },
 };
 
 export default async function StandingsPage({

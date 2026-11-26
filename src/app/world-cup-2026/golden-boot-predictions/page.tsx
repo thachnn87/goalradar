@@ -12,10 +12,11 @@ import { GOLDEN_BOOT_PREDICTIONS } from '@/lib/wc-predictions';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/golden-boot-predictions`;
 
 // ---------------------------------------------------------------------------

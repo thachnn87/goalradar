@@ -40,11 +40,12 @@ import { extractMatchId, predictPath, matchPath, teamPath } from '@/lib/url';
 import Breadcrumb from '@/components/Breadcrumb';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import type { HeadToHead, Match, MatchDetail, Team } from '@/lib/types';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // Revalidate every hour — predictions don't need real-time updates.
 export const revalidate = 3600;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 type Params = { params: Promise<{ id: string }> };
 

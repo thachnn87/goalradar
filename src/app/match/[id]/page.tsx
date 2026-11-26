@@ -36,10 +36,11 @@ import MatchInfoCard from '@/components/match/MatchInfoCard';
 import MatchRelated from '@/components/match/MatchRelated';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import FrozenMatchDetail, { isFrozenMatch, frozenMatchMetadata } from '@/components/FrozenMatchDetail';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 60;
 
-const BASE_URL = 'https://goalradar.org'; // canonical host unchanged in Batch 3 (owner decision pending)
+const BASE_URL = SITE_ORIGIN; // canonical host unchanged in Batch 3 (owner decision pending)
 
 type Params = { params: Promise<{ id: string }> };
 

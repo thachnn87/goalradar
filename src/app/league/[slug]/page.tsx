@@ -9,6 +9,7 @@ import { MatchRows } from '@/components/ui/MatchList';
 import StateMessage from '@/components/ui/StateMessage';
 import LeagueStandings from '@/components/ui/LeagueStandings';
 import TeamCrest from '@/components/ui/TeamCrest';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 300;
 type P = { params: Promise<{ slug: string }> };
@@ -29,7 +30,7 @@ export default async function LeagueOverview({ params }: P) {
     '@type': 'SportsOrganization',
     name: league.name,
     sport: 'Association football',
-    url: `https://goalradar.org${leaguePath(league)}`,
+    url: `${SITE_ORIGIN}${leaguePath(league)}`,
     ...(v.emblem ? { logo: v.emblem } : {}),
   };
 

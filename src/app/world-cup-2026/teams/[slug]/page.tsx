@@ -20,10 +20,11 @@ import { frozenTeamSlugs } from '@/lib/wc-frozen-view';
 import FrozenTeamProfile, { resolveFrozenTeamStatus } from '@/components/FrozenTeamProfile';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Static params & metadata

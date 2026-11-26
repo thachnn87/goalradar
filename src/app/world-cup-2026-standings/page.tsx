@@ -25,10 +25,11 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import CompetitionSelector from '@/components/CompetitionSelector';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-standings`;
 
 export const metadata: Metadata = WC_2026_HISTORICAL_AVAILABLE

@@ -12,8 +12,9 @@ import AdSlot from '@/components/AdSlot';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Sub-components

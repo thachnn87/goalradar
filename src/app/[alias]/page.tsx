@@ -27,11 +27,12 @@ import { permanentRedirect, notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 
 import { resolveWcAlias, wcAliasStaticParams, WC_PREDICTION_SUFFIX } from '@/lib/wc-seo-matches';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // Aliases are stable — regenerate daily.
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 export async function generateStaticParams() {
   const params = wcAliasStaticParams();

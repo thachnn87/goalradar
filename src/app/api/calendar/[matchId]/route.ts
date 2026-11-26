@@ -14,8 +14,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { generateIcs } from '@/lib/ics';
 import { matchPath } from '@/lib/url';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 type Params = { params: Promise<{ matchId: string }> };
 

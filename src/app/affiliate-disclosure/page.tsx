@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Affiliate Disclosure | GoalRadar',
   description: 'GoalRadar affiliate disclosure — how we earn commissions from streaming service and VPN partner links, in compliance with FTC guidelines.',
-  alternates: { canonical: 'https://goalradar.org/affiliate-disclosure' },
+  alternates: { canonical: `${SITE_ORIGIN}/affiliate-disclosure` },
 };
 
 function H2({ children }: { children: React.ReactNode }) {

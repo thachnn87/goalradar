@@ -18,10 +18,11 @@ import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
 import { frozenCanonicalMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
-const BASE_URL  = 'https://goalradar.org';
+const BASE_URL  = SITE_ORIGIN;
 const PAGE_URL  = `${BASE_URL}/world-cup-2026/matches-today`;
 const TITLE     = 'World Cup 2026 Matches Today – Live Scores & Schedule | GoalRadar';
 const DESC      = 'Find every FIFA World Cup 2026 match playing today. Live scores, kick-off times, results and where to watch — updated every minute.';

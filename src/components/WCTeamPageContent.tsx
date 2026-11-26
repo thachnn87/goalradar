@@ -31,6 +31,7 @@ import AffiliateBlock from '@/components/AffiliateBlock';
 import AdSlot from '@/components/AdSlot';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import { frozenMatches, frozenStandings, frozenTeamBySlug } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // ---------------------------------------------------------------------------
 // Data fetching helpers
@@ -620,7 +621,7 @@ function InternalLinks({ team, group }: { team: WCTeam; group: string | null }) 
 // ---------------------------------------------------------------------------
 
 function JsonLd({ team, group }: { team: WCTeam; group: string | null }) {
-  const BASE_URL = 'https://goalradar.org';
+  const BASE_URL = SITE_ORIGIN;
   const pageUrl = `${BASE_URL}/world-cup-2026/${team.slug}`;
 
   const breadcrumb = {

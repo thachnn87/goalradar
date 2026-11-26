@@ -6,6 +6,7 @@ import { leaguePath } from '@/lib/leagues';
 import Breadcrumb from '@/components/Breadcrumb';
 import { PageHeader } from '@/components/ui/Section';
 import LeagueCard from '@/components/ui/LeagueCard';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 600;
 
@@ -16,8 +17,8 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: 'https://goalradar.org/leagues' },
-  openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: 'https://goalradar.org/leagues' },
+  alternates: { canonical: `${SITE_ORIGIN}/leagues` },
+  openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/leagues` },
 };
 
 export default async function LeaguesPage() {

@@ -11,8 +11,9 @@ import type { GroupPredictionData } from '@/lib/wc-predictions';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 interface Props {
   group: string; // 'A'–'H'

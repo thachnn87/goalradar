@@ -8,6 +8,7 @@ import { MobileNav } from "@/components/ui/NavLinks";
 import NavigationTracker from "@/components/NavigationTracker";
 import { TimezoneProvider } from "@/contexts/TimezoneContext";
 import OneSignalProvider from "@/components/OneSignalProvider";
+import { SITE_ORIGIN } from '@/lib/site';
 
 const ADSENSE_ID  = process.env.NEXT_PUBLIC_ADSENSE_ID  ?? '';
 const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED === 'true' && ADSENSE_ID !== '';
@@ -16,7 +17,7 @@ const GA_ID        = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? '';
 const ONESIGNAL_ID = process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID  ?? '';
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://goalradar.org"),
+  metadataBase: new URL(SITE_ORIGIN),
 
   title: {
     default: "GoalRadar — The Football Companion",

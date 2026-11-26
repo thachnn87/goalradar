@@ -8,7 +8,7 @@
  *       or NODE_ENV=development
  *
  * Example:
- *   curl https://goalradar.org/api/debug/match-state/537364?secret=$CRON_SECRET
+ *   curl https://www.goalradar.org/api/debug/match-state/537364?secret=$CRON_SECRET
  */
 
 import { NextRequest, NextResponse } from 'next/server';

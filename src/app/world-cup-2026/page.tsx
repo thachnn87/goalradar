@@ -32,10 +32,11 @@ import { WC_ROUNDS } from '@/lib/wc-rounds';
 import PushNotificationButton from '@/components/PushNotificationButton';
 // DATA-18WC.13: knockout slot fallback for when authority cache has no upcoming matches
 import { WC_KNOCKOUT_SLOTS, type WCKnockoutSlot } from '@/lib/wc-fixtures';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 30)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const WC_START = '2026-06-11';
 const WC_END = '2026-07-19';
 

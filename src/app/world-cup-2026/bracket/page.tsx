@@ -15,10 +15,11 @@ import { WC_KNOCKOUT_SLOTS, type WCKnockoutSlot } from '@/lib/wc-fixtures';
 import { getRoundDateRange } from '@/lib/wc-rounds';
 import { buildKnockoutViewModel, getStaticKnockoutMatches, BRACKET_TREE_STAGES, type KnockoutStage } from '@/lib/knockout-vm';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 900)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/bracket`;
 
 

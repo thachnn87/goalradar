@@ -175,7 +175,7 @@ describe('metadata, canonical, data path', () => {
   test('generateMetadata: canonical slug URL from stored data; unknown match is noindex', async () => {
     seedToday(md({ id: 777 }));
     const meta = await page.generateMetadata({ params: Promise.resolve({ id: '777' }) });
-    expect(meta.alternates?.canonical).toBe('https://goalradar.org/match/777-arsenal-fc-vs-chelsea-fc');
+    expect(meta.alternates?.canonical).toBe('https://www.goalradar.org/match/777-arsenal-fc-vs-chelsea-fc');
     expect(meta.robots).toEqual({ index: true, follow: true });
     const missing = await page.generateMetadata({ params: Promise.resolve({ id: '424242' }) });
     expect(missing.robots).toEqual({ index: false, follow: true });

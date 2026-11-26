@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | GoalRadar',
   description: 'GoalRadar privacy policy — how we collect, use and protect your personal data including newsletter subscriptions, cookies and advertising.',
-  alternates: { canonical: 'https://goalradar.org/privacy-policy' },
+  alternates: { canonical: `${SITE_ORIGIN}/privacy-policy` },
 };
 
 function H2({ children }: { children: React.ReactNode }) {

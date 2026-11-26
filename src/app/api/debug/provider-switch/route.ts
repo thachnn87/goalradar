@@ -22,7 +22,7 @@
  *
  * Usage:
  *   curl -s -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        https://goalradar.org/api/debug/provider-switch | jq
+ *        https://www.goalradar.org/api/debug/provider-switch | jq
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -27,6 +27,7 @@ import FilterBar, { withParams } from '@/components/ui/FilterBar';
 import MatchListByCompetition from '@/components/ui/MatchList';
 import StateMessage from '@/components/ui/StateMessage';
 import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 30;
 
@@ -41,9 +42,9 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
   return {
     title: TITLE,
     description: DESCRIPTION,
-    alternates: { canonical: 'https://goalradar.org/live' },
+    alternates: { canonical: `${SITE_ORIGIN}/live` },
     robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
-    openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: 'https://goalradar.org/live' },
+    openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/live` },
   };
 }
 

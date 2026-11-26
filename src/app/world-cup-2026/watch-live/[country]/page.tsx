@@ -12,10 +12,11 @@ import {
   getWatchCountry,
 } from '@/lib/wc-watch-countries';
 import WCWatchCountryContent from '@/components/WCWatchCountryContent';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // Re-generate once per day — this content rarely changes
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Static params — pre-render all 6 country slugs at build time

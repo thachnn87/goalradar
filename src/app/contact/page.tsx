@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Contact GoalRadar | Get in Touch',
   description: 'Contact GoalRadar — for data corrections, partnership enquiries, press requests or general feedback about our live football scores and World Cup 2026 coverage.',
-  alternates: { canonical: 'https://goalradar.org/contact' },
+  alternates: { canonical: `${SITE_ORIGIN}/contact` },
 };
 
 export default function ContactPage() {

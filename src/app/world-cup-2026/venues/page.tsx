@@ -12,10 +12,11 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import WCVenueCard from '@/components/WCVenueCard';
 import AdSlot from '@/components/AdSlot';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/venues`;
 
 export const metadata: Metadata = {

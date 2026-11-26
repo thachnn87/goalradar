@@ -150,7 +150,7 @@ describe('shared Match Centre presentation on frozen data', () => {
 
   test('metadata and canonical unchanged for frozen matches', () => {
     const meta = frozenMatchMetadata(final.id);
-    expect(meta.alternates?.canonical).toMatch(/^https:\/\/goalradar\.org\/match\/\d+-/);
+    expect(meta.alternates?.canonical).toMatch(/^https:\/\/www\.goalradar\.org\/match\/\d+-/);
     expect(String(meta.title)).toContain('FIFA World Cup 2026');
   });
 });
@@ -173,9 +173,9 @@ describe('sitemap: frozen participants are listed (additive)', () => {
     const sitemap = require('@/app/sitemap');
     const entries: Array<{ url: string }> = await sitemap.default({ id: Promise.resolve('2') });
     const urls = new Set(entries.map((e) => e.url));
-    for (const slug of fv.frozenTeamSlugs()) expect(urls.has(`https://goalradar.org/world-cup-2026/teams/${slug}`)).toBe(true);
+    for (const slug of fv.frozenTeamSlugs()) expect(urls.has(`https://www.goalradar.org/world-cup-2026/teams/${slug}`)).toBe(true);
     const { WC_ALL_TEAM_SLUGS } = require('@/lib/wc-all-teams');
-    for (const slug of WC_ALL_TEAM_SLUGS) expect(urls.has(`https://goalradar.org/world-cup-2026/teams/${slug}`)).toBe(true);
+    for (const slug of WC_ALL_TEAM_SLUGS) expect(urls.has(`https://www.goalradar.org/world-cup-2026/teams/${slug}`)).toBe(true);
     expect(urls.size).toBe(entries.length); // no duplicate URLs
   });
 });

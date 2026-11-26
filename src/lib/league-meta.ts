@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { leagueBySlug, leaguePath, type LeagueTab } from './leagues';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 const COPY: Record<LeagueTab, { title: (n: string) => string; desc: (n: string) => string }> = {
   overview:  { title: (n) => `${n} — Table, Fixtures & Results`, desc: (n) => `${n} hub: the current table, upcoming fixtures, latest results and every club in the competition.` },

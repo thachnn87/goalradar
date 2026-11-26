@@ -9,7 +9,7 @@
  * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
  *
  * Example:
- *   curl "https://goalradar.org/api/debug/espn-enrichment/537391?secret=$CRON_SECRET"
+ *   curl "https://www.goalradar.org/api/debug/espn-enrichment/537391?secret=$CRON_SECRET"
  *
  * Response fields:
  *   fdMatchId          — football-data.org match ID (string)

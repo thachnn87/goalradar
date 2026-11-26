@@ -12,10 +12,11 @@ import { WC_TV_COUNTRY_SLUGS, getTVCountry } from '@/lib/wc-tv-countries';
 import type { TVChannel, TVKickoff } from '@/lib/wc-tv-countries';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // daily — TV schedules don't change frequently
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Static params & metadata

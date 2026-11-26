@@ -6,7 +6,7 @@
  *
  * Usage:
  *   curl -H "Authorization: Bearer $CRON_SECRET" \
- *        https://goalradar.org/api/newsletter/migrate
+ *        https://www.goalradar.org/api/newsletter/migrate
  */
 
 import { NextRequest, NextResponse } from 'next/server';

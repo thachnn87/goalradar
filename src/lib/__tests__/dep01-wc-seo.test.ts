@@ -30,7 +30,7 @@ import { canonicalise } from '@/lib/wc-frozen-dataset';
 import { matchPath } from '@/lib/url';
 import type { Match } from '@/lib/types';
 
-const BASE = 'https://goalradar.org';
+const BASE = 'https://www.goalradar.org';
 const recent = api.getRecentMatchesCached as jest.Mock;
 const upcoming = api.getUpcomingMatchesCached as jest.Mock;
 const redirectMock = permanentRedirect as unknown as jest.Mock;

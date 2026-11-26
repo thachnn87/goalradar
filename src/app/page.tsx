@@ -22,10 +22,11 @@ import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 import LeagueCard from '@/components/ui/LeagueCard';
 import StandingsSwitcher from '@/components/ui/StandingsSwitcher';
 import StandingsTable from '@/components/StandingsTable';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 60;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const TITLE = 'GoalRadar — Live Scores, Fixtures, Results & League Tables';
 const DESCRIPTION =
   "Follow today's football in one place: live scores, fixtures, results and league tables for the Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the Champions League.";

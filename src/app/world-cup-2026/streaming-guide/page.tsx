@@ -4,10 +4,11 @@ import Breadcrumb from '@/components/Breadcrumb';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/streaming-guide`;
 const TITLE    = 'FIFA World Cup 2026 Streaming Guide – Best Ways to Stream Every Match';
 const DESC     = 'The complete FIFA World Cup 2026 streaming guide. Find the best streaming platforms, apps and services to watch every match live online. Free and paid options for every country.';

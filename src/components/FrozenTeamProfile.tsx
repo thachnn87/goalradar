@@ -24,8 +24,9 @@ import WCRelatedLinks from '@/components/WCRelatedLinks';
 import WCGroupTable from '@/components/WCGroupTable';
 import AdSlot from '@/components/AdSlot';
 import TeamMatchList from '@/components/team/TeamMatchList';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 const STAGE_LABEL: Record<string, string> = {
   GROUP_STAGE: 'Group Stage',

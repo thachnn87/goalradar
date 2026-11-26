@@ -16,11 +16,12 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import { frozenMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // Refresh every 60 s so live fixtures stay accurate
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/watch-live`;
 const TITLE    = 'Watch World Cup 2026 Live – Streams, TV Channels & Today\'s Matches';
 const DESC     = 'Watch FIFA World Cup 2026 live online and on TV. Find today\'s matches, kick-off times and official broadcasters in the USA, UK, Canada, Australia, Thailand, Vietnam, Indonesia and China.';

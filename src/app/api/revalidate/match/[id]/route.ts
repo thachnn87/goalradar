@@ -8,7 +8,7 @@
  * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development.
  *
  * Example:
- *   curl -X POST "https://goalradar.org/api/revalidate/match/537358?secret=$CRON_SECRET"
+ *   curl -X POST "https://www.goalradar.org/api/revalidate/match/537358?secret=$CRON_SECRET"
  */
 
 import { NextRequest, NextResponse }    from 'next/server';

@@ -16,8 +16,9 @@ import Section from '@/components/ui/Section';
 import MatchHeader from '@/components/match/MatchHeader';
 import { matchPath } from '@/lib/url';
 import type { Metadata } from 'next';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 const STAGE_LABEL: Record<string, string> = {
   GROUP_STAGE: 'Group Stage',

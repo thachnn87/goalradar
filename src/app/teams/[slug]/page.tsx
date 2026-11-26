@@ -26,10 +26,11 @@ import TeamCrest from '@/components/ui/TeamCrest';
 import TeamMatchList from '@/components/team/TeamMatchList';
 import AnalyticsTracker from '@/components/AnalyticsTracker';
 import AdSlot from '@/components/ads/AdSlot';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 300;
 
-const BASE_URL = 'https://goalradar.org'; // canonical host unchanged in Batch 3 (owner decision pending)
+const BASE_URL = SITE_ORIGIN; // canonical host unchanged in Batch 3 (owner decision pending)
 const FEED_STALE_AFTER_MS = 6 * 3_600_000;
 
 type Params = { params: Promise<{ slug: string }> };

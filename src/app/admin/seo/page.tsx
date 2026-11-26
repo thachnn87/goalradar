@@ -22,6 +22,7 @@ import { WC_WATCH_COUNTRY_SLUGS } from '@/lib/wc-watch-countries';
 import { WC_TV_COUNTRY_SLUGS } from '@/lib/wc-tv-countries';
 import { WC_VENUE_SLUGS } from '@/lib/wc-venues';
 import { WC_ALL_TEAM_SLUGS } from '@/lib/wc-all-teams';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://goalradar.org';
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? SITE_ORIGIN;
 const WC_GROUPS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
 
 // ─── types ────────────────────────────────────────────────────────────────────
@@ -483,7 +484,7 @@ export default async function AdminSeoPage() {
               {
                 label: 'Submit Sitemap',
                 href:  'https://search.google.com/search-console/sitemaps',
-                desc:  'Add https://goalradar.org/sitemap.xml',
+                desc:  `Add ${SITE_ORIGIN}/sitemap.xml`,
               },
               {
                 label: 'URL Inspection',

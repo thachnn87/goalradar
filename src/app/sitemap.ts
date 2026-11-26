@@ -44,6 +44,7 @@ import { WC_VENUE_SLUGS } from '@/lib/wc-venues';
 import { WC_ALL_TEAM_SLUGS } from '@/lib/wc-all-teams';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import { frozenTeamSlugs } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // Never pre-generate sitemaps at build time — the API is unavailable during
 // `next build` and the timeout (60s) is shorter than the full fetch chain.
@@ -52,7 +53,7 @@ import { frozenTeamSlugs } from '@/lib/wc-frozen-view';
 // force-dynamic (they are mutually exclusive in Next.js 15), so it is omitted.
 export const dynamic = 'force-dynamic';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // KV availability guard (same pattern used across the codebase)

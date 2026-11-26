@@ -25,7 +25,7 @@
  *
  * Usage:
  *   curl -s -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        https://goalradar.org/api/debug/cache-health | jq
+ *        https://www.goalradar.org/api/debug/cache-health | jq
  */
 
 import { NextRequest, NextResponse } from 'next/server';

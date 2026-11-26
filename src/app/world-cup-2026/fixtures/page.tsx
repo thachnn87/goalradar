@@ -17,10 +17,11 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import TimezoneBanner from '@/components/TimezoneBanner';
 import LocalTime from '@/components/LocalTime';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 900)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/fixtures`;
 
 export const metadata: Metadata = {
