@@ -28,13 +28,38 @@ declare global {
 // Internal send helper
 // ---------------------------------------------------------------------------
 
+const SENSITIVE_KEY = /(email|e_mail|token|secret|password|passwd|auth|session|phone)/i;
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const SENSITIVE_QUERY = /([?&])(token|secret|email|key|auth|session)=[^&#]*/gi;
+
+/**
+ * Batch 5: payloads carry ids, names and categories only. Drops any key that
+ * names personal/secret data, any value that looks like an email address, and
+ * strips sensitive query parameters from URLs. Exported for tests.
+ */
+export function sanitizeParams(params?: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (SENSITIVE_KEY.test(k)) continue;
+    if (typeof v === 'string') {
+      if (EMAIL.test(v)) continue;
+      out[k] = v.replace(SENSITIVE_QUERY, '$1$2=[redacted]').slice(0, 300);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 function send(
   eventName: string,
   params?: Record<string, string | number | boolean>,
 ): void {
-  if (typeof window === 'undefined') return;      // SSR guard
-  if (typeof window.gtag !== 'function') return;  // not loaded / blocked
-  window.gtag('event', eventName, params ?? {});
+  if (typeof window === 'undefined') return;      // SSR / build guard: never during static generation
+  // Consent gate: gtag exists only after the GA script was loaded by ConsentManager
+  // for a visitor who granted analytics (Batch 5). No gtag → no event.
+  if (typeof window.gtag !== 'function') return;
+  window.gtag('event', eventName, sanitizeParams(params));
 }
 
 // ---------------------------------------------------------------------------
@@ -136,4 +161,26 @@ export function trackCompetitionView(params: {
     view_context:     params.context ?? 'overview',
     content_type:     'competition',
   });
+}
+
+/** Batch 5: consent choice recorded (sent only when analytics was granted). */
+export function trackConsentChange(params: { analytics: boolean; advertising: boolean; push: boolean }): void {
+  send('consent_change', {
+    consent_analytics:   params.analytics,
+    consent_advertising: params.advertising,
+    consent_push:        params.push,
+  });
+}
+
+/** Batch 5: click on a disclosed affiliate offer. */
+export function trackAffiliateClick(params: { partner: string; placement: string }): void {
+  send('affiliate_click', { partner: params.partner, placement: params.placement, content_type: 'affiliate' });
+}
+
+/** Batch 5: outbound click to a broadcaster / streaming guide destination (host only, no path). */
+export function trackOutboundClick(params: { url: string; placement: string }): void {
+  let host = '';
+  try { host = new URL(params.url).host; } catch { host = ''; }
+  if (!host) return;
+  send('outbound_click', { link_domain: host, placement: params.placement, content_type: 'outbound' });
 }

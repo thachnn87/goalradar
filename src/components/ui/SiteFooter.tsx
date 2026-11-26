@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import CookieSettingsButton from '@/components/consent/CookieSettingsButton';
 import { LEAGUES, leaguePath } from '@/lib/leagues';
 
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
@@ -31,6 +32,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
       { href: '/about', label: 'About' },
       { href: '/contact', label: 'Contact' },
       { href: '/privacy-policy', label: 'Privacy policy' },
+      { href: '/cookie-policy', label: 'Cookie policy' },
       { href: '/terms', label: 'Terms' },
       { href: '/affiliate-disclosure', label: 'Affiliate disclosure' },
     ],
@@ -57,7 +59,8 @@ export default function SiteFooter() {
         </div>
         <div className="mt-10 flex flex-col gap-2 border-t border-gr-border pt-6 text-xs text-gr-subtle sm:flex-row sm:items-center">
           <p><span className="font-semibold text-gr-muted">GoalRadar</span> — The Football Companion. Your daily destination for football.</p>
-          <p className="sm:ml-auto">Football data provided by football-data.org. Scores may be delayed.</p>
+          <CookieSettingsButton className="text-left text-gr-muted hover:text-gr-text sm:ml-auto" />
+          <p>Football data provided by football-data.org. Scores may be delayed.</p>
         </div>
       </div>
     </footer>
