@@ -209,9 +209,15 @@ const nextConfig: NextConfig = {
         value: 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
       },
     ];
+    // Batch 6: a Preview deployment is never indexable, independent of the
+    // platform default (VERCEL_ENV is set by Vercel at build time).
+    const previewNoindex = process.env.VERCEL_ENV === 'preview'
+      ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]
+      : [];
     return [
       { source: '/sitemap.xml',       headers: sitemapCache },
       { source: '/sitemap/:id*.xml',  headers: sitemapCache },
+      ...previewNoindex,
     ];
   },
 

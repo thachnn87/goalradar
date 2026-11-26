@@ -85,3 +85,21 @@ describe('cron routes on a Preview deployment', () => {
     }
   });
 });
+
+describe('preview deployments are never indexable', () => {
+  const load = () => {
+    let cfg: { headers?: () => Promise<Array<{ source: string; headers: Array<{ key: string; value: string }> }>> } = {};
+    jest.isolateModules(() => { cfg = require('../../../next.config').default; });
+    return cfg;
+  };
+  afterEach(() => { delete process.env.VERCEL_ENV; });
+
+  test('VERCEL_ENV=preview adds X-Robots-Tag noindex on every path; production does not', async () => {
+    process.env.VERCEL_ENV = 'preview';
+    const preview = await load().headers!();
+    expect(preview).toContainEqual({ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] });
+    process.env.VERCEL_ENV = 'production';
+    const prod = await load().headers!();
+    expect(prod.some((h) => h.headers.some((x) => x.key === 'X-Robots-Tag'))).toBe(false);
+  });
+});
