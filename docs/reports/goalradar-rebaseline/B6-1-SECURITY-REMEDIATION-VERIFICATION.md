@@ -8,7 +8,7 @@ Authority: Verification report. Previous: `B6-SECURITY-AND-BRANCH-AUDIT.md`, `B0
 
 Prepared by an AI agent (Claude Code). Read-only verification: no secret value was printed, read from `.env.local`, sent anywhere or used to authenticate; nothing pushed, deployed, rotated or rewritten; the retired checkout and the app preview launcher were not used. **Owner-confirmed** items are only those the owner stated in chat; everything else is **locally verified evidence** or **pending**.
 
-**Final status: PASS WITH CONDITIONS** — the repository and backup are verified clean for a controlled private backup; credential rotation is **not yet owner-confirmed** (Phase 3 PENDING), two debug routes and four helper scripts still use query-string secrets, and the incident cannot be fully excluded.
+**Final status: PASS WITH CONDITIONS** — the repository and backup are verified clean for a controlled private backup; credential rotation is **not yet owner-confirmed** (Phase 3 PENDING), two debug routes and five helper scripts still use query-string secrets, and the incident cannot be fully excluded.
 
 ## 1. Repository verification (locally verified)
 
