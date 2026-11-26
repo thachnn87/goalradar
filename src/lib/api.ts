@@ -181,26 +181,20 @@ export function getTodayMatches(): Promise<{ matches: Match[] }> {
 }
 
 export function getLiveMatches(): Promise<{ matches: Match[] }> {
-  // Routes through providerManager → failover to api-football on FD outage.
-  return getCachedLiveMatches(
-    () => providerManager.getLiveMatches(),
-  );
+  // Batch 1 (ADR-012): KV only — written by the orchestrator, never fetched here.
+  return getCachedLiveMatches();
 }
 
 /** DEP-0.1 (F3): getLiveMatches plus the real fetch time of the data served. Same data path. */
 export function getLiveMatchesWithMeta(): Promise<LiveFetchResult> {
-  return getCachedLiveMatchesWithMeta(
-    () => providerManager.getLiveMatches(),
-  );
+  return getCachedLiveMatchesWithMeta();
 }
 
 export function getWCLiveMatches(): Promise<{ matches: Match[] }> {
   // Shares the same KV key (goalradar:live:matches) as getLiveMatches().
   // The WC-only filter is applied in live-cache.ts after reading from cache —
   // no separate API call or KV key is needed.
-  return getCachedWCLiveMatches(
-    () => providerManager.getLiveMatches(),
-  );
+  return getCachedWCLiveMatches();
 }
 
 // ── KV-cached: Fixtures (15 min) ─────────────────────────────────────────────
@@ -355,16 +349,17 @@ export function getHeadToHead(id: string): Promise<HeadToHead> {
  */
 export async function getUpcomingMatchesCached(
   competition: string,
-): Promise<{ matches: Match[]; resultSet: { count: number } }> {
+): Promise<{ matches: Match[]; resultSet: { count: number }; fetchedAt?: number | null }> {
   const key = `/competitions/${competition}/matches?status=SCHEDULED,TIMED`;
   try {
     // DATA-2: overlay runs OUTSIDE withCache so snapshot freshness is never
     // pinned to the L1 TTL — every consumer (pages, snapshot builds, sitemap)
     // gets snapshot-authoritative state on every call. KV mget only.
+    // Batch 1: keep the entry's fetchedAt (last successful ingest) for freshness labels.
     const data = await withCache(key, TTL.FIXTURES, async () => {
-      const data = await readKVOnly<{ matches: Match[]; resultSet: { count: number } }>(key);
-      if (data) return data;
-      return { matches: [], resultSet: { count: 0 } };
+      const hit = await readKVOnlyWithMeta<{ matches: Match[]; resultSet: { count: number } }>(key);
+      if (hit && Array.isArray(hit.data?.matches)) return { ...hit.data, fetchedAt: hit.fetchedAt };
+      return { matches: [] as Match[], resultSet: { count: 0 }, fetchedAt: null };
     });
     return { ...data, matches: await overlayMatchStates(data.matches) };
   } catch {
@@ -378,18 +373,18 @@ export async function getUpcomingMatchesCached(
  */
 export async function getRecentMatchesCached(
   competition: string,
-): Promise<{ matches: Match[] }> {
+): Promise<{ matches: Match[]; fetchedAt?: number | null }> {
   const today    = new Date().toISOString().split('T')[0];
   const from     = new Date(Date.now() - 30 * 86_400_000).toISOString().split('T')[0];
   const key      = `/competitions/${competition}/matches?dateFrom=${from}&dateTo=${today}`;
   try {
     const data = await withCache(key, TTL.FIXTURES, async () => {
-      const inner = await readKVOnly<{ matches: Match[] }>(key);
-      if (inner) return inner;
-      return { matches: [] };
+      const hit = await readKVOnlyWithMeta<{ matches: Match[] }>(key);
+      if (hit && Array.isArray(hit.data?.matches)) return { matches: hit.data.matches, fetchedAt: hit.fetchedAt };
+      return { matches: [] as Match[], fetchedAt: null };
     });
     // DATA-2: snapshot-authoritative state (fresher live scores on this list)
-    return { matches: await overlayMatchStates(data.matches) };
+    return { matches: await overlayMatchStates(data.matches), fetchedAt: data.fetchedAt ?? null };
   } catch {
     return { matches: [] };
   }
@@ -809,25 +804,15 @@ export async function getTeamMatchesCached(id: string): Promise<{ matches: Match
 
 /**
  * Page-safe team detail.
- * Read path: L1 in-memory → L2 KV read-only → provider (on KV miss, writes to KV).
- * The provider fallback runs at most once per team per L1 TTL window; the
- * rate-limiter in football-data.ts and L1 in-flight deduplication prevent bursts.
- * Returns null only when both KV and the provider fail.
+ * Read path: L1 in-memory → L2 KV read-only. Never calls a provider
+ * (Batch 1, ADR-012): team records are written by the orchestrator's team
+ * phase (teams found in the league standings). A miss returns null and the
+ * page shows its "unavailable" state.
  */
 export async function getTeamCached(id: string): Promise<TeamDetail | null> {
   const key = `/teams/${id}`;
   try {
-    return await withCache(key, TTL.STANDINGS, async () => {
-      const cached = await readKVOnly<TeamDetail>(key);
-      if (cached) return cached;
-      // KV miss — call provider once and write result to KV so subsequent
-      // requests are served from cache (fixes DATA-18TEAM.1).
-      try {
-        return await withKVCache(key, SWR.STANDINGS, () => providerManager.getTeam(id));
-      } catch {
-        return null;
-      }
-    });
+    return await withCache(key, TTL.STANDINGS, async () => readKVOnly<TeamDetail>(key));
   } catch {
     return null;
   }

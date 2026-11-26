@@ -114,7 +114,7 @@ describe('A3 — standings season-regression write guard', () => {
     beforeEach(() => {
       jest.isolateModules(() => {
         jest.doMock('@/lib/providers/manager', () => ({ providerManager: { getStandings: jest.fn() } }));
-        jest.doMock('@/lib/rate-safe', () => ({ isRateSafeModeActive: () => false, logRateSafeSkip: jest.fn() }));
+        jest.doMock('@/lib/rate-safe', () => ({ isRateSafeModeActive: () => false, logRateSafeSkip: jest.fn(), getEndpointBlock: () => null }));
         refresh = require('@/lib/refresh');
         pm = require('@/lib/providers/manager').providerManager;
       });

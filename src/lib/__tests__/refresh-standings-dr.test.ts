@@ -22,6 +22,7 @@ jest.mock('@/lib/providers/manager', () => ({
 jest.mock('@/lib/rate-safe', () => ({
   isRateSafeModeActive: jest.fn(() => false),
   logRateSafeSkip: jest.fn(),
+  getEndpointBlock: jest.fn(() => null), // Batch 1 endpoint isolation (no block)
 }));
 
 import { refreshEndpoint } from '@/lib/refresh';

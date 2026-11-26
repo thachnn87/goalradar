@@ -203,7 +203,8 @@ describe('policy helpers', () => {
   });
   test('shrink guard never applies to upcoming (it legitimately empties at season end)', () => {
     expect(policy.shouldRejectEmpty('upcoming', { matches: [] }, [{ matches: [1] }])).toBe(false);
-    expect(policy.drTtlSec('upcoming')).toBeNull();
+    // Batch 1: league upcoming fixtures keep a 7-day last-known-good copy.
+    expect(policy.drTtlSec('upcoming')).toBe(7 * 24 * 3_600);
   });
 });
 

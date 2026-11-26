@@ -34,7 +34,7 @@ import type { Match, MatchDetail, StandingTable, HeadToHead, TeamDetail } from '
 import { NotFoundError, ApiUnavailableError } from '@/lib/errors';
 import { footballDataLimiter } from '@/lib/rate-limiter';
 import { recordRetry } from '@/lib/match-perf-tracker';
-import { enableRateSafeMode, isRateSafeModeActive } from '@/lib/rate-safe';
+import { blockEndpoint, enableRateSafeMode, getEndpointBlock, isRateSafeModeActive } from '@/lib/rate-safe';
 import type { MatchProvider } from './types';
 
 const BASE_URL    = 'https://api.football-data.org/v4';
@@ -87,6 +87,13 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
     console.log(`[FD] CIRCUIT-OPEN — rate-safe active, discarding ${endpoint}`);
     throw new ApiUnavailableError('rate_limit');
   }
+  // Batch 1: endpoint-level block (403 / exhausted timeout) — never re-request
+  // a blocked endpoint until its block expires; other endpoints are unaffected.
+  const block = getEndpointBlock(endpoint);
+  if (block) {
+    console.log(`[FD] ENDPOINT-BLOCKED ${endpoint} | reason=${block.reason}`);
+    throw new ApiUnavailableError(block.reason === 'forbidden' ? 'disabled' : 'timeout');
+  }
 
   const apiKey = process.env.FOOTBALL_API_KEY ?? '';
 
@@ -119,9 +126,10 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
         const cbMs = timeoutCircuitMs();
         console.warn(
           `[FD] TIMEOUT ${endpoint} — all ${MAX_ATTEMPTS} attempts failed` +
-          ` | opening circuit breaker for ${cbMs / 60_000}min`,
+          ` | blocking this endpoint for ${cbMs / 60_000}min`,
         );
-        enableRateSafeMode('timeout', cbMs);
+        // Batch 1: endpoint-scoped (was a global latch that stopped every refresh).
+        blockEndpoint(endpoint, 'timeout', cbMs);
       }
       throw new ApiUnavailableError(isTimeout ? 'timeout' : 'unknown');
     }
@@ -144,8 +152,11 @@ async function fetchRaw<T>(endpoint: string): Promise<T> {
         `[PROVIDER_DISABLED] football-data | endpoint=${endpoint}` +
         ` | ${body.slice(0, 160)}`,
       );
-      // Activate rate-safe mode: suspend all background refresh for 1 h.
-      enableRateSafeMode('disabled', 3_600_000);
+      // Batch 1: block THIS endpoint for 1 h (never retried meanwhile). A 403 is
+      // usually resource-specific (e.g. a competition outside the plan); it must
+      // not suspend unrelated refreshes. An account-wide 403 costs at most one
+      // request per endpoint per hour.
+      blockEndpoint(endpoint, 'forbidden', 3_600_000);
       throw new ApiUnavailableError('disabled');
     }
 

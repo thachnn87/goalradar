@@ -77,7 +77,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: SP }
               <MatchListByCompetition matches={shown.filter((m) => matchDay(m) === d)} nowMs={nowMs} />
             </Section>
           ))}
-          <FreshnessNote state={resolveMatchListState(shown)} />
+          <FreshnessNote state={resolveMatchListState(shown)} fetchedAt={pool.recentFetchedAt} staleAfterMs={6 * 3_600_000} nowMs={now.getTime()} />
         </>
       ) : (
         <StateMessage

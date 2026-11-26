@@ -12,11 +12,11 @@
 import { kv }                from '@vercel/kv';
 import { providerManager }  from './providers/manager';
 import { ApiUnavailableError, NotFoundError, SeasonUnverifiedError } from './errors';
-import { isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
+import { getEndpointBlock, isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
 import { configuredSecrets, isAuthorizedFor } from './endpoint-auth';
 import {
   classifyEndpoint, resultsWindow, isValidMatchList, onlyFinished,
-  shouldRejectEmpty, drTtlSec, standingsSeasonVerdict,
+  shouldRejectEmpty, drTtlSec, standingsSeasonVerdict, LIVE_FEED_KV_TTL_SEC, LIVE_FEED_FRESH_MAX_MS,
 } from './match-feed-policy';
 
 const KV_PREFIX  = 'goalradar:';
@@ -121,7 +121,8 @@ interface KVEntry<T> {
  */
 export type RefreshReason =
   | 'fresh'                    // skipped: KV entry younger than minIntervalSec
-  | 'rate_safe'                // skipped: rate-safe circuit open
+  | 'rate_safe'                // skipped: global rate-safe circuit open (429 — per-key rate limit)
+  | 'endpoint_blocked'         // skipped: this endpoint returned 403 / timed out recently (Batch 1 isolation)
   | 'provider_forbidden'       // HTTP 403 (account/key disabled)
   | 'provider_rate_limited'    // HTTP 429
   | 'provider_timeout'         // request aborted after timeout
@@ -267,8 +268,8 @@ export async function refreshEndpoint(
   const minIntervalSec = options?.minIntervalSec;
 
   // ── Rate-safe mode guard ────────────────────────────────────────────────
-  // If football-data.org returned 429/403/timeout in this process (or another
-  // instance set the KV flag), skip the provider call entirely.
+  // Global latch: football-data.org returned 429 (the rate limit is per API
+  // key) in this process or another instance. Skip the provider call.
   if (isRateSafeModeActive()) {
     logRateSafeSkip(endpoint);
     return {
@@ -278,6 +279,22 @@ export async function refreshEndpoint(
       freshUntil: '',
       error:     'rate-safe mode active',
       reason:    'rate_safe',
+    };
+  }
+
+  // ── Batch 1: endpoint-level isolation ───────────────────────────────────
+  // This endpoint returned 403 / exhausted its timeout recently. Skip only it;
+  // every other endpoint in the run still refreshes. MAIN/DR stay intact.
+  const block = getEndpointBlock(endpoint);
+  if (block) {
+    console.warn(`[Refresh] SKIP-BLOCKED ${endpoint} | reason=${block.reason} | caller=${caller}`);
+    return {
+      endpoint,
+      status:    'skipped',
+      fetchedAt: new Date(start).toISOString(),
+      freshUntil: '',
+      error:     `endpoint blocked (${block.reason})`,
+      reason:    'endpoint_blocked',
     };
   }
 
@@ -415,9 +432,15 @@ export async function refreshLiveMatches(): Promise<RefreshResult> {
   const start    = Date.now();
   const endpoint = '/matches?status=IN_PLAY,PAUSED';
 
-  // Live matches bypass rate-safe mode — a 429 on the WC fixture endpoints
-  // does not mean /matches?status=IN_PLAY,PAUSED is also throttled, and live
-  // state is the most user-visible data on the site.
+  // Batch 1: a blocked live endpoint (403 / timeout) is skipped, never retried.
+  const block = getEndpointBlock(endpoint);
+  if (block) {
+    return { endpoint, status: 'skipped', fetchedAt: new Date(start).toISOString(), freshUntil: '',
+      error: `endpoint blocked (${block.reason})`, reason: 'endpoint_blocked' };
+  }
+
+  // The refresh layer does not pre-check the global 429 latch here; the
+  // provider adapter rejects without a request while it is open.
   let result: Awaited<ReturnType<typeof providerManager.getLiveMatches>>;
   try {
     result = await providerManager.getLiveMatches();
@@ -430,11 +453,24 @@ export async function refreshLiveMatches(): Promise<RefreshResult> {
   const now   = Date.now();
   const entry = { matches: result.matches, fetchedAt: now };
 
+  if (!isValidMatchList(result)) {
+    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | invalid_payload — live keys left intact`);
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '',
+      error: 'invalid live payload', reason: 'invalid_payload' };
+  }
+
   if (KV_ENABLED) {
-    // Mirror the exact KVEntry format and TTLs used by live-cache.ts
-    kv.set('goalradar:live:matches', entry, { ex: 30 }).catch((err) =>
-      console.error('[Refresh] KV live write failed:', err instanceof Error ? err.message : String(err)),
-    );
+    // Batch 1: the orchestrator is the ONLY writer of the live key (pages read
+    // KV only). TTL spans the scheduler cadence many times over; readers judge
+    // freshness from fetchedAt (LIVE_FEED_FRESH_MAX_MS). Was 30 s, which left
+    // the key missing for ~97 % of a 15-min cadence.
+    try {
+      await kv.set('goalradar:live:matches', entry, { ex: LIVE_FEED_KV_TTL_SEC });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[Refresh] KV live write failed:', msg);
+      return { endpoint, status: 'error', fetchedAt: new Date(now).toISOString(), freshUntil: '', error: msg, reason: 'kv_write_failed' };
+    }
     // Disaster-recovery key: 7-day TTL, fire-and-forget
     kv.set('goalradar:dr:live:matches', entry, { ex: 7 * 24 * 3_600 }).catch(() => {});
   }
@@ -446,7 +482,7 @@ export async function refreshLiveMatches(): Promise<RefreshResult> {
     endpoint,
     status:     'ok',
     fetchedAt:  new Date(now).toISOString(),
-    freshUntil: new Date(now + 30_000).toISOString(),
+    freshUntil: new Date(now + LIVE_FEED_FRESH_MAX_MS).toISOString(),
   };
 }
 

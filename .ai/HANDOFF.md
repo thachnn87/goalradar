@@ -6,7 +6,13 @@ Last Reviewed: 2026-11-26
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Re-baseline (2026-11-26) — PROPOSAL, AWAITING OWNER DECISIONS
+## Execution Phase 1 (2026-11-26) — Batches 0–1 committed locally
+
+Batch 0 (security) and Batch 1 (data pipeline) are local commits on `feature/goalradar-platform-rebuild`; nothing pushed or deployed. Reports: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`, `B1-DATA-PIPELINE.md`. Owner actions before any deploy: rotate the exposed football-data key and secrets, Vercel Pro + live cron, preview project with its own Upstash. Next agent: Batch 2 (ESLint 9 flat config + `eslint-config-next` 16, CI workflow, dependency cleanup), then Batch 3 (Match/Team rebuild using the B1 data contract).
+
+---
+
+## Re-baseline (2026-11-26) — direction approved (ADR-012)
 
 Read `docs/reports/goalradar-rebaseline/07-EXECUTIVE-RECOMMENDATION.md` first. Recommendation: keep stack + new UI, simplify the data backend (scheduled ingest → KV → read-only pages), rebuild match/team pages, remove WC live pipeline and debug sprawl. Urgent owner action: rotate the football-data key and `CRON_SECRET` committed in `.claude/settings.local.json` (present in pushed `origin/main` history). Nothing implemented; next engineering task D-01 only after OD-1 approval.
 

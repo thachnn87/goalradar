@@ -106,7 +106,12 @@ export default async function FixturesPage({ searchParams }: { searchParams: SP 
         <>
           <MatchListByCompetition matches={filtered} nowMs={nowMs} headingLevel={2} lastKnownIds={lastKnownIds} />
           <p className="text-xs text-gr-subtle">Match days follow UTC. Kick-off times show UTC and your local time.</p>
-          {todayState ? <TodayFeedNotice state={todayState} /> : <FreshnessNote state={state} />}
+          {todayState ? <TodayFeedNotice state={todayState} /> : (
+            // Batch 1: last successful update of the league feeds (refreshed every 6 h / 1 h).
+            <FreshnessNote state={state} nowMs={nowMs}
+              fetchedAt={date > today ? pool.upcomingFetchedAt : pool.recentFetchedAt}
+              staleAfterMs={date > today ? 18 * 3_600_000 : 6 * 3_600_000} />
+          )}
         </>
       ) : dayMatches.length > 0 ? (
         <StateMessage title="No matches match these filters"

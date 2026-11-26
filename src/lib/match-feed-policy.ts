@@ -97,10 +97,27 @@ export function shouldRejectEmpty(
   return existing.some((e) => Array.isArray(e?.matches) && e!.matches!.length > 0);
 }
 
+// ---------------------------------------------------------------------------
+// Batch 1 (2026-11-26): live feed contract (ADR-012 — pages read KV only)
+// ---------------------------------------------------------------------------
+// The live list is written ONLY by the orchestrator (scope=live). Pages never
+// fetch it, so its freshness is bounded by the scheduler cadence.
+//   cadence   — target interval of the scope=live run (Vercel Pro cron, 2 min).
+//   fresh     — 1.5 × cadence: the list is authoritative for "in play".
+//   KV TTL    — 30 min, so pages can still show a labelled "last known" state.
+// With a slower scheduler (GitHub Actions is best-effort) entries simply age
+// past `fresh` and pages label them stale — never presented as current.
+export const LIVE_FEED_CADENCE_SEC  = 120;
+export const LIVE_FEED_FRESH_MAX_MS = LIVE_FEED_CADENCE_SEC * 1_500; // 180 s
+export const LIVE_FEED_KV_TTL_SEC   = 30 * 60;
+
 /** DR (last-known-good) retention per feed kind, seconds. null = no DR copy. */
 export function drTtlSec(kind: FeedKind): number | null {
   switch (kind) {
     case 'standings': return 7 * 24 * 3_600;
+    // Batch 1: league upcoming fixtures — not date-scoped, so a week-old
+    // last-known-good list is still useful (labelled by its fetchedAt).
+    case 'upcoming': return 7 * 24 * 3_600;
     // Date-scoped keys are only read on the day their date is "today" (UTC),
     // so a DR copy longer than a day plus margin is never read.
     case 'today':

@@ -277,7 +277,7 @@ describe('readKVOnlyWithMeta (additive; readKVOnly unchanged)', () => {
   });
 });
 
-describe('live-cache meta (F3 input) — real data age, unchanged L1 behaviour', () => {
+describe('live-cache meta (F3 input) — KV only, real data age, L1 behaviour', () => {
   const fake = kv as unknown as FakeKv;
   let lc: typeof import('@/lib/live-cache');
   beforeEach(() => {
@@ -291,28 +291,36 @@ describe('live-cache meta (F3 input) — real data age, unchanged L1 behaviour',
   });
   afterEach(() => jest.restoreAllMocks());
 
-  test('provider fetch → fetchedAt ≈ now (authoritative)', async () => {
-    const t0 = Date.now();
-    const r = await lc.getCachedLiveMatchesWithMeta(async () => ({ matches: [m(1, 'IN_PLAY')] }));
-    expect(r.fetchedAt).toBeGreaterThanOrEqual(t0);
+  // Batch 1 (ADR-012): live-cache is KV-only — the orchestrator is the only
+  // writer; a render never calls a provider (global fetch must stay untouched).
+  test('KV main written by the orchestrator → served with its real fetchedAt (authoritative while fresh)', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    const at = Date.now() - 10_000;
+    fake.seed('goalradar:live:matches', { matches: [m(1, 'IN_PLAY')], fetchedAt: at });
+    const r = await lc.getCachedLiveMatchesWithMeta();
+    expect(r.fetchedAt).toBe(at);
     expect(authoritativeLiveIds(r, Date.now())).toEqual(new Set([1]));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  test('outage → DR served with its OLD fetchedAt (not authoritative), and L1 still caches it (no retry storm)', async () => {
+  test('main missing → DR served with its OLD fetchedAt (not authoritative), and L1 caches it', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
     const old = Date.now() - 3 * 3600_000;
     fake.seed('goalradar:dr:live:matches', { matches: [m(7, 'IN_PLAY')], fetchedAt: old });
-    const fetcher = jest.fn(async () => { throw new Error('429'); });
-    const a = await lc.getCachedLiveMatchesWithMeta(fetcher);
+    const a = await lc.getCachedLiveMatchesWithMeta();
     expect(a).toEqual({ matches: [expect.objectContaining({ id: 7 })], fetchedAt: old });
     expect(authoritativeLiveIds(a, Date.now())).toBeNull();
-    const b = await lc.getCachedLiveMatchesWithMeta(fetcher);
+    fake.reset(); // second call must be served from L1, not KV
+    const b = await lc.getCachedLiveMatchesWithMeta();
     expect(b.fetchedAt).toBe(old);
-    expect(fetcher).toHaveBeenCalledTimes(1); // second call served from L1
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  test('outage with no DR → empty list with fetchedAt null (cannot vouch for "nothing in play")', async () => {
-    const r = await lc.getCachedLiveMatchesWithMeta(async () => { throw new Error('down'); });
+  test('nothing stored → empty list with fetchedAt null (cannot vouch for "nothing in play"), no provider call', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    const r = await lc.getCachedLiveMatchesWithMeta();
     expect(r).toEqual({ matches: [], fetchedAt: null });
     expect(authoritativeLiveIds(r, Date.now())).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

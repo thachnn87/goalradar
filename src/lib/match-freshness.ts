@@ -22,11 +22,16 @@
  */
 import type { Match } from './types';
 import { isInProgress } from './data-status';
+import { LIVE_FEED_FRESH_MAX_MS } from './match-feed-policy';
 
 /** Today's feed may be presented as current up to this age (same window as home-live STALE). */
 export const TODAY_FEED_CURRENT_MAX_MS = 45 * 60_000;
-/** A live feed is authoritative for the in-play set up to this age. */
-export const LIVE_FEED_AUTHORITATIVE_MAX_MS = 60_000;
+/**
+ * A live feed is authoritative for the in-play set up to this age.
+ * Batch 1: 1.5 x the scope=live cadence (was 60 s, which assumed renders could
+ * fetch the provider on demand; pages now read KV only).
+ */
+export const LIVE_FEED_AUTHORITATIVE_MAX_MS = LIVE_FEED_FRESH_MAX_MS;
 /** Tolerated clock skew for a fetchedAt slightly in the future. */
 const FUTURE_SKEW_MS = 60_000;
 

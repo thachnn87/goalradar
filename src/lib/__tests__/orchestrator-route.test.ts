@@ -23,6 +23,8 @@ jest.mock('@/lib/rate-safe', () => ({
   readRateSafeFromKV:   jest.fn(async () => null),
   isRateSafeModeActive: jest.fn(() => false),
   getRateSafeState:     jest.fn(() => null),
+  readEndpointBlocksFromKV: jest.fn(async () => 0), // Batch 1
+  getEndpointBlock:     jest.fn(() => null),
 }));
 jest.mock('@/lib/revalidation',   () => ({ revalidateWCPaths: jest.fn() }));
 jest.mock('@/lib/cron-recorder',  () => ({ recordCronRun: jest.fn(async () => undefined) }));

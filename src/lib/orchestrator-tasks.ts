@@ -34,6 +34,7 @@ export type TaskReason =
   | 'disabled_by_config'   // skipped: feature flag off
   | 'no_wc_task_succeeded' // skipped: revalidation precondition not met
   | 'wc_archived_frozen'   // skipped: WC-2026 is archived — pages serve the frozen dataset (DEP-0.2B)
+  | 'out_of_scope'         // skipped: not part of this run's scope (Batch 1: ?scope=live)
   | 'partial_errors';      // degraded: task completed with some errors
 
 export interface TaskOutcome {

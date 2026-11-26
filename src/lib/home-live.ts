@@ -23,8 +23,10 @@ import type { Match } from './types';
 import { mergeMatches, byKickoff } from './football-day';
 import { isInProgress } from './data-status';
 import { authoritativeLiveIds } from './match-freshness';
+import { LIVE_FEED_FRESH_MAX_MS } from './match-feed-policy';
 
-export const LIVE_MAIN_MAX_AGE_MS = 60_000;
+// Batch 1: same window as match-freshness (1.5 x the scope=live cadence; was 60 s).
+export const LIVE_MAIN_MAX_AGE_MS = LIVE_FEED_FRESH_MAX_MS;
 export const TODAY_DELAYED_MAX_MS = 20 * 60_000;
 export const TODAY_STALE_MAX_MS   = 45 * 60_000;
 export const LIVE_DR_MAX_AGE_MS   = 20 * 60_000;

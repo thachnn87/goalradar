@@ -66,14 +66,23 @@ export interface LeagueFeeds {
   league: League;
   upcoming: Match[];
   recent: Match[];
+  /** Batch 1: last successful ingest of each feed (null = never stored). */
+  upcomingFetchedAt: number | null;
+  recentFetchedAt: number | null;
 }
 
 export async function getLeagueFeeds(league: League): Promise<LeagueFeeds> {
   const [up, rec] = await Promise.all([
-    settled(getUpcomingMatchesCached(league.code), { matches: [], resultSet: { count: 0 } }),
-    settled(getRecentMatchesCached(league.code), { matches: [] }),
+    settled(getUpcomingMatchesCached(league.code), { matches: [] as Match[], resultSet: { count: 0 }, fetchedAt: null }),
+    settled(getRecentMatchesCached(league.code), { matches: [] as Match[], fetchedAt: null }),
   ]);
-  return { league, upcoming: up.matches, recent: rec.matches };
+  return {
+    league,
+    upcoming: up.matches,
+    recent: rec.matches,
+    upcomingFetchedAt: up.fetchedAt ?? null,
+    recentFetchedAt: rec.fetchedAt ?? null,
+  };
 }
 
 export async function getLeagueStandings(league: League): Promise<StandingsPayload | null> {
@@ -95,6 +104,17 @@ export interface MatchPool {
   /** DEP-0.1 (F2): today's feed freshness and the ids it reports in play. */
   today: TodayFeedState;
   todayInProgressIds: Set<number>;
+  /**
+   * Batch 1: OLDEST last-successful-ingest time across the league fixture /
+   * result feeds (conservative), or null when any feed has never been stored.
+   */
+  upcomingFetchedAt: number | null;
+  recentFetchedAt: number | null;
+}
+
+function oldest(times: Array<number | null>): number | null {
+  if (times.length === 0 || times.some((t) => t === null)) return null;
+  return Math.min(...(times as number[]));
 }
 
 /**
@@ -124,5 +144,7 @@ export async function getMatchPool(now = new Date()): Promise<MatchPool> {
     windowEnd: future.length ? future[future.length - 1] : null,
     today: todayFeed.state,
     todayInProgressIds: todayFeed.inProgressIds,
+    upcomingFetchedAt: oldest(leagueFeeds.map((f) => f.upcomingFetchedAt)),
+    recentFetchedAt: oldest(leagueFeeds.map((f) => f.recentFetchedAt)),
   };
 }

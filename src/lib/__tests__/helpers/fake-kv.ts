@@ -19,6 +19,10 @@ export interface FakeKv {
   get:  jest.Mock;
   eval: jest.Mock;
   del:  jest.Mock;
+  /** Batch 1: multi-get (home-live, overlays). */
+  mget: jest.Mock;
+  /** Batch 1: telemetry side effects (hash/counter/sorted-set) — accepted, not stored. */
+  hincrby: jest.Mock; hset: jest.Mock; hgetall: jest.Mock; expire: jest.Mock; incr: jest.Mock; zadd: jest.Mock;
   /** Test helpers */
   reset(): void;
   peek(key: string): unknown;
@@ -68,10 +72,18 @@ export function createFakeKv(): FakeKv {
       maybeFail('del');
       return store.delete(key) ? 1 : 0;
     }),
+    mget: jest.fn(async (...keys: Array<string | string[]>) =>
+      keys.flat().map((k) => live(k)?.value ?? null)),
+    hincrby: jest.fn(async () => 1),
+    hset: jest.fn(async () => 1),
+    hgetall: jest.fn(async () => null),
+    expire: jest.fn(async () => 1),
+    incr: jest.fn(async () => 1),
+    zadd: jest.fn(async () => 1),
     reset() {
       store.clear();
       for (const k of Object.keys(failures) as Array<keyof typeof failures>) delete failures[k];
-      fake.set.mockClear(); fake.get.mockClear(); fake.eval.mockClear(); fake.del.mockClear();
+      fake.set.mockClear(); fake.get.mockClear(); fake.eval.mockClear(); fake.del.mockClear(); fake.mget.mockClear();
     },
     peek(key) { return live(key)?.value ?? null; },
     seed(key, value, exSec) {

@@ -33,7 +33,8 @@ import {
   type PrewarmRecord,
 } from '@/lib/refresh';
 import { prewarmWorldCup, type WorldCupPrewarmResult } from '@/lib/prewarm/worldcup';
-import { readRateSafeFromKV, isRateSafeModeActive, getRateSafeState } from '@/lib/rate-safe';
+import { readRateSafeFromKV, isRateSafeModeActive, getRateSafeState, readEndpointBlocksFromKV } from '@/lib/rate-safe';
+import { resultsWindow } from '@/lib/match-feed-policy';
 import { COMPETITIONS } from '@/lib/types';
 import { revalidateWCPaths, type RevalidationRecord } from '@/lib/revalidation';
 import { recordCronRun }                             from '@/lib/cron-recorder';
@@ -57,6 +58,7 @@ import {
   toPrewarmTaskResult,
   type TaskClass,
   type TaskOutcome,
+  type TaskReason,
   type RunOutcome,
 } from '@/lib/orchestrator-tasks';
 
@@ -154,7 +156,26 @@ type OrchestratorTask = {
   /** ORCH-001: critical = league standings, current fixtures/results, live. */
   critical: boolean;
   run:      () => Promise<RefreshResult>;
+  /** Batch 1: when set, the task is recorded as SKIPPED with this reason and never run. */
+  skip?:    TaskReason;
 };
+
+/**
+ * Batch 1: run scope.
+ *   full — every phase (scheduled every 15 min).
+ *   live — only today + live feeds (frequent; ?scope=live). No team, seed,
+ *          authority or revalidation phases.
+ */
+export type OrchestratorScope = 'full' | 'live';
+
+// Batch 1: league fixture/result feeds (DEP-2). Readers: getUpcomingMatchesCached
+// / getRecentMatchesCached (api.ts) — keys must match exactly.
+const LEAGUE_UPCOMING_FRESH        =  6 * 3_600; // 6 h
+const LEAGUE_UPCOMING_STALE        = 24 * 3_600; // KV TTL; 7 d DR (match-feed-policy)
+const LEAGUE_UPCOMING_MIN_INTERVAL =  6 * 3_600;
+const LEAGUE_RECENT_FRESH          =      3_600; // 1 h
+const LEAGUE_RECENT_STALE          = 26 * 3_600; // date-scoped key; 26 h DR
+const LEAGUE_RECENT_MIN_INTERVAL   =      3_600;
 
 /**
  * Builds the ordered list of tasks for one orchestrator run.
@@ -185,8 +206,38 @@ type OrchestratorTask = {
  * today's key, and no spurious window_mismatch failure. `clock` is injected
  * (no global mutable clock); production passes Date.now.
  */
-export function buildTasks(clock: () => number = Date.now): OrchestratorTask[] {
+export function buildTasks(clock: () => number = Date.now, scope: OrchestratorScope = 'full'): OrchestratorTask[] {
   const day = (ms: number) => new Date(ms).toISOString().split('T')[0];
+  const leagues = COMPETITIONS.filter(({ code }) => code !== 'WC');
+
+  // Batch 1: per-league upcoming fixtures and recent results (previously no
+  // cron writer → league fixtures/results pages were empty in production).
+  const leagueFeedTasks: OrchestratorTask[] = leagues.flatMap(({ code }) => [
+    {
+      label:    `upcoming-${code.toLowerCase()}`,
+      critical: false,
+      run:      () => refreshEndpoint(
+        `/competitions/${code}/matches?status=SCHEDULED,TIMED`,
+        LEAGUE_UPCOMING_FRESH,
+        LEAGUE_UPCOMING_STALE,
+        { minIntervalSec: LEAGUE_UPCOMING_MIN_INTERVAL, caller: CALLER },
+      ),
+    },
+    {
+      label:    `recent-${code.toLowerCase()}`,
+      critical: false,
+      run:      () => {
+        const nowMs = clock();
+        const w = resultsWindow(nowMs);
+        return refreshEndpoint(
+          `/competitions/${code}/matches?dateFrom=${w.dateFrom}&dateTo=${w.dateTo}`,
+          LEAGUE_RECENT_FRESH,
+          LEAGUE_RECENT_STALE,
+          { minIntervalSec: LEAGUE_RECENT_MIN_INTERVAL, caller: CALLER, nowMs },
+        );
+      },
+    },
+  ]);
 
   // Shared standings task definition — identical shape for league and WC codes.
   // PERF-6: standings skip if already refreshed within 30 min.
@@ -201,18 +252,7 @@ export function buildTasks(clock: () => number = Date.now): OrchestratorTask[] {
     ),
   });
 
-  return [
-    // ── Phase A: LIVE LEAGUE STANDINGS (PL, PD, BL1, SA, FL1, CL) ──────────────
-    // MUST run before any WC/team provider call. A WC/team 403/429/timeout trips
-    // the GLOBAL rate-safe latch, which would otherwise skip these six here.
-    ...COMPETITIONS
-      .filter(({ code }) => code !== 'WC')
-      .map(({ code }) => standingsTask(code, true)),
-
-    // ── Phase B: Cross-competition today + live ───────────────────────────────
-    // PERF-4.5: getTodayMatches() now has KV backing.  Seed the KV key so
-    // page-safe getTodayMatchesCached() never needs to call the provider.
-    // PERF-6: 55s minimum interval keeps queue depth low between cron runs.
+  const todayAndLive = (): OrchestratorTask[] => [
     {
       label:    'today-matches',
       critical: true,
@@ -221,19 +261,32 @@ export function buildTasks(clock: () => number = Date.now): OrchestratorTask[] {
         const today = day(nowMs);
         return refreshEndpoint(
           `/matches?dateFrom=${today}&dateTo=${today}`,
-          TODAY_FRESH_SEC,   // DEP-0 A1: was 60 s
-          TODAY_STALE_SEC,   // DEP-0 A1: was 120 s (shorter than the 15-min cadence)
+          TODAY_FRESH_SEC,
+          TODAY_STALE_SEC,
           { minIntervalSec: TODAY_MIN_INTERVAL_SEC, caller: CALLER, nowMs },
         );
       },
     },
-    // Writes to goalradar:live:matches (30 s TTL) — NOT handled by refreshEndpoint.
-    // Live matches are NOT throttled — always refresh every run.
-    {
-      label:    'live-matches',
-      critical: true,
-      run:      refreshLiveMatches,
-    },
+    { label: 'live-matches', critical: true, run: refreshLiveMatches },
+  ];
+
+  if (scope === 'live') return todayAndLive();
+
+  return [
+    // ── Phase A: LIVE LEAGUE STANDINGS (PL, PD, BL1, SA, FL1, CL) ──────────────
+    // Runs first. Since Batch 1 a 403/timeout blocks only its own endpoint and
+    // only a 429 trips the global latch; the ordering remains a cheap safeguard.
+    ...leagues.map(({ code }) => standingsTask(code, true)),
+
+    // ── Phase B: Cross-competition today + live (also the whole scope=live run) ─
+    // DEP-0 A1: today fresh = one cadence, KV TTL 45 min, 26 h DR. Live writes
+    // goalradar:live:matches (Batch 1: 30-min TTL; readers judge fetchedAt).
+    ...todayAndLive(),
+
+    // ── Phase B2 (Batch 1): league upcoming fixtures + recent results ─────────
+    // Non-critical: each has skip-if-fresh guards and a last-known-good DR copy,
+    // so one failure never blanks a page; standings remain the critical set.
+    ...leagueFeedTasks,
 
     // ── Phase C: WC live provider tasks ───────────────────────────────────────
     // Frozen WC pages are served independently of these (wc-frozen gate), so a WC
@@ -283,7 +336,12 @@ export function buildTasks(clock: () => number = Date.now): OrchestratorTask[] {
         );
       },
     },
-    standingsTask('WC', false),
+    // Batch 1: WC standings while archived — no consumer (archive pages use the
+    // frozen dataset) and football-data answers 403 for WC standings on this
+    // plan (api.ts getStandingsCached note). Never requested while archived.
+    WC_2026_HISTORICAL_AVAILABLE
+      ? { ...standingsTask('WC', false), skip: 'wc_archived_frozen' as const }
+      : standingsTask('WC', false),
   ];
 }
 
@@ -340,8 +398,10 @@ export async function GET(req: NextRequest) {
   }
 
   const lock = acq.lock;
+  // Batch 1: ?scope=live runs only the today + live feeds (frequent schedule).
+  const scope: OrchestratorScope = new URL(req.url).searchParams.get('scope') === 'live' ? 'live' : 'full';
   try {
-    return await runOrchestrator(lock, triggeredBy, triggerSource);
+    return await runOrchestrator(lock, triggeredBy, triggerSource, scope);
   } catch (err) {
     // Defensive: runOrchestrator isolates every task, so reaching here means an
     // unexpected bug in the orchestration code itself.
@@ -362,14 +422,16 @@ async function runOrchestrator(
   lock:          RunLock,
   triggeredBy:   PrewarmRecord['triggeredBy'],
   triggerSource: 'github-actions' | 'queryparam' | 'unknown',
+  scope:         OrchestratorScope = 'full',
 ): Promise<NextResponse> {
+  const jobName = scope === 'live' ? 'orchestrator-live' : 'orchestrator';
   const L       = ORCHESTRATOR_LIMITS;
   const budget  = new RunBudget(L.maxDurationSec * 1_000, L.finaliseReserveMs);
   const started = budget.startedAt;
   // DEP-0 B1: provider retries (Retry-After sleeps) in this run must finish
   // before the run's safe deadline — never sleep past maxDuration.
   enterProviderDeadline(budget.deadline);
-  console.log(`[Cron] orchestrator started | runId=${lock.runId}`);
+  console.log(`[Cron] orchestrator started | runId=${lock.runId} | scope=${scope}`);
 
   // ── RATE-SAFE MODE: sync in-process flag from KV before any provider calls ─
   // This picks up 429/403 events that fired in OTHER serverless instances since
@@ -384,7 +446,11 @@ async function runOrchestrator(
     );
   }
 
-  const tasks = buildTasks();
+  // Batch 1: endpoint blocks (403 / timeout) recorded by other instances.
+  const blocked = await readEndpointBlocksFromKV();
+  if (blocked > 0) console.warn(`[Cron] orchestrator: ${blocked} endpoint(s) blocked — only those are skipped`);
+
+  const tasks = buildTasks(Date.now, scope);
   const refreshResults: RefreshResult[] = [];
   const outcomes:       TaskOutcome[]   = [];
 
@@ -392,6 +458,10 @@ async function runOrchestrator(
   for (const task of tasks) {
     const cls: TaskClass = task.critical ? 'critical' : 'non-critical';
     const reserve        = task.critical ? L.criticalReserveMs : L.nonCriticalReserveMs;
+    if (task.skip) {
+      outcomes.push(skippedTask(task.label, cls, task.skip));
+      continue;
+    }
     console.log(`[QUEUE] orchestrator | running ${task.label}`);
     const o = await runIsolatedTask(task.label, cls, budget, reserve, async () => {
       const result = await task.run();
@@ -408,7 +478,9 @@ async function runOrchestrator(
   // Extract team IDs from standings KV entries written above, then refresh
   // stale team detail records.  minIntervalSec=6h keeps provider calls sparse;
   // TEAM_MAX_CALLS_PER_RUN and the run budget bound wall-time.
-  if (lockState !== 'owned') {
+  if (scope === 'live') {
+    // Batch 1: team enrichment belongs to the full run only.
+  } else if (lockState !== 'owned') {
     outcomes.push(skippedTask('team-enrichment', 'non-critical', 'lock_lost'));
   } else {
     let teamIds: number[] = [];
@@ -468,7 +540,9 @@ async function runOrchestrator(
 
   // ── PERF-3: Seed WC match KV entries from bulk data (non-critical) ─────────
   let seedResult: WorldCupPrewarmResult | null = null;
-  const seedTask = !owned
+  const seedTask = scope === 'live'
+    ? skippedTask('wc-seed', 'non-critical', 'out_of_scope')
+    : !owned
     ? skippedTask('wc-seed', 'non-critical', 'lock_lost')
     : await runIsolatedTask('wc-seed', 'non-critical', budget, L.seedReserveMs, async () => {
         console.log('[Cron] orchestrator: starting WC match seeding (PERF-3)');
@@ -494,7 +568,9 @@ async function runOrchestrator(
   // Default ON — disable by setting AUTHORITY_CACHE_ENABLED=false in Vercel dashboard.
   let authorityResult: AuthorityCacheEnvelope | null = null;
   const authorityTask =
-    process.env.AUTHORITY_CACHE_ENABLED === 'false'
+    scope === 'live'
+      ? skippedTask('authority-cache', 'non-critical', 'out_of_scope')
+    : process.env.AUTHORITY_CACHE_ENABLED === 'false'
       ? skippedTask('authority-cache', 'non-critical', 'disabled_by_config')
     : !owned
       ? skippedTask('authority-cache', 'non-critical', 'lock_lost')
@@ -522,7 +598,9 @@ async function runOrchestrator(
   let revalidationRecord: RevalidationRecord | null = null;
   const wcTasksOk = outcomes.some((t) => t.status === 'OK' && WC_DATA_TASK_LABELS.has(t.label));
   const revalidationTask =
-    WC_2026_HISTORICAL_AVAILABLE
+    scope === 'live'
+      ? skippedTask('revalidation', 'non-critical', 'out_of_scope')
+    : WC_2026_HISTORICAL_AVAILABLE
       ? skippedTask('revalidation', 'non-critical', 'wc_archived_frozen')
     : !wcTasksOk
       ? skippedTask('revalidation', 'non-critical', 'no_wc_task_succeeded')
@@ -551,11 +629,12 @@ async function runOrchestrator(
 
   if (owned) {
     // Standard cron recorder — powers /api/debug/cron-status. 'ok' only on SUCCESS.
-    await recordCronRun('orchestrator', totalElapsed, outcome === 'SUCCESS' ? 'ok' : 'error', triggerSource,
+    await recordCronRun(jobName, totalElapsed, outcome === 'SUCCESS' ? 'ok' : 'error', triggerSource,
       { outcome, runId: lock.runId });
 
     // Persist run record — backward-compatible with /api/debug/prewarm-status.
-    savePrewarmRecord({
+    // Full runs only: a live-scope run must not overwrite the full run's record.
+    if (scope === 'full') savePrewarmRecord({
       timestamp:   new Date().toISOString(),
       elapsedMs:   totalElapsed,
       ok,
@@ -579,7 +658,8 @@ async function runOrchestrator(
   }
 
   return NextResponse.json({
-    job:      'orchestrator',
+    job:      jobName,
+    scope,
     runId:    lock.runId,
     outcome,
     criticalNotRefreshed: notRefreshed,

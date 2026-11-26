@@ -34,6 +34,12 @@ This document summarizes current operational knowledge without replacing deploym
 - Public pages should degrade gracefully when cache, KV, or providers are cold or unavailable.
 
 ## Cron
+- Batch 1 (2026-11-26, ADR-012): the orchestrator is the **only** provider caller. `GET /api/cron/orchestrator` (full: standings, today, live, league upcoming/recent, teams, WC phases) and `GET /api/cron/orchestrator?scope=live` (today + live only). Header `Authorization: Bearer <CRON_SECRET>`.
+- Current schedule: GitHub Actions `orchestrator-cron.yml` every 15 min (best-effort). Live data from it is usually older than the 180 s "current" window and is labelled stale on pages.
+- Prepared for **Vercel Pro** (owner action — Hobby rejects sub-daily crons, so do not add this before the plan change): add to `vercel.json`
+  `{ "crons": [ { "path": "/api/cron/orchestrator?scope=live", "schedule": "*/2 * * * *" }, { "path": "/api/cron/orchestrator", "schedule": "*/15 * * * *" } ] }`.
+  Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. The run lock makes overlapping runs return `SKIPPED/lock_held`. Size the Upstash plan first (≈ 260K extra commands/month for the 2-min live run, INFERRED).
+- Failure isolation: a 403 blocks only that endpoint for 1 h, an exhausted timeout for 15 min (KV key `goalradar:rate-safe:endpoints`); a 429 opens the global latch for the Retry-After window. Contract: `docs/reports/goalradar-rebaseline/B1-DATA-PIPELINE.md` §2.
 
 - Cron endpoints exist for orchestration, prewarming, repair, drift scanning, and health/archive-style work.
 - Cron routes should be protected, idempotent, and safe to retry before schedules are enabled.

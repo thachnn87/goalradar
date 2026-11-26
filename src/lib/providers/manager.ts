@@ -63,9 +63,12 @@ const AF_KEY_CONFIGURED = typeof process.env.API_FOOTBALL_KEY === 'string' &&
  * Set ENABLE_API_FOOTBALL=false to reduce operational complexity and keep
  * api-football as an emergency-only provider.
  *
- * Default: "true" (enabled) — omitting the variable keeps existing behaviour.
+ * Batch 1 (ADR-012): default OFF — football-data.org is the only active
+ * provider for the MVP. api-football is queried with football-data ids for
+ * team/match lookups (different id namespaces → wrong records possible) and
+ * its league seasons are unverified. Opt in with ENABLE_API_FOOTBALL=true.
  */
-const API_FOOTBALL_ENABLED = process.env.ENABLE_API_FOOTBALL !== 'false';
+const API_FOOTBALL_ENABLED = process.env.ENABLE_API_FOOTBALL === 'true';
 
 // Startup log — emitted once when the module is first imported.
 console.log(formatLog(
@@ -74,7 +77,7 @@ console.log(formatLog(
 console.log(formatLog(
   `[PROVIDER] api-football: ${
     !API_FOOTBALL_ENABLED
-      ? 'DISABLED — ENABLE_API_FOOTBALL=false (emergency-only)'
+      ? 'disabled (opt-in: ENABLE_API_FOOTBALL=true)'
       : AF_KEY_CONFIGURED
         ? 'enabled (API_FOOTBALL_KEY set)'
         : 'disabled — API_FOOTBALL_KEY not set (failover unavailable)'

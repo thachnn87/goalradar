@@ -8,6 +8,14 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — Batch 1: data pipeline (Execution Phase 1)
+
+- Orchestrator writes league upcoming/recent feeds for the six leagues (DEP-2); `?scope=live` runs today + live only; archived WC standings never requested.
+- Endpoint-level failure isolation: 403 / exhausted timeout block only that endpoint (shared via KV); 429 keeps the global latch.
+- Pages read KV only: live-cache, team detail and match snapshots no longer call providers; ESPN enrichment and api-football failover are opt-in.
+- Live list TTL 30 min (was 30 s) with a 180 s "current" window; Fixtures/Results show the last successful update.
+- Data contract: `docs/reports/goalradar-rebaseline/B1-DATA-PIPELINE.md`. Validation: jest 499/499, tsc 0, keyless build 0 provider calls, WC guard PASS, frozen checksum unchanged. Lint not run (Batch 2).
+
 ## 2026-11-26 — Batch 0: security baseline (Execution Phase 1)
 
 - Credentials removed from the working tree (football-data token rules and a query secret in `.claude/settings.local.json`, a revalidate Bearer token in a doc and a script); `.claude/settings.local.json`, `tsconfig.tsbuildinfo`, `build.log`, `deploy*.txt` untracked and ignored. Owner rotation required (values were pushed to `origin/main` history).
