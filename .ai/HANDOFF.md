@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-25
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## DEP-0.2 / 0.2A / 0.2B (2026-11-26) — preview BLOCKED; audit done; step 1 implemented (uncommitted)
+
+DEP-0.2 preflight is BLOCKED: Vercel project `goalradar-v2` scopes KV, `CRON_SECRET`, provider keys and GA to Production **and** Preview, so no isolated preview is possible without owner env changes. DEP-0.2A audit (`docs/reports/DEP-0.2A-PROVIDER-ISR-AUDIT.md`) found page routes that still call providers and archived WC pages driving ISR writes. Owner approved step 1 (proposal B); implemented as DEP-0.2B in the working tree, not committed. WC provider tasks and `wc-seed` deliberately unchanged (prewarm would call the provider itself). Next: owner reviews/commits DEP-0.2B; proposal D; preview project; then C + A.
+
+---
+
 ## DEP-0.1 — DEP-0 review regression fixes (2026-11-25) — READY FOR ISOLATED PREVIEW PREFLIGHT
 
 Three fix commits on top of DEP-0 (`de1a0e3`, `a24cf99`, `3302db8`) plus a docs commit; see `.ai/CURRENT_SPRINT.md`. Not pushed, not deployed, workflow not run, no KV touched. Rules recorded in `docs/product/DATA_DISPLAY_CONTRACT.md` (DEP-0.1 status), `docs/ORCHESTRATOR_DURABILITY.md` §10, `docs/seo/CANONICAL_MAP.md` (WC aliases / sitemap/4). Visual QA still pending: the local preview tool serves the retired OneDrive checkout, so verification is unit/render tests + build only. Next: isolated preview (own KV, preview-only secrets), then DEP-2 approval. Do not start DEP-2 before that.

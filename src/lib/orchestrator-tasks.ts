@@ -33,6 +33,7 @@ export type TaskReason =
   | 'lock_lost'            // skipped: this run no longer owns the run lock
   | 'disabled_by_config'   // skipped: feature flag off
   | 'no_wc_task_succeeded' // skipped: revalidation precondition not met
+  | 'wc_archived_frozen'   // skipped: WC-2026 is archived — pages serve the frozen dataset (DEP-0.2B)
   | 'partial_errors';      // degraded: task completed with some errors
 
 export interface TaskOutcome {

@@ -27,6 +27,11 @@ jest.mock('@/lib/rate-safe', () => ({
 jest.mock('@/lib/revalidation',   () => ({ revalidateWCPaths: jest.fn() }));
 jest.mock('@/lib/cron-recorder',  () => ({ recordCronRun: jest.fn(async () => undefined) }));
 jest.mock('@/lib/authority-cache', () => ({ writeAuthorityCache: jest.fn() }));
+// DEP-0.2B: the WC-2026 archive gate is controllable here. The ORCH-001 tests below
+// keep exercising the pre-archive revalidation path (gate off, set in beforeEach);
+// the DEP-0.2B block turns it on.
+let mockWcFrozen = false;
+jest.mock('@/lib/wc-frozen', () => ({ get WC_2026_HISTORICAL_AVAILABLE() { return mockWcFrozen; } }));
 
 import { kv } from '@vercel/kv';
 import * as route from '@/app/api/cron/orchestrator/route';
@@ -85,6 +90,7 @@ beforeEach(() => {
   process.env.KV_REST_API_URL   = 'https://fake-kv.test';
   process.env.KV_REST_API_TOKEN = 'fake-token';
   delete process.env.AUTHORITY_CACHE_ENABLED;
+  mockWcFrozen = false;
   behaviour = [];
   refreshMock.mockReset().mockImplementation(async (ep: string) => {
     const hit = behaviour.find(([k]) => ep.includes(k));
@@ -288,5 +294,34 @@ describe('ORCH-001 run budget (long-running operation)', () => {
     expect(task('team-25')?.status).toBe('OK');
     expect(task('team-26')).toBeUndefined();
     expect(task('team-enrichment-deferred')).toMatchObject({ status: 'SKIPPED', reason: 'cap_reached', error: '5 team(s) deferred to next run' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('DEP-0.2B — archived WC-2026: no on-demand ISR revalidation', () => {
+  beforeEach(() => { mockWcFrozen = true; });
+
+  test('WC tasks succeed but the 88-path WC revalidation is skipped as wc_archived_frozen', async () => {
+    const { res, body, task } = await run();
+    expect(task('wc-all-matches')?.status).toBe('OK');           // provider tasks unchanged in this step
+    expect(task('revalidation')).toMatchObject({ status: 'SKIPPED', reason: 'wc_archived_frozen', class: 'non-critical' });
+    expect(revalMock).not.toHaveBeenCalled();
+    expect(body.outcome).toBe('SUCCESS');                          // a skipped non-critical task never degrades the run
+    expect(res.headers.get('x-goalradar-outcome')).toBe('SUCCESS');
+    expect(body.revalidation).toEqual({ skipped: true, reason: 'wc_archived_frozen' });
+  });
+
+  test('the archive skip wins over the other revalidation preconditions', async () => {
+    behaviour.push(['/competitions/WC/', (ep) => fail(ep, 'provider_rate_limited')]);
+    const { task } = await run();
+    expect(task('revalidation')).toMatchObject({ status: 'SKIPPED', reason: 'wc_archived_frozen' });
+    expect(revalMock).not.toHaveBeenCalled();
+  });
+
+  test('gate off (pre-archive behaviour) still revalidates after a WC task succeeds', async () => {
+    mockWcFrozen = false;
+    const { task } = await run();
+    expect(task('revalidation')?.status).toBe('OK');
+    expect(revalMock).toHaveBeenCalledTimes(1);
   });
 });

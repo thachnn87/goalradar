@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { WC_TEAMS } from '@/lib/wc-teams';
 import WCTeamPageContent from '@/components/WCTeamPageContent';
 
-export const revalidate = 60;
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 60)
 
 const TEAM = WC_TEAMS.usa;
 const BASE_URL = 'https://goalradar.org';

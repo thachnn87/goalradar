@@ -13,7 +13,7 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import { calculateQualificationStatus, type QualificationStatus } from '@/lib/wc-qualification';
 
-export const revalidate = 3600; // align with STANDINGS TTL (1 hour)
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
 const BASE_URL = 'https://goalradar.org';
 const PAGE_URL = `${BASE_URL}/world-cup-2026/groups`;

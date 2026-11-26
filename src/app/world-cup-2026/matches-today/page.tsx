@@ -10,6 +10,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getWCAuthorityMatchesV2 } from '@/lib/api';
 import { getLiveMatchIdSet } from '@/lib/wc-live-ssot';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import { canonicalToMatch, type CanonicalMatch } from '@/lib/canonical-match';
 import { deriveMatchDisplay } from '@/lib/match-display';
 import { matchPath } from '@/lib/url';
@@ -17,7 +18,7 @@ import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
 
-export const revalidate = 60;
+export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
 const BASE_URL  = 'https://goalradar.org';
 const PAGE_URL  = `${BASE_URL}/world-cup-2026/matches-today`;
@@ -313,7 +314,8 @@ export default async function MatchesTodayPage() {
 
   const [{ matches: allMatches }, liveMatchIds] = await Promise.all([
     getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-today', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] })),
-    getLiveMatchIdSet().catch(() => new Set<number>()),
+    // DEP-0.2B: archived WC-2026 — no live matches; skip the provider-backed live feed.
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve(new Set<number>()) : getLiveMatchIdSet().catch(() => new Set<number>()),
   ]);
 
   // DATA-18B.3E: live is decided ONLY by the live SSOT (liveMatchIds). Normalise

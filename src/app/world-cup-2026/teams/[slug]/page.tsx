@@ -21,7 +21,7 @@ import FrozenTeamProfile, { resolveFrozenTeamStatus } from '@/components/FrozenT
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 
-export const revalidate = 3600;
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
 const BASE_URL = 'https://goalradar.org';
 

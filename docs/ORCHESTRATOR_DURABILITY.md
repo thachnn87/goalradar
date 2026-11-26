@@ -87,7 +87,7 @@ Status values: `OK`, `SKIPPED`, `FAILED`, `DEGRADED`. Stable reasons:
 
 - Provider: `provider_forbidden` (403), `provider_rate_limited` (429), `provider_timeout`, `provider_http_error` (5xx/other 4xx), `provider_unavailable` (network), `provider_not_found` (404).
 - Data/IO: `invalid_payload` (standings rejected, MAIN/DR untouched), `kv_write_failed`, `exception`.
-- Skips: `fresh`, `rate_safe`, `time_budget`, `cap_reached`, `lock_lost`, `disabled_by_config`, `no_wc_task_succeeded`.
+- Skips: `fresh`, `rate_safe`, `time_budget`, `cap_reached`, `lock_lost`, `disabled_by_config`, `no_wc_task_succeeded`, `wc_archived_frozen`.
 - Degraded: `partial_errors`.
 
 Isolation: every task runs inside `runIsolatedTask` — a throw becomes `FAILED(exception)` and the run continues. One competition failing never stops the others; non-critical failures never stop critical tasks (critical tasks run first and are not gated by non-critical outcomes).
@@ -218,3 +218,9 @@ Extra fake-KV tests: release script shape (`GET KEYS[1] == ARGV[1]` → `DEL KEY
 
 - While the frozen WC-2026 archive is active, `repair-enrichment` returns `SUCCESS` with `reason: 'wc_archived_frozen'`, `checked: 0` before taking the lock (no feed or snapshot reads, no invalidations). Before DEP-0 the FINISHED feed was an empty 30-day window, so the job already checked 0 matches; DEP-0's corrected dispatch made it 104.
 - The authority-cache cold rebuild (run by the orchestrator) skips the WC `status=FINISHED` feed under the same gate, so it does not batch-read 104 snapshots per run.
+
+## 11. DEP-0.2B changes (2026-11-26, uncommitted — not deployed)
+
+- **WC revalidation skipped while archived.** The `revalidation` task returns `SKIPPED` / `wc_archived_frozen` whenever `WC_2026_HISTORICAL_AVAILABLE` is true, before the "a WC task succeeded" check. Previously every run in which a WC task refreshed (≈ every 30 min) invalidated all 88 `WC_DATA_PATHS` pages, each of which then regenerated (ISR write) on its next request with identical content. Non-critical SKIPPED never changes the run outcome. With the gate off the DATA-9 behaviour is unchanged.
+- **WC provider tasks unchanged.** `wc-all-matches`, `wc-upcoming`, `wc-finished`, `wc-recent`, `standings-wc` and `wc-seed` still run. `wc-seed` (`src/lib/prewarm/worldcup.ts`) reads the `wc-all-matches` KV feed and calls the provider itself when that feed is missing or stale, and its snapshots back the legacy football-data-id WC match URLs; gating them needs a separate change (see `docs/reports/DEP-0.2A-PROVIDER-ISR-AUDIT.md` §5 B/C).
+- Archived WC page revalidate intervals and live-feed gates: see `docs/reports/DEP-0.2A-PROVIDER-ISR-AUDIT.md` §9.

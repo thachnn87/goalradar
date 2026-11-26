@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-26 — DEP-0.2B: archived WC ISR reduction (step 1 of DEP-0.2A)
+
+- 30 archived WC route files: `revalidate` 30 s–1 h → 86 400 s; `matches-today`, `matches-tomorrow`, `watch-live` (print the current date) 60 s → 3 600 s. `/` and league tabs unchanged.
+- Orchestrator `revalidation` task SKIPPED (`wc_archived_frozen`) while the WC-2026 archive gate is on — no more 88-page invalidation per WC refresh.
+- `WCTeamPageContent` (6 country pages), `/world-cup-2026/watch-live`, `/world-cup-2026/matches-today` no longer read the provider-backed live feed while archived.
+- Tests: `dep02b-wc-archive-isr.test.ts` (+route-interval and gate guards), orchestrator-route archive block (+3); jest 459/459. Build: WC routes ≥ 1 h, build-time `[PROVIDER_CALL]` 8 → 3 (remaining: authority cold rebuild, proposal A). Uncommitted; no push, deploy, KV, workflow or env change.
+
 ## 2026-11-25 — DEP-0.1: DEP-0 review regression fixes
 
 - F1: WC aliases and sitemap/4 WC match URLs from the frozen `WC-2026@v1` dataset (`src/lib/wc-seo-matches.ts`; KV-free, stable, legacy provider-name aliases kept); repair-enrichment and the authority cold rebuild skip the 104-match FINISHED feed while the archive is active; recent-results dispatcher unchanged (`de1a0e3`).

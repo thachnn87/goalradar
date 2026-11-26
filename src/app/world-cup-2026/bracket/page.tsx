@@ -16,7 +16,7 @@ import { getRoundDateRange } from '@/lib/wc-rounds';
 import { buildKnockoutViewModel, getStaticKnockoutMatches, BRACKET_TREE_STAGES, type KnockoutStage } from '@/lib/knockout-vm';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 
-export const revalidate = 900; // 15 min — bracket scores update during active knockout rounds
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 900)
 
 const BASE_URL = 'https://goalradar.org';
 const PAGE_URL = `${BASE_URL}/world-cup-2026/bracket`;

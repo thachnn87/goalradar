@@ -29,6 +29,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import AdSlot from '@/components/AdSlot';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 
 // ---------------------------------------------------------------------------
 // Data fetching helpers
@@ -666,10 +667,12 @@ export default async function WCTeamPageContent({ team }: { team: WCTeam }) {
   // DATA-18WC.CONSOLIDATE: one WC match source (authority:v1). Split into upcoming
   // and finished here instead of reading two separate window-limited feeds.
   const today = new Date().toISOString().split('T')[0];
+  // DEP-0.2B: WC-2026 is archived (frozen WC-2026@v1) — no match can be live, so the
+  // live feed (which calls the provider when its 30 s KV key has expired) is not read.
   const [authorityRes, standingsRes, liveRes] = await Promise.allSettled([
     getWCAuthorityMatchesCached(),
     getStandingsCached('WC'),
-    getWCLiveMatchesCached(),
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve({ matches: [] as Match[] }) : getWCLiveMatchesCached(),
   ]);
 
   const allAuthority: Match[] =

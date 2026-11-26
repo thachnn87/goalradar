@@ -39,6 +39,7 @@ import { revalidateWCPaths, type RevalidationRecord } from '@/lib/revalidation';
 import { recordCronRun }                             from '@/lib/cron-recorder';
 import { enterProviderDeadline }                     from '@/lib/provider-deadline';
 import { writeAuthorityCache, type AuthorityCacheEnvelope } from '@/lib/authority-cache';
+import { WC_2026_HISTORICAL_AVAILABLE }               from '@/lib/wc-frozen';
 import {
   acquireRunLock,
   verifyRunLock,
@@ -515,10 +516,15 @@ async function runOrchestrator(
   // ── DATA-9: On-demand ISR revalidation (non-critical) ───────────────────────
   // Trigger only when at least one WC data task (fixtures or standings) succeeded.
   // Never triggered if all WC tasks failed — stale HTML beats incorrect HTML.
+  // DEP-0.2B: never triggered while WC-2026 is archived. Every path in
+  // WC_DATA_PATHS (88 pages) shows a finished tournament whose data no longer
+  // changes, so an invalidation only forces an identical ISR regeneration.
   let revalidationRecord: RevalidationRecord | null = null;
   const wcTasksOk = outcomes.some((t) => t.status === 'OK' && WC_DATA_TASK_LABELS.has(t.label));
   const revalidationTask =
-    !wcTasksOk
+    WC_2026_HISTORICAL_AVAILABLE
+      ? skippedTask('revalidation', 'non-critical', 'wc_archived_frozen')
+    : !wcTasksOk
       ? skippedTask('revalidation', 'non-critical', 'no_wc_task_succeeded')
     : !owned
       ? skippedTask('revalidation', 'non-critical', 'lock_lost')

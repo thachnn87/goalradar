@@ -6,6 +6,7 @@ import { getWCAuthorityMatchesCached } from '@/lib/api';
 import { classifyMatchState } from '@/lib/match-classify';
 // WC-LIVE-SSOT: single source of truth for live WC match state
 import { getCurrentLiveMatches } from '@/lib/wc-live-ssot';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import type { Match } from '@/lib/types';
 import { matchPath } from '@/lib/url';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -16,7 +17,7 @@ import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
 
 // Refresh every 60 s so live fixtures stay accurate
-export const revalidate = 60;
+export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
 const BASE_URL = 'https://goalradar.org';
 const PAGE_URL = `${BASE_URL}/world-cup-2026/watch-live`;
@@ -239,8 +240,10 @@ function FixtureRow({ match }: { match: Match }) {
 export default async function WatchLivePage() {
   // Fetch live + upcoming WC matches in parallel.
   // Both are prewarmed by /api/cron/prewarm-worldcup → KV hit, no API call.
+  // DEP-0.2B: WC-2026 is archived (frozen WC-2026@v1) — no match can be live, so the
+  // live feed (which calls the provider when its 30 s KV key has expired) is not read.
   const [liveRes, authorityRes] = await Promise.allSettled([
-    getCurrentLiveMatches(),
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve([] as Match[]) : getCurrentLiveMatches(),
     getWCAuthorityMatchesCached(),
   ]);
 
