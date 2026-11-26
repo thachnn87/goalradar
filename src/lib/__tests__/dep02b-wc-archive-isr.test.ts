@@ -52,7 +52,9 @@ describe('DEP-0.2B — archived WC pages do not read the provider-backed live fe
   const src = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
   test.each([
-    ['src/components/WCTeamPageContent.tsx', /WC_2026_HISTORICAL_AVAILABLE \? Promise\.resolve\(\{ matches: \[\] as Match\[\] \}\) : getWCLiveMatchesCached\(\)/],
+    // Batch 4: the whole data load is gated — frozen matches/standings and an empty
+    // live list while archived; the live feed is read only on the non-archived path.
+    ['src/components/WCTeamPageContent.tsx', /WC_2026_HISTORICAL_AVAILABLE\s*\?\s*\[[\s\S]*?frozenMatches\(\)[\s\S]*?matches: \[\] as Match\[\][\s\S]*?\]\s*:\s*await Promise\.allSettled\(\[[\s\S]*?getWCLiveMatchesCached\(\)/],
     ['src/app/world-cup-2026/watch-live/page.tsx', /WC_2026_HISTORICAL_AVAILABLE \? Promise\.resolve\(\[\] as Match\[\]\) : getCurrentLiveMatches\(\)/],
     ['src/app/world-cup-2026/matches-today/page.tsx', /WC_2026_HISTORICAL_AVAILABLE \? Promise\.resolve\(new Set<number>\(\)\) : getLiveMatchIdSet\(\)/],
   ])('%s gates its live read on the archive flag', (file, pattern) => {

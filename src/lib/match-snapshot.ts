@@ -51,8 +51,6 @@ import { getStaticGroupMatches } from '@/data/worldcup/loader';
 import { readKVLiveMatches, getCachedLiveMatches } from './live-cache';
 import { LEAGUES } from './leagues';
 import { NotFoundError } from './errors';
-import { AF_ENRICHMENT_ENABLED, enrichMatchWithAFEvents }   from './af-id-map';
-import { ESPN_ENRICHMENT_ENABLED, enrichMatchWithEspnEvents } from './espn-id-map';
 
 import {
   // PERF-7A / Batch 1: *Cached variants only — read KV, never call a provider
@@ -555,45 +553,10 @@ async function buildSnapshot(matchId: string): Promise<MatchSnapshot> {
     }
   }
 
-  // DATA-11B / DATA-13: Enrich FINISHED WC matches with event data
-  // (goals, bookings, substitutions) which football-data.org free tier omits.
-  // Guard: FINISHED + WC competition + no goals already present.
-  // Provider order: api-football first (DATA-11B), ESPN fallback (DATA-13).
-  // Best-effort: any failure returns unenriched match; snapshot still writes.
-  const needsEnrichment =
-    match.status === 'FINISHED' &&
-    match.competition?.code === 'WC' &&
-    (match.goals?.length ?? 0) === 0;
-
-  // DATA-18WC.7B: save FD canonical score before enrichment can overwrite it
-  const fdScore = match.score
-    ? { ...match.score, fullTime: { ...match.score.fullTime }, halfTime: match.score.halfTime ? { ...match.score.halfTime } : match.score.halfTime }
-    : match.score;
-
-  if (needsEnrichment && AF_ENRICHMENT_ENABLED) {
-    match = await enrichMatchWithAFEvents(match);
-  }
-
-  // ESPN enrichment: runs when AF enrichment is disabled or produced no events.
-  if (needsEnrichment && ESPN_ENRICHMENT_ENABLED && (match.goals?.length ?? 0) === 0) {
-    match = await enrichMatchWithEspnEvents(match);
-  }
-
-  // DATA-18WC.7B: restore FD canonical score if enrichment overwrote it.
-  // Enrichment providers occasionally report wrong scores; FD is authoritative.
-  // Goals/events from enrichment are still retained for the scorers display.
-  if (
-    needsEnrichment && fdScore?.fullTime && match.score?.fullTime &&
-    (match.score.fullTime.home !== fdScore.fullTime.home ||
-     match.score.fullTime.away !== fdScore.fullTime.away)
-  ) {
-    console.warn(
-      `[Snapshot] ENRICH-SCORE-OVERRIDE match:${matchId}` +
-      ` | enriched=${match.score.fullTime.home}-${match.score.fullTime.away}` +
-      ` | restoring FD=${fdScore.fullTime.home}-${fdScore.fullTime.away}`,
-    );
-    match = { ...match, score: fdScore };
-  }
+  // Batch 4 (ADR-012): no event enrichment here. buildSnapshot runs inside page
+  // renders, and AF/ESPN enrichment calls external providers. Enriched events
+  // reach pages only through stored detail written by scheduled jobs (wc-seed
+  // enriches in the cron). Removed: DATA-11B AF / DATA-13 ESPN render-time path.
 
   // LIVE-2 / LIVE-2B: overlay score + status from live cache.
   // Condition guards on live.status (NOT match.status) so the overlay fires

@@ -32,6 +32,8 @@ import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import AdSlot from '@/components/AdSlot';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenMatches } from '@/lib/wc-frozen-view';
 
 export const revalidate = 86400; // DATA-9: raised from 900 — predictions content is static, no live data
 
@@ -302,7 +304,8 @@ export default async function WC2026PredictionsPage() {
     // correct state; split into upcoming and finished here rather than reading two
     // separate window-limited feeds.
     const today = new Date().toISOString().split('T')[0];
-    const { matches } = await getWCAuthorityMatchesCached();
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    const { matches } = WC_2026_HISTORICAL_AVAILABLE ? { matches: frozenMatches() } : await getWCAuthorityMatchesCached();
 
     upcoming = matches
       .filter((m) => {

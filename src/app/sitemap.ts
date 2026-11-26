@@ -42,6 +42,8 @@ import { WC_WATCH_COUNTRY_SLUGS } from '@/lib/wc-watch-countries';
 import { WC_TV_COUNTRY_SLUGS } from '@/lib/wc-tv-countries';
 import { WC_VENUE_SLUGS } from '@/lib/wc-venues';
 import { WC_ALL_TEAM_SLUGS } from '@/lib/wc-all-teams';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenTeamSlugs } from '@/lib/wc-frozen-view';
 
 // Never pre-generate sitemaps at build time — the API is unavailable during
 // `next build` and the timeout (60s) is shorter than the full fetch chain.
@@ -422,8 +424,10 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'hourly' as const,
       priority: 0.88,
     })),
-    // All 48 WC team detail pages
-    ...WC_ALL_TEAM_SLUGS.map((slug) => ({
+    // WC team detail pages. Batch 4: union of the legacy list and the frozen
+    // WC-2026@v1 participants — 12 real participants were missing (additive;
+    // no existing entry removed).
+    ...[...new Set([...WC_ALL_TEAM_SLUGS, ...(WC_2026_HISTORICAL_AVAILABLE ? frozenTeamSlugs() : [])])].map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/teams/${slug}`,
       lastModified: new Date(),
       changeFrequency: 'hourly' as const,

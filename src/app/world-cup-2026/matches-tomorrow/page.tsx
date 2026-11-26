@@ -22,6 +22,8 @@ import { matchPath } from '@/lib/url';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenCanonicalMatches } from '@/lib/wc-frozen-view';
 
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
@@ -299,7 +301,10 @@ export default async function MatchesTomorrowPage() {
   const dayAfter = dayAfterUTC();
   const builtAt  = new Date().toISOString();
 
-  const { matches: allMatches } = await getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-tomorrow', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] }));
+  // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+  const { matches: allMatches } = WC_2026_HISTORICAL_AVAILABLE
+    ? { matches: frozenCanonicalMatches() }
+    : await getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-tomorrow', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] }));
 
   const tomorrowMatches: CanonicalMatch[] = allMatches
     .filter((m) => m.utcDate.startsWith(tomorrow) && m.state !== 'finished')

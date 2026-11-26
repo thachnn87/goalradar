@@ -17,6 +17,7 @@ import { matchPath } from '@/lib/url';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
+import { frozenCanonicalMatches } from '@/lib/wc-frozen-view';
 
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
@@ -313,7 +314,10 @@ export default async function MatchesTodayPage() {
   const builtAt  = new Date().toISOString();
 
   const [{ matches: allMatches }, liveMatchIds] = await Promise.all([
-    getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-today', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] })),
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    WC_2026_HISTORICAL_AVAILABLE
+      ? Promise.resolve({ matches: frozenCanonicalMatches() })
+      : getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-today', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] })),
     // DEP-0.2B: archived WC-2026 — no live matches; skip the provider-backed live feed.
     WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve(new Set<number>()) : getLiveMatchIdSet().catch(() => new Set<number>()),
   ]);

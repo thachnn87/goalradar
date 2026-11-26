@@ -14,6 +14,8 @@ import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenStandings } from '@/lib/wc-frozen-view';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
@@ -72,7 +74,8 @@ export default async function WC2026GroupsPage() {
   let standingTables: StandingTable[] = [];
 
   try {
-    const data = await getStandingsCached('WC');
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    const data = WC_2026_HISTORICAL_AVAILABLE ? { standings: frozenStandings() } : await getStandingsCached('WC');
     standingTables = (data.standings ?? []).filter((s) => s.type === 'TOTAL');
   } catch { /* standings unavailable */ }
 

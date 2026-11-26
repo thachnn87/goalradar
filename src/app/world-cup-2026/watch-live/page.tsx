@@ -15,6 +15,7 @@ import AffiliateBlock from '@/components/AffiliateBlock';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
+import { frozenMatches } from '@/lib/wc-frozen-view';
 
 // Refresh every 60 s so live fixtures stay accurate
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
@@ -244,7 +245,8 @@ export default async function WatchLivePage() {
   // live feed (which calls the provider when its 30 s KV key has expired) is not read.
   const [liveRes, authorityRes] = await Promise.allSettled([
     WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve([] as Match[]) : getCurrentLiveMatches(),
-    getWCAuthorityMatchesCached(),
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve({ matches: frozenMatches() }) : getWCAuthorityMatchesCached(),
   ]);
 
   const liveMatches: Match[] =

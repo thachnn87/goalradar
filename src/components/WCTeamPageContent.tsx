@@ -30,6 +30,7 @@ import NewsletterSignup from '@/components/NewsletterSignup';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import AdSlot from '@/components/AdSlot';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenMatches, frozenStandings, frozenTeamBySlug } from '@/lib/wc-frozen-view';
 
 // ---------------------------------------------------------------------------
 // Data fetching helpers
@@ -669,11 +670,23 @@ export default async function WCTeamPageContent({ team }: { team: WCTeam }) {
   const today = new Date().toISOString().split('T')[0];
   // DEP-0.2B: WC-2026 is archived (frozen WC-2026@v1) — no match can be live, so the
   // live feed (which calls the provider when its 30 s KV key has expired) is not read.
-  const [authorityRes, standingsRes, liveRes] = await Promise.allSettled([
-    getWCAuthorityMatchesCached(),
-    getStandingsCached('WC'),
-    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve({ matches: [] as Match[] }) : getWCLiveMatchesCached(),
-  ]);
+  // Batch 4: while archived, the frozen WC-2026@v1 record is the only source —
+  // no authority-cache read (KV + ~14 telemetry writes), no WC standings read.
+  // The pre-archive path is unchanged when the gate is off.
+  const [authorityRes, standingsRes, liveRes] = WC_2026_HISTORICAL_AVAILABLE
+    ? [
+        { status: 'fulfilled' as const, value: { matches: frozenMatches() } },
+        { status: 'fulfilled' as const, value: { standings: frozenStandings() } },
+        { status: 'fulfilled' as const, value: { matches: [] as Match[] } },
+      ]
+    : await Promise.allSettled([
+        getWCAuthorityMatchesCached(),
+        getStandingsCached('WC'),
+        getWCLiveMatchesCached(),
+      ]);
+  // Frozen records use FIFA team names (e.g. "USA"); match on the frozen name
+  // for this slug so every nation's fixtures/results/group are found.
+  const matchName = WC_2026_HISTORICAL_AVAILABLE ? (frozenTeamBySlug(team.slug)?.name ?? team.apiName) : team.apiName;
 
   const allAuthority: Match[] =
     authorityRes.status === 'fulfilled' ? authorityRes.value.matches : [];
@@ -690,16 +703,16 @@ export default async function WCTeamPageContent({ team }: { team: WCTeam }) {
       : [];
 
   // Filter by team
-  const teamUpcoming = filterByTeam(allUpcoming, team.apiName);
-  const teamResults  = filterByTeam(allRecent, team.apiName);
-  const teamLive     = filterByTeam(allLive, team.apiName);
+  const teamUpcoming = filterByTeam(allUpcoming, matchName);
+  const teamResults  = filterByTeam(allRecent, matchName);
+  const teamLive     = filterByTeam(allLive, matchName);
 
   // Derive group from match data (API group field is most reliable)
   const allMatches = [...allUpcoming, ...allRecent];
-  const derivedGroup = findTeamGroupFromMatches(allMatches, team.apiName);
+  const derivedGroup = findTeamGroupFromMatches(allMatches, matchName);
 
   // Find group standings for this team
-  const groupData = findGroupStandings(allStandings, team.apiName);
+  const groupData = findGroupStandings(allStandings, matchName);
 
   return (
     <>
@@ -737,7 +750,7 @@ export default async function WCTeamPageContent({ team }: { team: WCTeam }) {
         {/* Group standings */}
         <GroupSection
           groupData={groupData}
-          teamApiName={team.apiName}
+          teamApiName={matchName}
           group={derivedGroup}
         />
 
