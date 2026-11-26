@@ -9,6 +9,7 @@ import { TimezoneProvider } from "@/contexts/TimezoneContext";
 import OneSignalProvider from "@/components/OneSignalProvider";
 import { SITE_ORIGIN } from '@/lib/site';
 import ConsentManager from "@/components/consent/ConsentManager";
+import OutboundClickTracker from "@/components/consent/OutboundClickTracker";
 import { commercialConfigFromEnv } from "@/lib/consent";
 
 // Batch 5: third-party scripts (GA4, AdSense, OneSignal) are loaded ONLY by
@@ -81,6 +82,7 @@ export default function RootLayout({
       <body className="font-sans bg-gr-bg text-gr-text min-h-screen pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <TimezoneProvider>
           <ConsentManager config={COMMERCIAL_CONFIG} />
+          <OutboundClickTracker />
           {/* OneSignal SDK initialiser — no-op when NEXT_PUBLIC_ONESIGNAL_APP_ID is unset */}
           <OneSignalProvider />
 
