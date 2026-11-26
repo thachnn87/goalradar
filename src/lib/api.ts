@@ -244,36 +244,9 @@ export function getTeamMatches(id: string): Promise<{ matches: Match[] }> {
   );
 }
 
-export function getWCResults(): Promise<{ matches: Match[] }> {
-  // Finished WC matches — routes through providerManager for failover.
-  return withCache(
-    '/competitions/WC/matches?status=FINISHED',
-    TTL.FIXTURES,
-    () => withKVCache(
-      '/competitions/WC/matches?status=FINISHED',
-      SWR.FIXTURES,
-      () => providerManager.getResults('WC'),
-    ),
-  );
-}
-
-// ── KV-cached: WC structural data (6 hours) ──────────────────────────────────
-
-export function getWCKnockoutMatches(): Promise<{ matches: Match[] }> {
-  // All 104 WC matches — routes through providerManager for failover.
-  return withCache(
-    '/competitions/WC/matches',
-    TTL.WC,
-    () => withKVCache(
-      '/competitions/WC/matches',
-      SWR.WC,
-      () => providerManager.getAllMatches('WC'),
-    ),
-  ).catch(() => {
-    console.warn('[DATA_SOURCE] empty | getWCKnockoutMatches — provider + KV failed, returning empty');
-    return { matches: [] };
-  });
-}
+// Batch 4: getWCResults / getWCKnockoutMatches retired — no callers (grep of src,
+// scripts, workflows) and both could call the provider. WC finished/all-match
+// data for pages comes from the frozen WC-2026@v1 record.
 
 // ── KV-cached: Standings (1 hour) ────────────────────────────────────────────
 
@@ -391,24 +364,7 @@ export async function getRecentMatchesCached(
   }
 }
 
-/**
- * Page-safe WC finished results.
- * Falls back to static WC FINISHED matches.
- */
-export async function getWCResultsCached(): Promise<{ matches: Match[] }> {
-  const key = '/competitions/WC/matches?status=FINISHED';
-  try {
-    const data = await withCache(key, TTL.FIXTURES, async () => {
-      const inner = await readKVOnly<{ matches: Match[] }>(key);
-      if (inner) return inner;
-      return { matches: [] };
-    });
-    // DATA-2: snapshot-authoritative state
-    return { matches: await overlayMatchStates(data.matches) };
-  } catch {
-    return { matches: [] };
-  }
-}
+// Batch 4: getWCResultsCached retired — no callers (archived WC pages read frozen data).
 
 // ---------------------------------------------------------------------------
 // DATA-18WC.13: Authority-derived WC standings
