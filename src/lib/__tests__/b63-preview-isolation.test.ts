@@ -8,11 +8,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 const PROD_URL = 'https://prod-db.example.test';
-const PROD_TOKEN = 'prod-token-sentinel-0000';
+const PROD_TOKEN = 'prod-token-sentinel-aaaa';
 const PREVIEW_URL = 'https://preview-db.example.test';
-const PREVIEW_TOKEN = 'preview-token-sentinel-1111';
-const PROD_SECRET = 'prod-cron-secret-sentinel-2222';
-const PREVIEW_SECRET = 'preview-cron-secret-sentinel-3333';
+const PREVIEW_TOKEN = 'preview-token-sentinel-bbbb';
+const PROD_SECRET = 'prod-cron-secret-sentinel-cccc';
+const PREVIEW_SECRET = 'preview-cron-secret-sentinel-dddd';
 
 /** The environment Vercel hands a Preview deployment today (shared scopes). */
 const sharedPreviewEnv = () => ({
