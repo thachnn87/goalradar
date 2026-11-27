@@ -8,6 +8,19 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-27 — B6 finalization and B6.3 preparation
+
+- KV-writer inventory test (26 modules classified; cron routes gate before first write). No other source change.
+- Reports: finalization, external monitoring status, credential rotation register, backup verification (bundle `0d7d046`, AES-256 procedure proven), incident closure (open), preview isolation readiness (blocked on owner resources).
+- Validation: jest 625/625, tsc 0, lint 0 errors / 85 warnings, both secret scans PASS, WC architecture + 7/7 journeys PASS, frozen 104 matches, build 385 pages / 0 provider calls. Commits pending a git identity.
+
+## 2026-11-26 — B6.2: secret transport remediation
+
+- Debug-to-debug calls (`debug/reliability`, `debug/worldcup-health`) use a Bearer-only helper (`src/lib/internal-fetch.ts`); helper shell/PowerShell scripts send the secret only as a header and fail before any network call without it; `data10f_live1a.sh` sends no credential (public endpoints).
+- Server: 58 routes drop route-level query-secret acceptance; cron routes outside the proxy defer to the shared opt-in gate; `/api/revalidate*` header-only; `?token=` texts corrected.
+- Follow-up B6.2.1–3: Preview ignores `CRON_ALLOW_QUERY_SECRET`; `data10f_live1a.sh` deprecated (its list endpoint never existed); external caller inventory report.
+- New `npm run check:url-secrets` (CI). Validation: jest 619/619, tsc 0, lint 0 errors / 85 warnings, secret scans PASS, WC checks PASS, build 385 pages / 0 provider calls.
+
 ## 2026-11-26 — Batch 6: release infrastructure & preview readiness (Execution Phase 1)
 
 - Full-history secret scan found credentials still in tracked files that the Batch 0 rescan missed (football-data token in 2 scripts, api-football key, a CRON_SECRET fallback, 2 more revalidate-token copies); removed (`a581537`). New `scripts/scan-secrets.mjs` (`npm run check:secrets`, CI step, tests).
