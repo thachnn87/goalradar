@@ -119,3 +119,5 @@ Alternative backup: `git push origin feature/goalradar-platform-rebuild` (privat
 | Backup bundle integrity and restore | — | ✔ |
 | Off-machine encrypted backup | **no** | — |
 | Incident impact checks | **no** | log evidence only |
+
+> **Correction (2026-11-27, B6.3):** the GitHub repository is **public** (observed read-only). The "private repo" backup alternative in §4 does not apply; E-1…E-4 are publicly readable. See `B6-3-PREVIEW-ISOLATION-REPORT.md` §1.

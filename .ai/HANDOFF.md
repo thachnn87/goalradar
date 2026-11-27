@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## B6.3 Preview isolation (2026-11-27) — code PASS; deployment BLOCKED on owner
+
+Read `docs/reports/goalradar-rebaseline/B6-3-PREVIEW-ISOLATION-REPORT.md` and `B6-3-OWNER-RUNBOOK.md`. New: `src/lib/preview-isolation.ts` + `src/instrumentation.ts` + `next.config.ts` hook (ADR-014) — on Preview only `PREVIEW_*` KV/secrets/provider keys are used; proven locally (build and runtime contrast, 14 tests, mutation-checked). Read-only findings: **repository is PUBLIC**; Vercel scopes production KV to All Environments and secrets to Production+Preview; a 2026-09-08 Preview deployment has production access; GitHub workflows disabled since 2026-11-08; `CRON_SECRET`/`REVALIDATE_SECRET`/`DEBUG_TOKEN` not rotated since exposure. Owner: runbook A (rotation, urgent) → B → C → D → E/F/G → H → I → J. Never push the branch as a backup (public).
+
+---
+
 ## B6 finalization (2026-11-27) — local work PASS and committed; Preview BLOCKED on owner
 
 Read `docs/reports/goalradar-rebaseline/B6-FINALIZATION-REPORT.md` first. HEAD `0d7d046`; **Committed 2026-11-27** with a repository-local identity (GoalRadar Maintainer, the owner account's GitHub noreply address; owner-approved): 1cd43d B6.2 source/tests (80 files), b39bc4 KV-writer test, then the docs commit that contains this note. Not pushed. The sequence below is kept for the record.

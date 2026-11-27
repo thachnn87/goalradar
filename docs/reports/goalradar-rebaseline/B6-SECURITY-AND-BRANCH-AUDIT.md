@@ -73,3 +73,5 @@ Not for safety once the values are rotated — a rotated credential in history i
 | A-2 | Push `feature/goalradar-platform-rebuild` to `origin` as an off-machine backup (no merge) — or copy the bundle to approved storage |
 | A-3 | History rewrite: yes/no, after deciding repository visibility |
 | A-4 | Delete or keep the unrelated remote branches (`origin/claude-fixes`, …) |
+
+> **Correction (2026-11-27, B6.3):** the GitHub repository is **public**. Pushing the branch is publication, not a private backup; §5's condition for a history rewrite ("repo is or may become public") is met. See `B6-3-CREDENTIAL-ROTATION-MATRIX.md`.

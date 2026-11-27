@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-27 — B6.3: Preview isolation
+
+- `applyPreviewIsolation` (next.config + instrumentation): Preview uses only `PREVIEW_*` KV, secrets and provider keys; ads/push off and GA only from a preview property on Preview (ADR-014).
+- Evidence: simulated Preview build 0 KV attempts vs 39 in control; runtime Preview 0 KV attempts and production secret 401 vs 21 / accepted in control; 14 new tests (mutation-checked).
+- Read-only external findings (public repository, shared Vercel scopes, disabled workflows, stale Preview deployment) and reports: isolation report, rotation matrix, owner runbook; corrections appended to earlier B6 reports.
+- Validation: jest 639/639, tsc 0, lint 0 errors / 85 warnings, secret scans PASS, WC architecture PASS, frozen 104, build 385 pages / 0 provider calls.
+
 ## 2026-11-27 — B6 finalization and B6.3 preparation
 
 - KV-writer inventory test (26 modules classified; cron routes gate before first write). No other source change.

@@ -53,3 +53,13 @@ During backup verification, a shell command ending in `cd /` caused the session'
 5. Ensure the app's preview launcher no longer points at the retired folder (agent memory already forbids its use for GoalRadar).
 
 No-impact is **not** claimed.
+
+## Update 2026-11-27 (B6.3)
+
+| Classification | Item |
+|---|---|
+| Confirmed | GitHub ingest workflows were disabled during both windows (last runs 2026-11-08) — scheduled ingest is not a confounder for the Upstash/football-data checks |
+| Confirmed | Vercel links `goalradar-kv` to All Environments; a Preview deployment (2026-09-08) also has production access — an additional, unrelated path to production KV |
+| Not observed | any local log line of a KV command or provider request from the retired checkout |
+| Unknown | Upstash and football-data usage in the windows (no access; Upstash console requires login) |
+| Owner action required | runbook §C (C1–C4); do not archive the folder before rotation |

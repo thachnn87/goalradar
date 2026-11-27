@@ -52,4 +52,8 @@ Verify: `gpg -d -o %TEMP%\check.bundle C:\dev\goalradar-backups\goalradar-0d7d04
 
 ## Off-machine preservation
 
-**BLOCKED — no company-approved storage available to this session.** Owner: copy only the `.gpg` file to approved storage (organisation policy: approved platforms only; no personal cloud), record the storage reference and the encrypted file's sha256 here, then delete the unencrypted bundles/patch/tar or keep them only on an encrypted disk. Alternative off-machine copy: owner-approved `git push origin feature/goalradar-platform-rebuild` (private repository; no merge).
+**BLOCKED — no company-approved storage available to this session.** Owner: copy only the `.gpg` file to approved storage (organisation policy: approved platforms only; no personal cloud), record the storage reference and the encrypted file's sha256 here, then delete the unencrypted bundles/patch/tar or keep them only on an encrypted disk. ~~Alternative: push the branch~~ — **not a backup option: the repository is public** (observed 2026-11-27).
+
+## Update 2026-11-27 (B6.3)
+
+Re-verified sha256 of the 0d7d046 bundle, patch, tar and the d392c78 bundle — all unchanged. The patch and tar are superseded by commits `b1cd43d`, `bb39bc4`, `74d01b6`. A new bundle is created after the B6.3 commit and recorded in `.ai/HANDOFF.md`. Owner encryption procedure (interactive passphrase): `B6-3-OWNER-RUNBOOK.md` §D.

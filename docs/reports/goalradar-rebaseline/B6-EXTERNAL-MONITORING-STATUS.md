@@ -30,3 +30,10 @@ Prepared by an AI agent (Claude Code). **No external service was accessed:** thi
 3. Delete or header-migrate any `/api/debug/*?secret=` monitor.
 4. Do this **after** rotating `CRON_SECRET` (so the old value is never re-entered) and **before** deploying this branch to Production.
 5. After deployment, `GET /api/debug/cron-status` (Bearer) shows `triggeredBy`; any `"queryparam"` indicates a remaining query caller.
+
+## Update 2026-11-27 (B6.3, read-only via the owner's browser)
+
+- GitHub Actions: all four scheduled workflows are **Disabled**; last runs 2026-11-08 (GMT+7). Re-enable only after rotating `CRON_SECRET` (runbook B2).
+- Actions secret `CRON_SECRET` last updated 2026-06-12 (before its exposure).
+- UptimeRobot: login page shown — not inspected (**OWNER ACTION REQUIRED**). EasyCron / cron-job.org: not inspected.
+- Vercel Cron: none.

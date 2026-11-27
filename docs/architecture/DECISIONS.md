@@ -137,3 +137,13 @@ Decision: Every absolute GoalRadar URL (canonicals, Open Graph, JSON-LD, robots,
 Rationale: Production 308-redirects the apex to www (verified 2026-11-26), so apex canonicals pointed at redirecting URLs. Non-essential scripts previously loaded for every visitor without consent.
 Consequences: Changing the host is a one-line change plus owner-verified domain configuration. New third-party integrations must add a consent category and go through `allowedScripts`. Serving AdSense in the EEA/UK/CH additionally requires a Google-certified CMP (owner decision). Evidence and activation checklist: `docs/reports/goalradar-rebaseline/B5-COMMERCIAL-READINESS.md`.
 Supersedes: Amends ADR-009 (revenue surfaces remain environment driven, now also consent gated)
+
+## ADR-014: Preview Deployments Use Only PREVIEW_-Prefixed Credentials
+
+ID: ADR-014
+Status: Accepted (B6.3)
+Date: 2026-11-27
+Decision: On `VERCEL_ENV=preview`, `src/lib/preview-isolation.ts` (run from `next.config.ts` and `src/instrumentation.ts`) removes all shared KV/Redis variables and server secrets/provider keys and re-populates each only from its `PREVIEW_<NAME>` counterpart; without one the capability is disabled (KV off, endpoints fail closed, no provider calls). `CRON_ALLOW_QUERY_SECRET` is never honoured on Preview. Ads and push are off on Preview; analytics only from `NEXT_PUBLIC_PREVIEW_GA_MEASUREMENT_ID`.
+Rationale: The Vercel project scopes production KV to All Environments and secrets/provider keys to Production and Preview (observed 2026-11-27); page traffic writes KV through 26 modules, so cron-only guards could not isolate Preview.
+Consequences: A Preview project must define `PREVIEW_KV_REST_API_URL`/`PREVIEW_KV_REST_API_TOKEN` (dedicated database) and `PREVIEW_*` secrets. Production behaviour is unchanged. Evidence: `docs/reports/goalradar-rebaseline/B6-3-PREVIEW-ISOLATION-REPORT.md`.
+Supersedes: Extends ADR-011 and the Batch 6 preview guards (`env-guard.ts`)

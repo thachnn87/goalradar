@@ -1,6 +1,6 @@
 # B6 — Preview Isolation Readiness (B6.3 preparation)
 
-Status: Current — **NOT READY (cloud resources do not exist; isolation unproven)**
+Status: Superseded in part by `B6-3-PREVIEW-ISOLATION-REPORT.md` (page-path isolation is now enforced in code, ADR-014) — **NOT READY (cloud resources do not exist)**
 Owner: Project maintainer
 Last Reviewed: 2026-11-27
 Update Trigger: Update when the preview project/database is created or isolation is verified.
