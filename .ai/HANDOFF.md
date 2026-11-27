@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## B6.3.1 Emergency containment (2026-11-27) — BLOCKED on owner revocation
+
+Read `docs/reports/goalradar-rebaseline/B6-3-1-EMERGENCY-CONTAINMENT.md` first. **The public default branch `main` still shows E-1…E-4 in its current files**; `CRON_SECRET`/`REVALIDATE_SECRET`/`DEBUG_TOKEN` predate their exposure (not rotated). Legacy Preview `4UGLFw7H22U5fcSnCnBVgfXQwQSG` (2026-09-08) holds production credentials but is behind Vercel Authentication (no bypass/links/exceptions). Code: `src/proxy.ts` now applies the Preview isolation itself (F-1). Owner order: containment §3 R0–R6 → §2 delete legacy deployment → §4 workflows → `B6-3-1-HISTORY-REWRITE-PROPOSAL.md`. Never push before revocation. Bundle manifest: `C:devgoalradar-backupsMANIFEST.txt`.
+
+---
+
 ## B6.3 Preview isolation (2026-11-27) — code PASS; deployment BLOCKED on owner
 
 Read `docs/reports/goalradar-rebaseline/B6-3-PREVIEW-ISOLATION-REPORT.md` and `B6-3-OWNER-RUNBOOK.md`. New: `src/lib/preview-isolation.ts` + `src/instrumentation.ts` + `next.config.ts` hook (ADR-014) — on Preview only `PREVIEW_*` KV/secrets/provider keys are used; proven locally (build and runtime contrast, 14 tests, mutation-checked). Read-only findings: **repository is PUBLIC**; Vercel scopes production KV to All Environments and secrets to Production+Preview; a 2026-09-08 Preview deployment has production access; GitHub workflows disabled since 2026-11-08; `CRON_SECRET`/`REVALIDATE_SECRET`/`DEBUG_TOKEN` not rotated since exposure. Owner: runbook A (rotation, urgent) → B → C → D → E/F/G → H → I → J. Never push the branch as a backup (public).

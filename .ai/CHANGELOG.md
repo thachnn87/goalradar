@@ -8,6 +8,12 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-27 — B6.3.1: emergency containment
+
+- `src/proxy.ts` applies the Preview isolation at module load (gate isolated even without the instrumentation hook); 3 tests (mutation-checked). Local contrast: Preview gate 404 for the production secret on 6 surfaces vs 200 in production mode.
+- Findings (read-only): public `main` tip still contains E-1…E-4; E-4 first exposed 2026-06-17 (`c348c72`); legacy Preview deployment protected by Vercel Authentication; no forks; PR #1 open.
+- Reports: emergency containment (inventory, legacy deployment, rotation R0–R7, workflow recovery, code review) and history-rewrite proposal. Validation: jest 642/642, tsc 0, lint 0 errors / 85 warnings, scans PASS, frozen 104, build 385 / 0 provider calls, Preview build 0 KV attempts.
+
 ## 2026-11-27 — B6.3: Preview isolation
 
 - `applyPreviewIsolation` (next.config + instrumentation): Preview uses only `PREVIEW_*` KV, secrets and provider keys; ads/push off and GA only from a preview property on Preview (ADR-014).
