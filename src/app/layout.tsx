@@ -15,6 +15,8 @@ import { commercialConfigFromEnv } from "@/lib/consent";
 // Batch 5: third-party scripts (GA4, AdSense, OneSignal) are loaded ONLY by
 // ConsentManager, after the visitor's choice. Server HTML contains none.
 const COMMERCIAL_CONFIG = commercialConfigFromEnv({
+  VERCEL_ENV: process.env.VERCEL_ENV,
+  NEXT_PUBLIC_PREVIEW_GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_PREVIEW_GA_MEASUREMENT_ID,
   NEXT_PUBLIC_GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
   NEXT_PUBLIC_ADS_ENABLED: process.env.NEXT_PUBLIC_ADS_ENABLED,
   NEXT_PUBLIC_ADSENSE_ID: process.env.NEXT_PUBLIC_ADSENSE_ID,

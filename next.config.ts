@@ -1,4 +1,10 @@
 import type { NextConfig } from 'next';
+import { applyPreviewIsolation } from './src/lib/preview-isolation';
+
+// B6.3: a Preview build (and its prerender workers, which inherit this
+// process environment) must never reach production KV, secrets or provider
+// keys. No-op outside VERCEL_ENV=preview.
+applyPreviewIsolation(process.env);
 
 const nextConfig: NextConfig = {
   async redirects() {

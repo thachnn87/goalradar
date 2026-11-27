@@ -42,6 +42,16 @@ export interface CommercialConfig {
 export function commercialConfigFromEnv(env: Record<string, string | undefined>): CommercialConfig {
   const val = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
   const adsense = val(env.NEXT_PUBLIC_ADSENSE_ID);
+  // B6.3: production ids may be shared with Preview ("Production and Preview"
+  // scope). A Preview deployment never loads ads or push, and uses analytics
+  // only from a dedicated test property.
+  if (env.VERCEL_ENV === 'preview') {
+    return {
+      gaMeasurementId: val(env.NEXT_PUBLIC_PREVIEW_GA_MEASUREMENT_ID),
+      adsenseClientId: null,
+      oneSignalAppId: null,
+    };
+  }
   return {
     gaMeasurementId: val(env.NEXT_PUBLIC_GA_MEASUREMENT_ID),
     adsenseClientId: env.NEXT_PUBLIC_ADS_ENABLED === 'true' ? adsense : null,
