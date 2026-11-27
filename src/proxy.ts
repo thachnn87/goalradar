@@ -10,6 +10,13 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { authorizeRequest, scopeForPath } from '@/lib/endpoint-auth';
+import { applyPreviewIsolation } from '@/lib/preview-isolation';
+
+// B6.3.1: the proxy may be deployed as its own function, where the
+// instrumentation hook is not guaranteed to have run. Isolate here too so a
+// Preview gate never accepts production secrets. Idempotent; no-op outside
+// VERCEL_ENV=preview.
+applyPreviewIsolation(process.env);
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

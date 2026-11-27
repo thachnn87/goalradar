@@ -151,6 +151,32 @@ describe('Production and local runs are unchanged', () => {
   });
 });
 
+describe('central gate (src/proxy.ts) isolates itself, even without the instrumentation hook', () => {
+  const { NextRequest } = require('next/server') as typeof import('next/server');
+  const withBearer = (path: string, s: string) => new NextRequest(`https://p.test${path}`, { headers: { authorization: `Bearer ${s}` } });
+
+  test('Preview: the production secret opens no debug/admin/ops surface (hidden as not configured)', () => {
+    setEnv(sharedPreviewEnv());
+    const { proxy } = require('@/proxy') as typeof import('@/proxy');
+    for (const p of ['/api/debug/cron-status', '/api/cache-stats', '/api/subscribers', '/api/analytics/summary']) {
+      expect(proxy(withBearer(p, PROD_SECRET)).status).toBe(404);
+    }
+  });
+
+  test('Preview: only the preview secret passes', () => {
+    setEnv({ ...sharedPreviewEnv(), PREVIEW_CRON_SECRET: PREVIEW_SECRET });
+    const { proxy } = require('@/proxy') as typeof import('@/proxy');
+    expect(proxy(withBearer('/api/debug/cron-status', PREVIEW_SECRET)).status).toBe(200);
+    expect(proxy(withBearer('/api/debug/cron-status', PROD_SECRET)).status).toBe(401);
+  });
+
+  test('Production: the gate keeps accepting its own secret', () => {
+    setEnv({ VERCEL_ENV: 'production', CRON_SECRET: PROD_SECRET });
+    const { proxy } = require('@/proxy') as typeof import('@/proxy');
+    expect(proxy(withBearer('/api/debug/cron-status', PROD_SECRET)).status).toBe(200);
+  });
+});
+
 describe('build-time isolation (next.config.ts)', () => {
   test('loading the Next config on a Preview build strips shared credentials before prerendering', () => {
     setEnv(sharedPreviewEnv());
