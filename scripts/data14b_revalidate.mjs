@@ -71,7 +71,7 @@ if (!revalidateSecretWorks) {
   console.log('\n  ⚠  REVALIDATE_SECRET does not work for match-specific revalidation.');
   console.log('     CRON_SECRET is required. Run after retrieving from Vercel dashboard:');
   for (const m of AFFECTED) {
-    console.log(`     curl -X POST "https://goalradar.org/api/revalidate/match/${m.id}?secret=$CRON_SECRET"`);
+    console.log(`     curl -X POST -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/revalidate/match/${m.id}"`);
   }
 }
 

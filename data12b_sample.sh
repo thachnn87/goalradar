@@ -11,8 +11,11 @@
 set -euo pipefail
 
 MATCH_ID="${1:-537391}"
-BASE="https://www.goalradar.org"
+BASE="${GOALRADAR_BASE_URL:-https://www.goalradar.org}"
 SECRET="${CRON_SECRET:?CRON_SECRET must be set}"
+# B6.2: the secret travels only in an Authorization header that curl reads from
+# stdin (-K -) - never in the URL and never on the curl command line.
+auth_curl() { printf 'header = "Authorization: Bearer %s"\n' "$SECRET" | curl -K - "$@"; }
 OUTFILE="data12b_output_${MATCH_ID}.txt"
 SAMPLES=20        # 20 × 30s = 10 minutes
 INTERVAL=30
@@ -32,7 +35,7 @@ while [ $sample_num -lt $SAMPLES ]; do
 
   # ── Layer 1+2+3: minute-trace (provider / kv / live-score / snapshot) ──
   echo "[minute-trace]" | tee -a "$OUTFILE"
-  TRACE=$(curl -sf "${BASE}/api/debug/minute-trace/${MATCH_ID}?secret=${SECRET}" 2>/dev/null || echo '{"error":"curl_failed"}')
+  TRACE=$(auth_curl -sf "${BASE}/api/debug/minute-trace/${MATCH_ID}" 2>/dev/null || echo '{"error":"curl_failed"}')
   echo "$TRACE" | tee -a "$OUTFILE"
 
   # Extract key fields for the summary table
@@ -47,7 +50,7 @@ while [ $sample_num -lt $SAMPLES ]; do
 
   # ── minute-health (all live matches) ──
   echo "[minute-health]" | tee -a "$OUTFILE"
-  HEALTH=$(curl -sf "${BASE}/api/debug/minute-health?secret=${SECRET}" 2>/dev/null || echo '{"error":"curl_failed"}')
+  HEALTH=$(auth_curl -sf "${BASE}/api/debug/minute-health" 2>/dev/null || echo '{"error":"curl_failed"}')
   echo "$HEALTH" | tee -a "$OUTFILE"
 
   # Extract this match's row

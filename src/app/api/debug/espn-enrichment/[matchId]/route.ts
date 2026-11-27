@@ -6,10 +6,10 @@
  * Returns a full diagnostic payload — useful for verifying enrichment
  * without waiting for a page load or snapshot rebuild.
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  *
  * Example:
- *   curl "https://www.goalradar.org/api/debug/espn-enrichment/537391?secret=$CRON_SECRET"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/espn-enrichment/537391"
  *
  * Response fields:
  *   fdMatchId          — football-data.org match ID (string)
@@ -58,9 +58,6 @@ function isAuthorized(req: NextRequest): boolean {
 
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
 
   return false;
 }

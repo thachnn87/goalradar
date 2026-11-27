@@ -20,8 +20,9 @@ on:
     # overprovision fire attempts. Extra fires are provider-free: the
     # orchestrator's PERF-6 skip-if-fresh guards refresh nothing that is
     # still inside its min-interval, and the concurrency group below
-    # prevents overlapping runs. Pair with a 30-min UptimeRobot monitor on
-    # the ?secret= URL for a hard cadence guarantee (see
+    # prevents overlapping runs. Pair with a 30-min UptimeRobot monitor that
+    # sends an Authorization: Bearer header (query-string secrets are rejected
+    # unless the owner opts in with CRON_ALLOW_QUERY_SECRET; see ADR-011 and
     # OPS2_SCHEDULER_HARDENING.md).
     - cron: '*/15 * * * *'
   workflow_dispatch: {} # manual smoke-test from the Actions tab

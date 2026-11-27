@@ -15,7 +15,7 @@
  *   6..8. validations   — QF⊂RO16 parents, SF⊂QF parents, Final⊂SF parents
  *   9. ancestryCheck    — no participant appears outside its ancestry
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) — open in development.
+ * Auth: CRON_SECRET (Authorization: Bearer header only) — open in development.
  *
  * Usage:
  *   curl "http://localhost:3000/api/debug/knockout-graph"
@@ -38,7 +38,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 const label = (n: BracketNode | undefined) =>

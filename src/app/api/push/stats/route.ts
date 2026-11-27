@@ -11,7 +11,7 @@
  *     updatedAt:   string,   // ISO timestamp
  *   }
  *
- * Access: production requires ?token=<DEBUG_TOKEN> (same token as /api/debug/providers).
+ * Access: production requires `Authorization: Bearer <DEBUG_TOKEN>` (same token as /api/debug/providers).
  * Development: no token check.
  *
  * Cached for 5 minutes.

@@ -16,7 +16,7 @@
  *   Path: /api/cron/repair-enrichment
  *   Schedule: 0 4 * * *  (04:00 UTC daily — outside peak hours)
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  *
  * NOTE: vercel.json is not modified per project constraint. Wire the cron
  *       schedule manually in Vercel dashboard or external scheduler.
@@ -37,6 +37,7 @@ import { acquireRunLock, releaseRunLock, type RunLock } from '@/lib/cron-run-loc
 import type { RunOutcome }                      from '@/lib/orchestrator-tasks';
 import { WC_2026_HISTORICAL_AVAILABLE }         from '@/lib/wc-frozen';
 import { cronEnvironmentGate } from '@/lib/env-guard';
+import { isAuthorizedFor } from '@/lib/endpoint-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,8 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  // Query-string secrets only under the CRON_ALLOW_QUERY_SECRET opt-in (ADR-011).
+  return isAuthorizedFor(req, 'cron');
 }
 
 function respond(body: Record<string, unknown>, outcome: RunOutcome, status = 200): NextResponse {

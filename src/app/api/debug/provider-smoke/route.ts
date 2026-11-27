@@ -13,7 +13,7 @@
  *   }
  *
  * Access control: DEBUG_TOKEN guard (same as other debug endpoints).
- *   GET /api/debug/provider-smoke?token=<DEBUG_TOKEN>
+ *   GET /api/debug/provider-smoke  (Authorization: Bearer <DEBUG_TOKEN>)
  *   (token check skipped in development)
  */
 
@@ -44,7 +44,7 @@ function checkAuth(req: NextRequest): NextResponse | null {
   }
   if (provided !== debugToken) {
     return NextResponse.json(
-      { error: 'Unauthorized — invalid or missing ?token= param' },
+      { error: 'Unauthorized — missing or invalid Authorization: Bearer token' },
       { status: 401 },
     );
   }

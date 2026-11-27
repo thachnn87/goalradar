@@ -5,9 +5,9 @@
  * then rebuilds via getOrBuildMatchSnapshot() and verifies enrichment is applied.
  *
  * Usage:
- *   GET /api/debug/data18d2-simulation?secret=<CRON_SECRET>
- *   GET /api/debug/data18d2-simulation?secret=<CRON_SECRET>&matchId=537351
- *   GET /api/debug/data18d2-simulation?secret=<CRON_SECRET>&dryRun=true
+ *   GET /api/debug/data18d2-simulation  (Authorization: Bearer <CRON_SECRET>)
+ *   GET /api/debug/data18d2-simulation?matchId=537351  (Authorization: Bearer <CRON_SECRET>)
+ *   GET /api/debug/data18d2-simulation?dryRun=true  (Authorization: Bearer <CRON_SECRET>)
  *
  * Default targets: 537351, 537391, 537392, 537397 (highest-value benchmark matches)
  */
@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { kv }                        from '@vercel/kv';
 import { getOrBuildMatchSnapshot }   from '@/lib/match-snapshot';
 import { afEventsKvKey }             from '@/lib/af-id-map';
+import { bearerToken } from '@/lib/endpoint-auth';
 
 export const maxDuration = 300;
 
@@ -47,8 +48,8 @@ interface SimResult {
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  const secret = req.nextUrl.searchParams.get('secret');
-  if (secret !== process.env.CRON_SECRET) {
+  const secret = bearerToken(req.headers.get('authorization'));
+  if (!secret || !process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

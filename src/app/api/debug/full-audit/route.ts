@@ -15,7 +15,7 @@
  *   - Snapshot existence (for finished matches)
  *   - Snapshot state/score/kickoff consistency with authority record
  *
- * Auth: ?secret=<CRON_SECRET>  or  Authorization: Bearer <CRON_SECRET>
+ * Auth: Authorization: Bearer <CRON_SECRET>
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -23,6 +23,7 @@ import { kv }                        from '@vercel/kv';
 import { readAuthorityCache }        from '@/lib/authority-cache';
 import type { CanonicalMatch }       from '@/lib/canonical-match';
 import type { MatchSnapshot }        from '@/lib/match-snapshot';
+import { bearerToken } from '@/lib/endpoint-auth';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 30;
@@ -34,8 +35,7 @@ const CRON_SECRET = process.env.CRON_SECRET ?? '';
 // ---------------------------------------------------------------------------
 
 function isAuthorized(req: NextRequest): boolean {
-  const secret = req.headers.get('authorization')?.replace('Bearer ', '') ??
-                 req.nextUrl.searchParams.get('secret') ?? '';
+  const secret = bearerToken(req.headers.get('authorization')) ?? '';
   return !!secret && secret === CRON_SECRET;
 }
 

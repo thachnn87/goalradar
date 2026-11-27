@@ -18,13 +18,13 @@
  * which rebuilds from FD detail + AF enrichment. Single repair action covers
  * all failure modes. Processed in batches of 3 to avoid overwhelming AF API.
  *
- * Auth: CRON_SECRET (Bearer or ?secret=)
+ * Auth: CRON_SECRET (Authorization: Bearer header only)
  *
  * Usage (dry run — detect only, no writes):
- *   curl "https://www.goalradar.org/api/debug/integrity-repair?secret=$S&dryRun=true"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/integrity-repair?dryRun=true"
  *
  * Usage (repair):
- *   curl "https://www.goalradar.org/api/debug/integrity-repair?secret=$S"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/integrity-repair"
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -50,7 +50,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 // ---------------------------------------------------------------------------

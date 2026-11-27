@@ -9,10 +9,10 @@
  *   - Counts of goals, bookings, substitutions from the current snapshot
  *   - Source: kv-cache | api-football-fresh | lookup-miss | not-enabled
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development.
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development.
  *
  * Example:
- *   curl "https://www.goalradar.org/api/debug/hybrid-enrichment/537358?secret=$CRON_SECRET"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/hybrid-enrichment/537358"
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -43,8 +43,6 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
   return false;
 }
 

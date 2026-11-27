@@ -11,9 +11,13 @@
 # DO NOT share CRON_SECRET in output — it is only used for HTTP auth.
 
 set -e
-BASE="https://www.goalradar.org"
+BASE="${GOALRADAR_BASE_URL:-https://www.goalradar.org}"
 SECRET="$CRON_SECRET"
 OUT="data11d_output.txt"
+
+# B6.2: the secret travels only in an Authorization header that curl reads from
+# stdin (-K -) - never in the URL and never on the curl command line.
+auth_curl() { printf 'header = "Authorization: Bearer %s"\n' "$SECRET" | curl -K - "$@"; }
 
 if [ -z "$SECRET" ]; then
   echo "ERROR: CRON_SECRET is not set. Run: export CRON_SECRET=<secret>"
@@ -31,7 +35,7 @@ echo "=== PHASE 1: Production Readiness Audit ==="
 echo ""
 
 echo "--- Endpoint: hybrid-enrichment inspect (should be 200) ---"
-R=$(curl -s -w "\n%{http_code}" "$BASE/api/debug/hybrid-enrichment/537358?secret=$SECRET")
+R=$(auth_curl -s -w "\n%{http_code}" "$BASE/api/debug/hybrid-enrichment/537358")
 CODE=$(echo "$R" | tail -1)
 BODY=$(echo "$R" | head -n -1)
 echo "HTTP: $CODE"
@@ -39,7 +43,7 @@ echo "$BODY" | node -e "let d=''; process.stdin.on('data',c=>d+=c); process.stdi
 echo ""
 
 echo "--- Endpoint: refresh-lookup reachable (POST, should be 200 or 500 on missing key) ---"
-R=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/debug/hybrid-enrichment/refresh-lookup?secret=$SECRET")
+R=$(auth_curl -s -w "\n%{http_code}" -X POST "$BASE/api/debug/hybrid-enrichment/refresh-lookup")
 CODE=$(echo "$R" | tail -1)
 BODY=$(echo "$R" | head -n -1)
 echo "HTTP: $CODE"
@@ -47,7 +51,7 @@ echo "$BODY" | node -e "let d=''; process.stdin.on('data',c=>d+=c); process.stdi
 echo ""
 
 echo "--- Endpoint: revalidate match (should be 200) ---"
-R=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/revalidate/match/537358?secret=$SECRET")
+R=$(auth_curl -s -w "\n%{http_code}" -X POST "$BASE/api/revalidate/match/537358")
 CODE=$(echo "$R" | tail -1)
 BODY=$(echo "$R" | head -n -1)
 echo "HTTP: $CODE"
@@ -58,7 +62,7 @@ echo ""
 echo "=== PHASE 2: Seed Lookup Table ==="
 echo ""
 echo "--- Calling refresh-lookup ---"
-R=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/debug/hybrid-enrichment/refresh-lookup?secret=$SECRET")
+R=$(auth_curl -s -w "\n%{http_code}" -X POST "$BASE/api/debug/hybrid-enrichment/refresh-lookup")
 CODE=$(echo "$R" | tail -1)
 BODY=$(echo "$R" | head -n -1)
 echo "HTTP: $CODE"
@@ -70,7 +74,7 @@ echo "=== PHASE 3: Invalidate Snapshots ==="
 echo ""
 for id in 537358 537364 537352; do
   echo "--- Invalidating match $id ---"
-  R=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/revalidate/match/$id?secret=$SECRET")
+  R=$(auth_curl -s -w "\n%{http_code}" -X POST "$BASE/api/revalidate/match/$id")
   CODE=$(echo "$R" | tail -1)
   BODY=$(echo "$R" | head -n -1)
   echo "HTTP: $CODE | $(echo $BODY | node -e "let d=''; process.stdin.on('data',c=>d+=c); process.stdin.on('end',()=>{ try { const j=JSON.parse(d); process.stdout.write(JSON.stringify({ok:j.ok,matchId:j.matchId})); } catch(e) { process.stdout.write(d.slice(0,100)); } })" 2>/dev/null)"
@@ -92,7 +96,7 @@ echo "=== PHASE 4: Verify Enrichment ==="
 echo ""
 for id in 537358 537364 537352; do
   echo "--- Enrichment state: match $id ---"
-  R=$(curl -s -w "\n%{http_code}" "$BASE/api/debug/hybrid-enrichment/$id?secret=$SECRET")
+  R=$(auth_curl -s -w "\n%{http_code}" "$BASE/api/debug/hybrid-enrichment/$id")
   CODE=$(echo "$R" | tail -1)
   BODY=$(echo "$R" | head -n -1)
   echo "HTTP: $CODE"

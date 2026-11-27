@@ -23,10 +23,10 @@
  *   NO_LOSS            — all available layers agree, minute present
  *   MATCH_NOT_LIVE     — match status is not IN_PLAY or PAUSED
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  *
  * Example:
- *   curl "https://www.goalradar.org/api/debug/minute-health?secret=$CRON_SECRET"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/minute-health"
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -49,9 +49,6 @@ function isAuthorized(req: NextRequest): boolean {
 
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
 
   return false;
 }

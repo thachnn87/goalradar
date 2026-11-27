@@ -8,7 +8,7 @@
  * don't trigger alerts. The cron orchestrator now handles all WC prewarm
  * tasks — and all standings tasks — in a single sequential run.
  *
- * Auth: Authorization: Bearer <CRON_SECRET>  OR  ?secret=<CRON_SECRET>
+ * Auth: Authorization: Bearer <CRON_SECRET>
  * Update your scheduler to call /api/cron/orchestrator instead.
  */
 

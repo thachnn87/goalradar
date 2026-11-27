@@ -11,11 +11,12 @@
  *   debugReadRatio       — % of reads attributed to debug endpoints
  *   organicTrafficConfidence — derived readiness signal
  *
- * Auth: Authorization: Bearer <CRON_SECRET>  or  ?secret=<CRON_SECRET>
+ * Auth: Authorization: Bearer <CRON_SECRET>
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthorityTelemetry, type DailyMetrics } from '@/lib/authority-telemetry';
+import { bearerToken } from '@/lib/endpoint-auth';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 15;
@@ -99,8 +100,7 @@ function buildWindow(m: DailyMetrics): AttributionWindow {
 // ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  const secret = req.headers.get('authorization')?.replace('Bearer ', '') ??
-                 req.nextUrl.searchParams.get('secret') ?? '';
+  const secret = bearerToken(req.headers.get('authorization')) ?? '';
   if (!secret || secret !== CRON_SECRET) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

@@ -18,7 +18,7 @@
  * Access control: same DEBUG_TOKEN guard as /api/debug/providers.
  *
  * Example:
- *   GET /api/debug/provider-health?token=my-secret-token
+ *   GET /api/debug/provider-health  (Authorization: Bearer <DEBUG_TOKEN>)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -48,7 +48,7 @@ function checkAuth(req: NextRequest): NextResponse | null {
   }
   if (provided !== debugToken) {
     return NextResponse.json(
-      { error: 'Unauthorized — invalid or missing ?token= param' },
+      { error: 'Unauthorized — missing or invalid Authorization: Bearer token' },
       { status: 401 },
     );
   }

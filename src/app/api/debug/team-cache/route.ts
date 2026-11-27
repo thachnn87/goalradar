@@ -16,11 +16,11 @@
  * Side-effect-free: only kv.get / kv.ttl reads + provider reads. Does NOT call
  * getTeamCached()/withKVCache(), so it never warms KV and never masks the bug.
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development.
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development.
  *
  * Usage:
- *   curl "https://www.goalradar.org/api/debug/team-cache?secret=$CRON_SECRET"
- *   curl "https://www.goalradar.org/api/debug/team-cache?secret=$CRON_SECRET&id=762&coverage=1"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/team-cache"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/team-cache?id=762&coverage=1"
  */
 
 import { NextRequest, NextResponse }       from 'next/server';
@@ -39,7 +39,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 interface KVEntry<T> {

@@ -9,9 +9,10 @@
  * All provider tasks run sequentially — never concurrent — so the global
  * football-data.org rate limiter (7 s / request) is never burst-triggered.
  *
- * Auth: Authorization: Bearer <CRON_SECRET>  OR  ?secret=<CRON_SECRET>
+ * Auth: Authorization: Bearer <CRON_SECRET>
  * Schedule: configured externally (GitHub Actions orchestrator-cron.yml; optional
- * UptimeRobot ?secret= monitor). See docs/ORCHESTRATOR_DURABILITY.md.
+ * UptimeRobot monitor; a query-string secret is accepted only while the owner sets
+ * CRON_ALLOW_QUERY_SECRET=true — see ADR-011). See docs/ORCHESTRATOR_DURABILITY.md.
  *
  * ORCH-001 durability:
  *   - explicit maxDuration (300 s) + an internal run budget that stops STARTING

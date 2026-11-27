@@ -17,10 +17,11 @@
  *   YELLOW — current YELLOW, OR open YELLOW incident, OR any 7d SLO breached.
  *   GREEN  — all live checks GREEN and all 24h/7d SLOs met.
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { fetchInternalProtected } from '@/lib/internal-fetch';
 import { readHealthRecords }         from '@/lib/health-archive';
 import { deriveIncidents }           from '@/lib/incident';
 import { computeSLO }                from '@/lib/slo-compliance';
@@ -36,7 +37,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 type V = 'GREEN' | 'YELLOW' | 'RED' | 'ERROR';
@@ -50,10 +51,7 @@ function normVerdict(raw: unknown): V {
 
 async function liveVerdict(baseUrl: string, path: string, secret: string): Promise<V> {
   try {
-    const res = await fetch(`${baseUrl}${path}?secret=${encodeURIComponent(secret)}`, {
-      headers: { 'Cache-Control': 'no-store' },
-      signal:  AbortSignal.timeout(25_000),
-    });
+    const res = await fetchInternalProtected(baseUrl, path, secret, { timeoutMs: 25_000 });
     if (!res.ok) return 'ERROR';
     const d = await res.json() as Record<string, unknown>;
     return normVerdict(d.verdict);

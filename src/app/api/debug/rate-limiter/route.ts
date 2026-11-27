@@ -23,7 +23,7 @@
  *   generatedAt: string,
  * }
  *
- * Auth: requires ?token=<DEBUG_TOKEN> in production.
+ * Auth: requires `Authorization: Bearer <DEBUG_TOKEN>` in production.
  *       Unrestricted in development.
  */
 
@@ -48,7 +48,7 @@ function checkAuth(req: NextRequest): NextResponse | null {
   }
   if (provided !== debugToken) {
     return NextResponse.json(
-      { error: 'Unauthorized — invalid or missing ?token= param' },
+      { error: 'Unauthorized — missing or invalid Authorization: Bearer token' },
       { status: 401 },
     );
   }

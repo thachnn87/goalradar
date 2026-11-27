@@ -13,7 +13,7 @@
  * Subsystems captured:
  *   authority-drift, feed-integrity, authority-freshness, enrichment-health
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  *
  * Monitoring only — no authority/snapshot/enrichment writes.
  */
@@ -27,6 +27,7 @@ import {
 } from '@/lib/health-archive';
 import { recordCronRun, detectTriggerSource } from '@/lib/cron-recorder';
 import { cronEnvironmentGate } from '@/lib/env-guard';
+import { isAuthorizedFor } from '@/lib/endpoint-auth';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 60;
@@ -37,7 +38,8 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  // Query-string secrets only under the CRON_ALLOW_QUERY_SECRET opt-in (ADR-011).
+  return isAuthorizedFor(req, 'cron');
 }
 
 function normVerdict(raw: unknown): SubsystemVerdict {

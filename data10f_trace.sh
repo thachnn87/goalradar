@@ -1,11 +1,14 @@
 #!/bin/bash
 # DATA-10F Live Trace Script
-# Usage: CRON_SECRET=xxx bash data10f_trace.sh <matchId>
+# Usage: export CRON_SECRET=<secret>; bash data10f_trace.sh <matchId>
 # Run during an IN_PLAY WC match.
 
 MATCH_ID=${1:-537391}
-BASE="https://www.goalradar.org"
-SECRET="$CRON_SECRET"
+BASE="${GOALRADAR_BASE_URL:-https://www.goalradar.org}"
+SECRET="${CRON_SECRET:?CRON_SECRET must be set}"
+# B6.2: the secret travels only in an Authorization header that curl reads from
+# stdin (-K -) - never in the URL and never on the curl command line.
+auth_curl() { printf 'header = "Authorization: Bearer %s"\n' "$SECRET" | curl -K - "$@"; }
 INTERVAL=30  # seconds between samples
 SAMPLES=10   # 10 samples = 5 minutes
 
@@ -17,10 +20,10 @@ for i in $(seq 1 $SAMPLES); do
   TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   
   # Minute trace (all 4 layers)
-  TRACE=$(curl -s "$BASE/api/debug/minute-trace/$MATCH_ID?secret=$SECRET")
+  TRACE=$(auth_curl -s "$BASE/api/debug/minute-trace/$MATCH_ID")
   
   # Live score (what MatchLiveZone polls)
-  LIVE=$(curl -s "$BASE/api/live-score/$MATCH_ID?secret=$SECRET")
+  LIVE=$(curl -s "$BASE/api/live-score/$MATCH_ID")  # public endpoint: no credentials
   
   # Extract key fields
   DECISION=$(echo "$TRACE" | node -e "let d=''; process.stdin.on('data',c=>d+=c); process.stdin.on('end',()=>{ try { const j=JSON.parse(d); console.log(j.decision); } catch(e) { console.log('PARSE_ERROR'); }})" 2>/dev/null)

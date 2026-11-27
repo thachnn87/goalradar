@@ -6,7 +6,7 @@
  * Returns the current state of goalradar:live:matches without touching L1 or
  * the provider. Useful for verifying the live pipeline during a match.
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development.
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development.
  *
  * Response:
  *   {
@@ -38,9 +38,6 @@ function isAuthorized(req: NextRequest): boolean {
 
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
 
   return false;
 }

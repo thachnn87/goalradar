@@ -6,7 +6,7 @@
  *   - Fail CLOSED: if no secret is configured for a scope, every request is denied.
  *     A missing secret never means "allow all" (not even in development).
  *   - Secrets in query strings are rejected unless the transitional opt-in
- *     `CRON_ALLOW_QUERY_SECRET=true` is set (cron scope only — for schedulers that
+ *     `CRON_ALLOW_QUERY_SECRET=true` is set (cron scope only, never on Vercel Preview — for schedulers that
  *     cannot send headers). Query secrets leak into logs and browser history.
  *   - Comparison is constant-time per candidate.
  *
@@ -93,7 +93,9 @@ export function authorizeRequest(req: AuthRequestLike, scope: AuthScope, opts: A
 
   if (opts.allowBasic && matchesAny(basicPassword(header), secrets)) return { ok: true };
 
-  if (scope === 'cron' && env.CRON_ALLOW_QUERY_SECRET === 'true') {
+  // Transitional, production-only compatibility path: exact opt-in value, cron
+  // scope only, never on Vercel Preview (B6.2.3).
+  if (scope === 'cron' && env.CRON_ALLOW_QUERY_SECRET === 'true' && env.VERCEL_ENV !== 'preview') {
     try {
       const q = new URL(req.url).searchParams.get('secret');
       if (matchesAny(q, secrets)) return { ok: true };
