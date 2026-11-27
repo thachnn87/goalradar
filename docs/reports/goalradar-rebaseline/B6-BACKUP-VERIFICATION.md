@@ -56,4 +56,4 @@ Verify: `gpg -d -o %TEMP%\check.bundle C:\dev\goalradar-backups\goalradar-0d7d04
 
 ## Update 2026-11-27 (B6.3)
 
-Re-verified sha256 of the 0d7d046 bundle, patch, tar and the d392c78 bundle — all unchanged. The patch and tar are superseded by commits `b1cd43d`, `bb39bc4`, `74d01b6`. A new bundle is created after the B6.3 commit and recorded in `.ai/HANDOFF.md`. Owner encryption procedure (interactive passphrase): `B6-3-OWNER-RUNBOOK.md` §D.
+Re-verified sha256 of the 0d7d046 bundle, patch, tar and the d392c78 bundle — all unchanged. The patch and tar are superseded by commits `b1cd43d`, `bb39bc4`, `74d01b6`. New bundle after the B6.3 commits: `C:devgoalradar-backupsgoalradar-8f3f613-2026-11-27.bundle` — 4,267,377 bytes, sha256 `5f9bb0bc8e0724ebe1bc469a12d00e6ce6c3fb505da21f001a420991c517d9b6`, `verify` OK, restore → HEAD `8f3f613`, 432 commits, clean, frozen 104 PASS, secret scan PASS. This is the bundle to encrypt (it does not contain the docs-only commit that records it). Owner encryption procedure (interactive passphrase): `B6-3-OWNER-RUNBOOK.md` §D.
