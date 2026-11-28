@@ -8,6 +8,11 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-28 — P0: rotation support
+
+- `post-rotation-check.mjs`: public pages limited to routes present on `main` (previous list would have failed falsely), `--skip-freshness`, identical-value and Node 18 guards, notes for unverified old value; tests 4 → 9 incl. a Windows PowerShell 5.1 run of the runbook snippet.
+- `P0-ROTATION-SUPPORT.md`: per-credential cards, script validation, Production/Preview/Development design, run #143 root cause from read-only Actions logs (intermittent football-data 403 → global rate-safe on `main`; 12 h feed TTL vs ~6 h schedule gaps), workflow recovery revision.
+
 ## 2026-11-28 — P0: rotation readiness
 
 - `scripts/post-rotation-check.mjs` (owner-run, read-only, Bearer header only; checks pages, new/old secret, job freshness, query-string triggers) with 4 tests on a recorded fake network.

@@ -116,6 +116,8 @@ Revocation does not depend on deletion: R3 cuts its KV access and R1/R2 its prov
 
 ## 6. GitHub Actions recovery (all four disabled [O])
 
+> **Update 2026-11-28:** run #143 root cause and a revised order are in `P0-ROTATION-SUPPORT.md` §4–§5 — keep `repair-enrichment-cron` disabled on `main`, and judge orchestrator runs by their JSON (rate-safe inactive, tasks ok), not by HTTP 200. The post-rotation check now has `--skip-freshness` and checks pages that exist on `main`.
+
 | Workflow (on `main`) | Auth | Endpoint | Secret | Success | Retry / duplicates | Last runs [O] |
 |---|---|---|---|---|---|---|
 | `health-archive-cron` (`*/15`) | `Authorization: Bearer ${CRON_SECRET}` | `https://www.goalradar.org/api/cron/health-archive` | `CRON_SECRET` | HTTP 200 | no automatic retry; next schedule; `concurrency` group | #1636 success 2026-11-08 |

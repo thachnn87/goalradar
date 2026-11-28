@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## P0 rotation support (2026-11-28, later) — tooling validated; BLOCKED on owner execution
+
+Read `docs/reports/goalradar-rebaseline/P0-ROTATION-SUPPORT.md`. Post-rotation check corrected (public pages now exist on `main`; `--skip-freshness`; identical-value and Node-version guards; PowerShell 5.1 snippet tested). Run #143 root cause: intermittent football-data HTTP 403 → `main` suspends all provider calls (rate-safe `disabled`) + GitHub schedule gaps → 12 h FINISHED feed expired; green runs hid it (HTTP-200-only check). Keep repair-enrichment disabled on `main`; check football-data account status before rotating the key.
+
+---
+
 ## P0 security remediation support (2026-11-28) — procedures ready; BLOCKED on owner execution
 
 Read `docs/reports/goalradar-rebaseline/P0-ROTATION-READINESS.md` (checklist R0–R7, scope matrix, legacy deletion runbook, workflow recovery, monitoring plan). Public `main` still `832d0a0` with 13 findings. New owner tool: `scripts/post-rotation-check.mjs` (GET only, Bearer header, values never printed). Repair-enrichment #143 failure = HTTP 503 data condition, not auth. Vercel session had expired on 2026-11-28 — scopes are the 2026-11-27 observation. Agent incident (§9 of the P0 report): never pass text containing backticks inside a double-quoted shell string; write such text with the file tool.
