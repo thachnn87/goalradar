@@ -106,3 +106,12 @@ Write rules (a rejected write leaves MAIN and DR untouched and returns a stable 
 - After changing sitemap, robots, provider, cache, cron, or data-fallback behavior.
 - After adding new admin or debug surfaces.
 - After configuring production analytics, ads, email, push, Postgres, or KV credentials.
+
+## Provider plan constraints (verified 2026-11-28)
+
+- football-data.org account is on the **Free** plan: 12 competitions (incl. PL, PD, BL1, SA, FL1, CL, WC), **scores and schedules delayed, no live scores**, 10 calls/minute. Live scores need a paid tier. 403 means "Restricted Resource" (not available to this client). Source: `docs/reports/goalradar-rebaseline/CP1-FOOTBALL-DATA-ACCOUNT-REVIEW.md`.
+- The orchestrator limiter (7 s/call) and 300 s run budget allow ≈ 40 provider calls per run.
+
+## Local end-to-end verification
+
+- `node scripts/dev/e2e-local.mjs <dir> build|ingest|crawl` runs the real app with fixture football data and an in-process Upstash emulator (`scripts/dev/local-harness.mjs`); no external service, no real token; refuses to run on Vercel. `HARNESS_KV_DOWN=1` simulates a KV outage. Fixture teams are fictional ("… (fixture)").

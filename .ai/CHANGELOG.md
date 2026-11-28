@@ -8,6 +8,15 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-28 — Autonomous execution: strategy, fixes, local e2e
+
+- CP1 football-data account review (read-only; token never used): Free plan, delayed scores, 10 calls/min.
+- Strategy: continue the rebuild branch (ADR-015).
+- Fix: page readers throw `KVMissError` instead of caching misses (standings/teams were pinned "unavailable" up to 1 h).
+- Fix: single " | GoalRadar" title suffix (175 → 0 of 366 prerendered pages duplicated); `pageTitle()` helper; guard test.
+- New: `scripts/dev/local-harness.mjs` + `e2e-local.mjs` (fixture provider + in-process KV) — verified all P0 pages with data, 0 provider calls while rendering, KV-outage safe.
+- Validation: jest 659/659, tsc 0, lint 0 errors / 85 warnings, scans PASS, WC checks PASS, frozen 104, build 385 / 0 provider calls.
+
 ## 2026-11-28 — P0: rotation checkpoints
 
 - `P0-ROTATION-CHECKPOINTS.md`: CP0–CP9 with owner stops, evidence log, Production-specific decisions (delete `DEBUG_TOKEN` because `main` accepts it only in URLs; regenerate api-football because failover is on in `main`), Upstash maintenance-window procedure, PowerShell 5.1 validation commands (parsed with the 5.1 parser), workflow gates on run JSON and Upstash key TTL.

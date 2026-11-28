@@ -147,3 +147,13 @@ Decision: On `VERCEL_ENV=preview`, `src/lib/preview-isolation.ts` (run from `nex
 Rationale: The Vercel project scopes production KV to All Environments and secrets/provider keys to Production and Preview (observed 2026-11-27); page traffic writes KV through 26 modules, so cron-only guards could not isolate Preview.
 Consequences: A Preview project must define `PREVIEW_KV_REST_API_URL`/`PREVIEW_KV_REST_API_TOKEN` (dedicated database) and `PREVIEW_*` secrets. Production behaviour is unchanged. Evidence: `docs/reports/goalradar-rebaseline/B6-3-PREVIEW-ISOLATION-REPORT.md`.
 Supersedes: Extends ADR-011 and the Batch 6 preview guards (`env-guard.ts`)
+
+## ADR-015: Continue the Rebuild Branch; Page Readers Never Cache a KV Miss
+
+ID: ADR-015
+Status: Accepted (2026-11-28)
+Date: 2026-11-28
+Decision: GoalRadar continues on `feature/goalradar-platform-rebuild` (ingest → KV → read-only pages, ADR-012) instead of a fresh application; targeted simplifications follow. Page readers in `src/lib/api.ts` throw `KVMissError` on a KV miss so the in-memory `withCache` layer never stores a miss. Page titles do not include " | GoalRadar"; the root layout template adds it once (`pageTitle()` for variable-built titles). Local end-to-end verification uses `scripts/dev/local-harness.mjs` (fixture provider + in-process KV, never on Vercel).
+Rationale: A local end-to-end run (real orchestrator, build and pages on fixture data) showed the architecture working; the observed failures were `main`-only behaviour (global 403 latch), scheduling gaps, Free-plan limits, a cached-miss defect and duplicated titles — none solved by a rewrite.
+Consequences: During a KV outage page readers re-read KV per render (no pinned empty state); the stale-on-error fallback still serves the last good value. New metadata titles must not end in " | GoalRadar" (guarded by a test). Evidence: `docs/reports/goalradar-rebaseline/GOALRADAR-EXECUTION-REPORT.md`.
+Supersedes: none (extends ADR-012)

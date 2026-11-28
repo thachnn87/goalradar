@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## Autonomous execution (2026-11-28) — strategy decided; site verified locally; production owner-gated
+
+Read `docs/reports/goalradar-rebaseline/GOALRADAR-EXECUTION-REPORT.md` and `GOALRADAR-REBUILD-STRATEGY.md` (ADR-015: continue this branch). CP1 done (`CP1-FOOTBALL-DATA-ACCOUNT-REVIEW.md`): Free plan, no live scores, no account-side 403 explanation. Fixed: KV-miss pinning in page readers; duplicated titles (0/366 now). New local harness `scripts/dev/` proves pages render with data and make 0 provider calls. Next autonomous: strategy follow-ups 3–5. Owner: CP2–CP9, Preview, deploy approval, scheduler cadence, live-score plan. Shell rule: never pass Markdown/backticks in shell strings; MSYS mangles `/path` args — use file scripts.
+
+---
+
 ## P0 rotation checkpoints (2026-11-28) — WAITING AT CP1 (owner)
 
 Execution order: `docs/reports/goalradar-rebaseline/P0-ROTATION-CHECKPOINTS.md` (CP0–CP9, checkpoint log §10). Production (`main`) facts: `DEBUG_TOKEN` routes accept only `?token=` → delete `DEBUG_TOKEN` from Production instead of rotating; api-football failover is ON by default on `main` → regenerate, not delete; KV feed checks need the Upstash Data Browser (`ADMIN_SECRET` not set). The agent performs no provider/Vercel/GitHub action; resume by asking the owner for the CP result.
