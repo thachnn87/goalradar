@@ -195,7 +195,11 @@ const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 function load() {
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      if (!existsSync(KV_FILE)) { if (loadedMtime < 0) { store = new Map(); loadedMtime = 0; } return; }
+      if (!existsSync(KV_FILE)) {
+        if (loadedMtime > 0) return;                 // file briefly absent mid-rename: keep what we have
+        if (attempt < 3) { pause(25 * (attempt + 1)); continue; }
+        store = new Map(); loadedMtime = 0; return;  // genuinely no data yet
+      }
       const mt = statSync(KV_FILE).mtimeMs;
       if (mt === loadedMtime) return;
       const raw = JSON.parse(readFileSync(KV_FILE, 'utf8'));
@@ -207,6 +211,10 @@ function load() {
   process.stderr.write('[local-harness] WARNING: could not read the KV file after retries; using the last loaded state\n');
 }
 function save() {
+  // HARNESS_KV_READONLY=1 (set by e2e-local for `next build`): parallel build
+  // workers keep their writes in memory, so the shared file is never renamed
+  // while other workers read it (a reader in that window saw "no file" = empty KV).
+  if (process.env.HARNESS_KV_READONLY === '1') return;
   const out = [...store.entries()].map(([k, e]) => [k, { ...e, v: e.v instanceof Map ? [...e.v.entries()] : e.v instanceof Set ? [...e.v] : e.v }]);
   const tmp = `${KV_FILE}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(out));

@@ -62,6 +62,7 @@ async function startServer() {
 const redact = (s) => s.split(cronSecret).join('[cron-secret]');
 
 if (step === 'build') {
+  env.HARNESS_KV_READONLY = '1'; // see local-harness.mjs save()
   const t0 = Date.now();
   const r = await run(['build']);
   const pages = (r.out.match(/\((\d+)\/(\d+)\)/g) ?? []).at(-1);
