@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { Match, MatchDetail, HeadToHead, StandingTable, TeamDetail } from './types';
-import { withCache, TTL } from './cache';
+import { withCache, TTL, KVMissError } from './cache';
 import { withKVCache, SWR, readKVOnly, readKVOnlyWithMeta } from './kv-cache';
 import { recordAuditCall } from './api-audit';
 import { getCachedLiveMatches, getCachedWCLiveMatches, getCachedLiveMatchesWithMeta, type LiveFetchResult } from './live-cache';
@@ -333,7 +333,7 @@ export async function getUpcomingMatchesCached(
     const data = await withCache(key, TTL.FIXTURES, async () => {
       const hit = await readKVOnlyWithMeta<{ matches: Match[]; resultSet: { count: number } }>(key);
       if (hit && Array.isArray(hit.data?.matches)) return { ...hit.data, fetchedAt: hit.fetchedAt };
-      return { matches: [] as Match[], resultSet: { count: 0 }, fetchedAt: null };
+      throw new KVMissError(key); // never pin a miss in L1
     });
     return { ...data, matches: await overlayMatchStates(data.matches) };
   } catch {
@@ -355,7 +355,7 @@ export async function getRecentMatchesCached(
     const data = await withCache(key, TTL.FIXTURES, async () => {
       const hit = await readKVOnlyWithMeta<{ matches: Match[] }>(key);
       if (hit && Array.isArray(hit.data?.matches)) return { matches: hit.data.matches, fetchedAt: hit.fetchedAt };
-      return { matches: [] as Match[], fetchedAt: null };
+      throw new KVMissError(key); // never pin a miss in L1
     });
     // DATA-2: snapshot-authoritative state (fresher live scores on this list)
     return { matches: await overlayMatchStates(data.matches), fetchedAt: data.fetchedAt ?? null };
@@ -540,7 +540,7 @@ async function getStandingsCachedImpl(competition: string): Promise<{
         console.warn('[Standings] WC: no real standings (KV miss + authority empty) — returning UNAVAILABLE, synthetic fallback suppressed');
         return { standings: [], competition: wcMeta };
       }
-      return empty;
+      throw new KVMissError(key); // never pin a miss in L1 (was: 1 h of "unavailable")
     });
   } catch {
     // INC-WC-DATA-001: completed WC 2026 — never fall back to the synthetic skeleton
@@ -616,10 +616,10 @@ export async function getTodayMatchesCachedWithMeta(
       if (inner && Array.isArray(inner.data?.matches)) {
         return { matches: inner.data.matches, tier: inner.tier, fetchedAt: inner.fetchedAt };
       }
-      // No static fallback for cross-competition today view — return empty
-      // (cron will populate this on next run via refreshEndpoint)
+      // No static fallback for cross-competition today view. The miss is
+      // thrown (not cached) so the next ingest shows up on the next request.
       console.warn('[API] getTodayMatchesCached: KV miss, returning empty');
-      return { matches: [] as Match[], tier: 'miss' as const, fetchedAt: null };
+      throw new KVMissError(key);
     });
     // DATA-2: snapshot-authoritative state
     return { ...data, matches: await overlayMatchStates(data.matches) };
@@ -733,7 +733,8 @@ export async function getHeadToHeadCached(id: string): Promise<HeadToHead | null
   try {
     return await withCache(key, TTL.MATCH, async () => {
       const data = await readKVOnly<HeadToHead>(key);
-      return data ?? null;
+      if (data) return data;
+      throw new KVMissError(key);
     });
   } catch {
     return null;
@@ -781,7 +782,11 @@ export async function getTeamMatchesCached(id: string): Promise<{ matches: Match
 export async function getTeamCached(id: string): Promise<TeamDetail | null> {
   const key = `/teams/${id}`;
   try {
-    return await withCache(key, TTL.STANDINGS, async () => readKVOnly<TeamDetail>(key));
+    return await withCache(key, TTL.STANDINGS, async () => {
+      const data = await readKVOnly<TeamDetail>(key);
+      if (data) return data;
+      throw new KVMissError(key); // a team not yet ingested must not stay "unavailable" for 1 h
+    });
   } catch {
     return null;
   }

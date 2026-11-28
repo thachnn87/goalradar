@@ -94,6 +94,20 @@ function staleAge(entry: CacheEntry): number {
  * @param ttl       Time-to-live in seconds (use TTL.* constants).
  * @param fetcher   Async function that performs the actual data fetch.
  */
+/**
+ * Rebuild (2026-11-28): thrown by page readers when KV holds no entry, so
+ * withCache() never stores a miss. Storing an empty result pinned "unavailable"
+ * for the whole L1 TTL (up to 1 h) even after the next ingest had written the
+ * data; a thrown miss is not cached and still lets the stale-on-error fallback
+ * serve the last good value. Callers catch it and render their empty state.
+ */
+export class KVMissError extends Error {
+  constructor(key: string) {
+    super(`KV miss: ${key}`);
+    this.name = 'KVMissError';
+  }
+}
+
 export async function withCache<T>(
   key:     string,
   ttl:     number,
