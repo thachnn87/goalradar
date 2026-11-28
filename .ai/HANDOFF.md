@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## P0 rotation checkpoints (2026-11-28) — WAITING AT CP1 (owner)
+
+Execution order: `docs/reports/goalradar-rebaseline/P0-ROTATION-CHECKPOINTS.md` (CP0–CP9, checkpoint log §10). Production (`main`) facts: `DEBUG_TOKEN` routes accept only `?token=` → delete `DEBUG_TOKEN` from Production instead of rotating; api-football failover is ON by default on `main` → regenerate, not delete; KV feed checks need the Upstash Data Browser (`ADMIN_SECRET` not set). The agent performs no provider/Vercel/GitHub action; resume by asking the owner for the CP result.
+
+---
+
 ## P0 rotation support (2026-11-28, later) — tooling validated; BLOCKED on owner execution
 
 Read `docs/reports/goalradar-rebaseline/P0-ROTATION-SUPPORT.md`. Post-rotation check corrected (public pages now exist on `main`; `--skip-freshness`; identical-value and Node-version guards; PowerShell 5.1 snippet tested). Run #143 root cause: intermittent football-data HTTP 403 → `main` suspends all provider calls (rate-safe `disabled`) + GitHub schedule gaps → 12 h FINISHED feed expired; green runs hid it (HTTP-200-only check). Keep repair-enrichment disabled on `main`; check football-data account status before rotating the key.

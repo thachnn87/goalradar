@@ -8,6 +8,10 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-28 — P0: rotation checkpoints
+
+- `P0-ROTATION-CHECKPOINTS.md`: CP0–CP9 with owner stops, evidence log, Production-specific decisions (delete `DEBUG_TOKEN` because `main` accepts it only in URLs; regenerate api-football because failover is on in `main`), Upstash maintenance-window procedure, PowerShell 5.1 validation commands (parsed with the 5.1 parser), workflow gates on run JSON and Upstash key TTL.
+
 ## 2026-11-28 — P0: rotation support
 
 - `post-rotation-check.mjs`: public pages limited to routes present on `main` (previous list would have failed falsely), `--skip-freshness`, identical-value and Node 18 guards, notes for unverified old value; tests 4 → 9 incl. a Windows PowerShell 5.1 run of the runbook snippet.
