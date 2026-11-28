@@ -2,14 +2,11 @@ import { cache } from 'react';
 import { Match, MatchDetail, HeadToHead, StandingTable, TeamDetail } from './types';
 import { withCache, TTL, KVMissError } from './cache';
 import { withKVCache, SWR, readKVOnly, readKVOnlyWithMeta } from './kv-cache';
-import { recordAuditCall } from './api-audit';
 import { getCachedLiveMatches, getCachedWCLiveMatches, getCachedLiveMatchesWithMeta, type LiveFetchResult } from './live-cache';
 import { providerManager } from './providers/manager';
 import { recordDataSource } from './data-source-tracker';
 import { LEAGUES } from './leagues';
 import { getStaticWCGroupTables } from './wc-static-groups';
-
-const BASE_URL = 'https://api.football-data.org/v4';
 
 // ---------------------------------------------------------------------------
 // Error types (defined in errors.ts to avoid circular imports; re-exported
@@ -18,146 +15,12 @@ const BASE_URL = 'https://api.football-data.org/v4';
 // ---------------------------------------------------------------------------
 
 export { NotFoundError, ApiUnavailableError } from './errors';
-import { NotFoundError, ApiUnavailableError } from './errors';
 // DATA-2: snapshot-authoritative state overlay (forward-only transitions)
 import { overlayMatchStates, STATE_RANK } from './match-state-overlay';
 
-// ---------------------------------------------------------------------------
-// HTTP layer  (retry + timeout + 429 back-off + Next.js ISR)
-// ---------------------------------------------------------------------------
-
-/** Parse the `Retry-After` response header.
- *  Returns seconds to wait, capped at 60 s so we never block a response
- *  for more than a minute.  Returns 0 if the header is absent or invalid. */
-function parseRetryAfter(headers: Headers): number {
-  const raw = headers.get('retry-after');
-  if (!raw) return 0;
-  // Numeric form: "Retry-After: 30"
-  const seconds = parseInt(raw, 10);
-  if (!isNaN(seconds)) return Math.min(seconds, 60);
-  // HTTP-date form: "Retry-After: Wed, 21 Oct 2015 07:28:00 GMT"
-  const date = Date.parse(raw);
-  if (!isNaN(date)) return Math.min(Math.ceil((date - Date.now()) / 1000), 60);
-  return 0;
-}
-
-async function fetchFromAPI<T>(endpoint: string, revalidate: number): Promise<T> {
-  // NOTE: fetchFromAPI is legacy dead-code — all public api.ts functions now
-  // route through providerManager → FootballDataProvider (which uses its own
-  // rate-limited fetchRaw). Kept here for backward compatibility only.
-  // Retry policy mirrors football-data.ts: 403 never retried, 5xx/timeout max
-  // 1 retry, 429 waits exact Retry-After then 1 retry.
-  const MAX_ATTEMPTS = 2; // 1 initial + max 1 retry
-
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const controller  = new AbortController();
-    const timeoutId   = setTimeout(() => controller.abort(), 10_000);
-    const _fetchStart = Date.now();
-    let   res!: Response;
-
-    try {
-      res = await fetch(`${BASE_URL}${endpoint}`, {
-        headers: { 'X-Auth-Token': process.env.FOOTBALL_API_KEY ?? '' },
-        next:    { revalidate },
-        signal:  controller.signal,
-      });
-    } catch (err) {
-      clearTimeout(timeoutId);
-      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
-      console.error(
-        `[API] ${isTimeout ? 'TIMEOUT' : 'FETCH_ERROR'} ${endpoint}` +
-        ` (attempt ${attempt}/${MAX_ATTEMPTS}): ${isTimeout ? '10s exceeded' : (err instanceof Error ? err.message : String(err))}`,
-      );
-      if (attempt < MAX_ATTEMPTS) { await new Promise((r) => setTimeout(r, 1_000)); continue; }
-      throw new ApiUnavailableError(isTimeout ? 'timeout' : 'unknown');
-    }
-    clearTimeout(timeoutId);
-
-    if (res.ok) {
-      recordAuditCall({ endpoint, source: 'network', durationMs: Date.now() - _fetchStart });
-      return res.json() as Promise<T>;
-    }
-
-    const body = await res.text().catch(() => '');
-
-    if (res.status === 404) {
-      console.warn(`[API] 404 ${endpoint}`);
-      throw new NotFoundError();
-    }
-
-    // 403 — account/key disabled; NEVER retry.
-    if (res.status === 403) {
-      console.error(`[PROVIDER_DISABLED] api.ts | endpoint=${endpoint} | ${body.slice(0, 120)}`);
-      throw new ApiUnavailableError('disabled');
-    }
-
-    // 429 — respect Retry-After exactly; one retry only.
-    if (res.status === 429) {
-      const retryAfterSec = parseRetryAfter(res.headers);
-      const waitMs        = retryAfterSec > 0 ? retryAfterSec * 1_000 : 60_000;
-      console.warn(
-        `[RETRY_AFTER] api.ts | endpoint=${endpoint} | waitMs=${waitMs}` +
-        ` | attempt=${attempt}/${MAX_ATTEMPTS}`,
-      );
-      if (attempt < MAX_ATTEMPTS) { await new Promise((r) => setTimeout(r, waitMs)); continue; }
-      throw new ApiUnavailableError('rate_limit');
-    }
-
-    // 5xx — one retry after 1 s.
-    if (res.status >= 500) {
-      console.error(`[API] ${res.status} SERVER_ERROR ${endpoint} (attempt ${attempt}/${MAX_ATTEMPTS}): ${body.slice(0, 200)}`);
-      if (attempt < MAX_ATTEMPTS) { await new Promise((r) => setTimeout(r, 1_000)); continue; }
-      throw new ApiUnavailableError('http');
-    }
-
-    // Other 4xx — never retry.
-    console.error(`[API] ${res.status} ${endpoint}: ${body.slice(0, 200)}`);
-    throw new ApiUnavailableError('http');
-  }
-
-  throw new ApiUnavailableError();
-}
-
-// ---------------------------------------------------------------------------
-// Cache routing helpers
-//
-// Three-tier caching strategy:
-//   L1 (in-memory, cache.ts)   — sub-ms, per-process, stale-on-error fallback.
-//   L2 (Vercel KV, kv-cache.ts) — ~10 ms Redis, cross-instance SWR,
-//                                  disaster-recovery key (7-day TTL).
-//   L3 (Next.js fetch cache)   — CDN / ISR, via `next: { revalidate }`.
-//
-// fetchWithKV  — L1 → L2 (KV/SWR) → L3/network
-//   Used for: fixtures, standings, match details, WC structural data.
-//
-// fetchDirect  — L1 → L3/network (no KV — data too volatile for KV overhead)
-//   Used for: today's matches.
-//             (live matches route through live-cache.ts: L1 → L2/KV → API)
-// ---------------------------------------------------------------------------
-
-function fetchWithKV<T>(
-  endpoint: string,
-  memTtl:   number,
-  swr:      { fresh: number; stale: number },
-): Promise<T> {
-  return withCache<T>(
-    endpoint,
-    memTtl,
-    () => withKVCache<T>(
-      endpoint,
-      swr,
-      () => fetchFromAPI<T>(endpoint, swr.fresh),
-    ),
-  );
-}
-
-function fetchDirect<T>(endpoint: string, memTtl: number): Promise<T> {
-  return withCache<T>(
-    endpoint,
-    memTtl,
-    () => fetchFromAPI<T>(endpoint, memTtl),
-  );
-}
+// Rebuild (2026-11-28): the legacy direct-HTTP layer (fetchFromAPI, fetchWithKV,
+// fetchDirect, parseRetryAfter) was removed — it had no callers. Pages read KV
+// only (ADR-012); the provider adapters in ./providers own all provider HTTP.
 
 // ---------------------------------------------------------------------------
 // Public API functions
@@ -470,13 +333,16 @@ async function computeWCStandingsFromAuthority(builtAt: string): Promise<Standin
 async function getStandingsCachedImpl(competition: string): Promise<{
   standings:   StandingTable[];
   competition: { name: string; emblem: string };
+  /** Last successful ingest of this table (KV entry fetchedAt); null when unknown. */
+  fetchedAt?:  number | null;
 }> {
   const key = `/competitions/${competition}/standings`;
   const wcMeta = { name: 'FIFA World Cup 2026', emblem: '' };
   const empty  = { standings: [] as StandingTable[], competition: { name: '', emblem: '' } };
   try {
     return await withCache(key, TTL.STANDINGS, async () => {
-      const data = await readKVOnly<{ standings: StandingTable[]; competition: { name: string; emblem: string } }>(key);
+      const hit = await readKVOnlyWithMeta<{ standings: StandingTable[]; competition: { name: string; emblem: string } }>(key);
+      const data = hit?.data ?? null;
       if (data) {
         if (competition === 'WC') {
           // Merge live data with static skeleton so all 12 groups are always present.
@@ -515,7 +381,7 @@ async function getStandingsCachedImpl(competition: string): Promise<{
           const nonTotal = data.standings.filter(s => s.type !== 'TOTAL');
           return { standings: [...merged, ...nonTotal], competition: data.competition.name ? data.competition : wcMeta };
         }
-        return data;
+        return { ...data, fetchedAt: hit?.fetchedAt ?? null };
       }
       // DATA-18WC.13: KV miss — try authority-derived standings before all-zero skeleton.
       // FD API /competitions/WC/standings returns 403 (tier restriction), activating

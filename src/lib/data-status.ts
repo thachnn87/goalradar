@@ -53,6 +53,8 @@ export interface StandingsPayload {
   standings: StandingTable[];
   competition: { name: string; emblem: string };
   season?: SeasonInfo | null;
+  /** Last successful GoalRadar ingest of this table (epoch ms); null/absent when unknown. */
+  fetchedAt?: number | null;
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;

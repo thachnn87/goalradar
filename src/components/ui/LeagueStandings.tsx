@@ -6,6 +6,9 @@ import StandingsTable from '@/components/StandingsTable';
 import StateMessage, { standingsStateCopy } from './StateMessage';
 import FreshnessNote from './FreshnessNote';
 
+/** A table older than this is labelled "data may be out of date". */
+export const STANDINGS_STALE_AFTER_MS = 3 * 3_600_000;
+
 /**
  * Standings block for a league: honest state handling + one table per TOTAL
  * table (league phase or groups). `limit` makes a compact preview.
@@ -46,7 +49,9 @@ export default function LeagueStandings({ view, limit }: { view: LeagueView; lim
           Full {league.shortName} table →
         </Link>
       ) : (
-        <FreshnessNote state={state} />
+        // Rebuild 2026-11-28: show when GoalRadar last refreshed this table and
+        // flag it once it is older than three orchestrator cycles' worth (3 h).
+        <FreshnessNote state={state} fetchedAt={view.payload?.fetchedAt ?? null} staleAfterMs={STANDINGS_STALE_AFTER_MS} nowMs={view.nowMs} />
       )}
     </div>
   );

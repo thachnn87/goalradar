@@ -21,6 +21,8 @@ export interface LeagueView {
   upcoming: Match[];
   results: Match[];
   today: string;
+  /** Time the view was built (epoch ms) — lets renderers judge staleness without impure calls. */
+  nowMs: number;
 }
 
 export const LEAGUE_STATIC_PARAMS = LEAGUES.map((l) => ({ slug: l.slug }));
@@ -59,6 +61,7 @@ export const getLeagueView = cache(async (slug: string): Promise<LeagueView> => 
     upcoming,
     results,
     today,
+    nowMs,
   };
 });
 
