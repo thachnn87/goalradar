@@ -8,6 +8,11 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-28 — P0: rotation readiness
+
+- `scripts/post-rotation-check.mjs` (owner-run, read-only, Bearer header only; checks pages, new/old secret, job freshness, query-string triggers) with 4 tests on a recorded fake network.
+- `P0-ROTATION-READINESS.md`: dependency map incl. Upstash continuity, one-at-a-time checklist R0–R7, Vercel scope matrix, legacy Preview deletion runbook, workflow recovery (repair-enrichment #143 = 503 data condition), monitoring plan, agent shell incident record. History-rewrite proposal extended (public tip, branches, PR #1 refs, clones/caches, backup/restore, Support).
+
 ## 2026-11-27 — B6.3.1: emergency containment
 
 - `src/proxy.ts` applies the Preview isolation at module load (gate isolated even without the instrumentation hook); 3 tests (mutation-checked). Local contrast: Preview gate 404 for the production secret on 6 surfaces vs 200 in production mode.

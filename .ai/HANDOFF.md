@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## P0 security remediation support (2026-11-28) — procedures ready; BLOCKED on owner execution
+
+Read `docs/reports/goalradar-rebaseline/P0-ROTATION-READINESS.md` (checklist R0–R7, scope matrix, legacy deletion runbook, workflow recovery, monitoring plan). Public `main` still `832d0a0` with 13 findings. New owner tool: `scripts/post-rotation-check.mjs` (GET only, Bearer header, values never printed). Repair-enrichment #143 failure = HTTP 503 data condition, not auth. Vercel session had expired on 2026-11-28 — scopes are the 2026-11-27 observation. Agent incident (§9 of the P0 report): never pass text containing backticks inside a double-quoted shell string; write such text with the file tool.
+
+---
+
 ## B6.3.1 Emergency containment (2026-11-27) — BLOCKED on owner revocation
 
 Read `docs/reports/goalradar-rebaseline/B6-3-1-EMERGENCY-CONTAINMENT.md` first. **The public default branch `main` still shows E-1…E-4 in its current files**; `CRON_SECRET`/`REVALIDATE_SECRET`/`DEBUG_TOKEN` predate their exposure (not rotated). Legacy Preview `4UGLFw7H22U5fcSnCnBVgfXQwQSG` (2026-09-08) holds production credentials but is behind Vercel Authentication (no bypass/links/exceptions). Code: `src/proxy.ts` now applies the Preview isolation itself (F-1). Owner order: containment §3 R0–R6 → §2 delete legacy deployment → §4 workflows → `B6-3-1-HISTORY-REWRITE-PROPOSAL.md`. Never push before revocation. Bundle manifest: `C:devgoalradar-backupsMANIFEST.txt`.

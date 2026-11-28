@@ -2,7 +2,7 @@
 
 Status: Proposal — **not executed; requires owner approval; only after revocation**
 Owner: Project maintainer
-Last Reviewed: 2026-11-27
+Last Reviewed: 2026-11-28
 Update Trigger: Update when the owner approves, schedules or completes the rewrite.
 Authority: Proposal. Earlier plan: `B0-SECURITY-BASELINE.md` §2. Exposure evidence: `B6-3-1-EMERGENCY-CONTAINMENT.md` §1.
 
@@ -58,3 +58,19 @@ Recommendation: **A immediately, then B, then decide C** (C is reasonable for a 
 - [ ] Vercel auto-deploy paused during the window
 - [ ] Re-clone instruction sent to anyone with a clone (incl. local `C:\dev\goalradar`, the retired checkout is archived)
 - [ ] Support request submitted
+
+## 6. Update 2026-11-28 (P0)
+
+**Preconditions (all required, in order):** P0 checklist R1–R6 complete (`P0-ROTATION-READINESS.md`) → legacy Preview deleted → cleanup decision for the public tip → this rewrite.
+
+| Topic | Detail |
+|---|---|
+| Public `main` | GitHub shows `main` at `832d0a0` (2026-09-08) [O, 2026-11-28]; its **current files** contain E-1…E-4 (13 scanner findings in 7 files). Rewriting history is not enough on its own: the rewritten `main` must also drop/redact those files at its tip. Fastest exposure reduction after rotation: one owner-approved cleanup commit on `main`, then the rewrite. |
+| Other remote branches (7) | `epic/wc-frozen-flip`, `claude/laughing-visvesvaraya-aa5780`, `fix/inc-002-results-empty-state`, `fix/wc-group-standings-integrity`, `fix/wc-knockout-schedule-dates` (E-1…E-4); `claude-fixes`, `vercel/react-server-components-cve-vu-pd5k97` (E-1 commits of 2026-06-02). Delete stale branches before the rewrite rather than rewriting them; any kept branch is rewritten in the same mirror run. |
+| PR #1 / `refs/pull/1/*` | Open PR by `vercel[bot]` from `vercel/react-server-components-cve-vu-pd5k97` [O]. `refs/pull/1/head` and `refs/pull/1/merge` are GitHub-managed and keep the old commits after a force-push. Close the PR (re-apply its fix on the rewritten base if still wanted) and list `refs/pull/1/*` in the GitHub Support request. |
+| Forks | none on 2026-11-27 [O]; re-check immediately before the rewrite (a later fork keeps the values). |
+| Existing clones and caches | Number of clones unknown (public) [U]. GitHub keeps unreachable commits viewable by SHA until garbage collection; search engines, archives and build caches may hold copies. The owner cannot clean these — **revocation is the real remedy**; the rewrite only stops further casual discovery. Known local clones: `C:\dev\goalradar` (re-clone after the rewrite) and the retired OneDrive checkout (archive after rotation; never push from it). |
+| Backup | Before: encrypted bundle of all refs (create with `--all`, verify, restore-test, gpg AES-256, approved storage) **and** an offline mirror clone. The pre-rewrite bundle still contains the (by then revoked) values — keep it encrypted. |
+| Restoration | Before the push: discard the working mirror and start again. After the push: clone the pre-rewrite bundle as a mirror and force-push it back (re-exposes only revoked values). Keep the pre-rewrite bundle until the rewritten repository has passed §4 step 5 and one full Production deploy. |
+| GitHub Support | Submit a sensitive-data removal request: repository, affected commit SHAs (§1), `refs/pull/1/*`, confirmation that the credentials were rotated; ask for cached views and unreachable objects to be purged. Record the ticket reference here. |
+| Validation of rewritten history | history scan over all refs → 0 findings for E-1…E-4; scan of every branch tip → 0; on `feature/goalradar-platform-rebuild`: clean install, tests, both secret scans and the frozen-dataset check (`c9498255…`, 104 matches); commit counts per branch unchanged; tree diff vs pre-rewrite limited to the redacted files. |
