@@ -303,9 +303,15 @@ describe('ORCH-001 run budget (long-running operation)', () => {
 describe('DEP-0.2B — archived WC-2026: no on-demand ISR revalidation', () => {
   beforeEach(() => { mockWcFrozen = true; });
 
-  test('WC tasks succeed but the 88-path WC revalidation is skipped as wc_archived_frozen', async () => {
+  test('archived: WC provider tasks, seeding and the 88-path revalidation are all skipped as wc_archived_frozen', async () => {
     const { res, body, task } = await run();
-    expect(task('wc-all-matches')?.status).toBe('OK');           // provider tasks unchanged in this step
+    // Rebuild 2026-11-28: no public page reads these feeds while archived.
+    for (const label of ['wc-all-matches', 'wc-upcoming', 'wc-finished', 'wc-recent', 'standings-wc', 'wc-seed']) {
+      expect(task(label)).toMatchObject({ status: 'SKIPPED', reason: 'wc_archived_frozen' });
+    }
+    expect(refreshMock.mock.calls.map((c: unknown[]) => String(c[0])).filter((ep) => ep.includes('/competitions/WC'))).toEqual([]);
+    expect(seedMock).not.toHaveBeenCalled();
+    expect(task('standings-pl')?.status).toBe('OK');               // league data unaffected
     expect(task('revalidation')).toMatchObject({ status: 'SKIPPED', reason: 'wc_archived_frozen', class: 'non-critical' });
     expect(revalMock).not.toHaveBeenCalled();
     expect(body.outcome).toBe('SUCCESS');                          // a skipped non-critical task never degrades the run

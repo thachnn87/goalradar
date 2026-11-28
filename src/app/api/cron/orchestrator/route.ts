@@ -211,6 +211,7 @@ const LEAGUE_RECENT_MIN_INTERVAL   =      3_600;
 export function buildTasks(clock: () => number = Date.now, scope: OrchestratorScope = 'full'): OrchestratorTask[] {
   const day = (ms: number) => new Date(ms).toISOString().split('T')[0];
   const leagues = COMPETITIONS.filter(({ code }) => code !== 'WC');
+  const wcArchivedSkip = WC_2026_HISTORICAL_AVAILABLE ? { skip: 'wc_archived_frozen' as const } : {};
 
   // Batch 1: per-league upcoming fixtures and recent results (previously no
   // cron writer → league fixtures/results pages were empty in production).
@@ -296,15 +297,22 @@ export function buildTasks(clock: () => number = Date.now, scope: OrchestratorSc
     // Phase-A ordering above — cannot starve the live league standings.
     // PERF-6: minIntervalSec guards prevent re-fetching data still inside the
     // 30-min freshness window even though the cron fires more often.
+    // Rebuild (2026-11-28): while WC-2026 is archived, NO public page or required
+    // pipeline reads these feeds (pages, bracket VM and round pages all read the
+    // frozen dataset; only authenticated diagnostics do), so they are not
+    // requested: ~5 provider calls × 7 s of the 300 s budget go to league data.
+    // Removing the frozen dataset re-enables them automatically.
     {
       label:    'wc-all-matches',
       critical: false,
+      ...wcArchivedSkip,
       run:      () => refreshEndpoint('/competitions/WC/matches', WC_FRESH, WC_STALE,
         { minIntervalSec: WC_MIN_INTERVAL_SEC, caller: CALLER }),
     },
     {
       label:    'wc-upcoming',
       critical: false,
+      ...wcArchivedSkip,
       run:      () => refreshEndpoint(
         '/competitions/WC/matches?status=SCHEDULED,TIMED',
         FIXTURES_FRESH,
@@ -315,6 +323,7 @@ export function buildTasks(clock: () => number = Date.now, scope: OrchestratorSc
     {
       label:    'wc-finished',
       critical: false,
+      ...wcArchivedSkip,
       // DATA-16D: use WC_STALE (12 h) as KV TTL — finished results never change,
       // so a long stale window prevents the "No results" gap when the cron is delayed.
       // freshSec stays at FIXTURES_FRESH (15 min) so the SWR trigger still fires on reads.
@@ -328,6 +337,7 @@ export function buildTasks(clock: () => number = Date.now, scope: OrchestratorSc
     {
       label:    'wc-recent',
       critical: false,
+      ...wcArchivedSkip,
       run:      () => {
         const nowMs = clock();
         return refreshEndpoint(
@@ -554,6 +564,10 @@ async function runOrchestrator(
   let seedResult: WorldCupPrewarmResult | null = null;
   const seedTask = scope === 'live'
     ? skippedTask('wc-seed', 'non-critical', 'out_of_scope')
+    : WC_2026_HISTORICAL_AVAILABLE
+    // Archived WC-2026: match pages read the frozen dataset; seeding per-match
+    // snapshots from the provider would only spend budget (and 403s on Free).
+    ? skippedTask('wc-seed', 'non-critical', 'wc_archived_frozen')
     : !owned
     ? skippedTask('wc-seed', 'non-critical', 'lock_lost')
     : await runIsolatedTask('wc-seed', 'non-critical', budget, L.seedReserveMs, async () => {
