@@ -49,9 +49,9 @@ Yes — verified end-to-end on 2026-11-28 [V]:
 
 1. **Scheduler with real cadence** (owner/infra): GitHub cron is best-effort (~6 h gaps). Options: Vercel Pro cron (`OPERATIONS.md` has the exact `vercel.json`), or an external scheduler sending `Authorization: Bearer` (UptimeRobot custom headers). Without this, "live" stays ~hours old regardless of code.
 2. **Live scores** (business): Free tier = delayed. Real live requires the €12/month tier (or another provider). The code already has `scope=live` runs and a live feed.
-3. Drop WC provider tasks from the orchestrator once confirmed unused by pages (WC is archived/frozen) — saves ~5 calls × 7 s per run of a 300 s budget.
-4. Remove legacy `fetchFromAPI` in `src/lib/api.ts` (documented dead code).
-5. League table pages: add the freshness line shown on other pages.
+3. ✔ Done 2026-11-28: WC provider tasks and WC seeding skipped while archived (`wc_archived_frozen`).
+4. ✔ Done 2026-11-28: legacy direct-HTTP layer removed.
+5. ✔ Done 2026-11-28: league tables show last refresh time and staleness.
 
 ## 5. Production path (owner-gated, unchanged)
 

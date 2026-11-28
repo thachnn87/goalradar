@@ -8,6 +8,14 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-28 — Continuation: cleanups and recovery package
+
+- Orchestrator skips WC provider tasks and WC seeding while WC-2026 is archived (harness ingest SUCCESS, 0 WC calls).
+- Removed the unused direct-HTTP layer from `src/lib/api.ts` (provider adapter is the single football-data egress; lint 85 → 83).
+- League tables show last refresh time / staleness (standings carry `fetchedAt`).
+- Harness: read-only KV during builds. Reports: credential rotation status (token compromised; owner-only regeneration), production recovery plan (CP2–CP9, Preview, cut-over, acceptance, live-data options).
+- Validation: jest 664/664, tsc 0, lint 0 errors / 83 warnings, scans PASS, WC checks PASS, frozen 104, build 385 / 0 provider calls.
+
 ## 2026-11-28 — Autonomous execution: strategy, fixes, local e2e
 
 - CP1 football-data account review (read-only; token never used): Free plan, delayed scores, 10 calls/min.

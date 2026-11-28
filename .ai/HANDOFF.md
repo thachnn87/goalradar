@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-27
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## Continuation after CP1 (2026-11-28) — local work complete; production owner-gated
+
+Read `docs/reports/goalradar-rebaseline/PRODUCTION-RECOVERY-PLAN.md` and `CREDENTIAL-ROTATION-STATUS.md`. **football-data token is compromised** (owner screenshot): owner regenerates now (CP2, R1) and pastes it directly into Vercel; the agent never sees it. Done locally: WC tasks skipped while archived (ingest SUCCESS, 0 WC calls), legacy HTTP layer removed, league-table freshness. Open: intermittent empty build-time prerender (likely harness) — verify on Preview; live-score plan decision (§8: football-data €12/mo is the zero-code path).
+
+---
+
 ## Autonomous execution (2026-11-28) — strategy decided; site verified locally; production owner-gated
 
 Read `docs/reports/goalradar-rebaseline/GOALRADAR-EXECUTION-REPORT.md` and `GOALRADAR-REBUILD-STRATEGY.md` (ADR-015: continue this branch). CP1 done (`CP1-FOOTBALL-DATA-ACCOUNT-REVIEW.md`): Free plan, no live scores, no account-side 403 explanation. Fixed: KV-miss pinning in page readers; duplicated titles (0/366 now). New local harness `scripts/dev/` proves pages render with data and make 0 provider calls. Next autonomous: strategy follow-ups 3–5. Owner: CP2–CP9, Preview, deploy approval, scheduler cadence, live-score plan. Shell rule: never pass Markdown/backticks in shell strings; MSYS mangles `/path` args — use file scripts.

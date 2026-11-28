@@ -79,3 +79,42 @@ P0 rotation CP2–CP9; Preview project + dedicated KV; push/deploy approval; sch
 ## 7. Next autonomous action
 
 Implement strategy follow-ups 3–5 (drop WC provider tasks after confirming no reader, remove legacy `fetchFromAPI`, league-table freshness line), each with harness verification.
+
+## Continuation — 2026-11-28 (after CP1)
+
+Start HEAD `e91cd44` (verified: 4 commits, bundle `c084edb7…` verify OK, reports present, frozen 104).
+
+### Completed and verified (local)
+
+| Change | Evidence | Files |
+|---|---|---|
+| **A. WC provider tasks + WC seed skipped while WC-2026 is archived** (`wc_archived_frozen`) — proven unused: public WC pages, the bracket VM and round pages read the frozen dataset; only authenticated diagnostics read the feeds | harness ingest: **SUCCESS** (was PARTIAL), 30 tasks ok, 0 failed, **0 WC requests**; route test asserts all 6 skipped, no `/competitions/WC` call, league standings OK | `src/app/api/cron/orchestrator/route.ts`, `orchestrator-route.test.ts` |
+| **B. Legacy direct-HTTP layer removed** (`fetchFromAPI`, `fetchWithKV`, `fetchDirect`, `parseRetryAfter`, `BASE_URL`) — ESLint already reported the two callers as unused; no dynamic or test reference | the provider adapter is now the only file with the football-data URL (test); lint 85 → 83 warnings | `src/lib/api.ts` |
+| **C. League table freshness** — "Updated <time> UTC · Data: football-data.org", "data may be out of date" after 3 h, honest "Update time not available" | crawl: `/league/premier-league/standings` shows "Updated 28 Nov, 15:33 UTC"; tests (mutation-checked) | `src/lib/api.ts` (standings carry `fetchedAt`), `data-status.ts`, `league-view.ts`, `LeagueStandings.tsx` |
+| Harness: read-only KV during builds; transient missing-file handling | removes the parallel-writer race | `scripts/dev/*` |
+
+### Completed but only locally tested
+
+Everything above runs on fixture data with an emulated KV. No real provider data was ingested (the token is compromised and must not be used).
+
+### Not yet verified
+
+- One intermittent empty build-time prerender (`/league/premier-league/fixtures`, 1 of 2 builds, no KV error) — likely harness; verify on Preview (`PRODUCTION-RECOVERY-PLAN.md` §7).
+- ADR-014 runtime isolation on Vercel; workflow outcome gate on GitHub (branch not pushed).
+
+### Blocked by provider limitations
+
+- Live scores: Free plan = delayed (options and costs in `PRODUCTION-RECOVERY-PLAN.md` §8).
+- football-data token fingerprint check: session expired; regeneration is owner-only.
+
+### Requires an irreversible production action (owner)
+
+Token regeneration (CP2) and all of CP3–CP9, legacy Preview deletion, push/merge/deploy, scheduler change, plan purchase — package: `PRODUCTION-RECOVERY-PLAN.md`; status: `CREDENTIAL-ROTATION-STATUS.md`.
+
+### Gates
+
+jest 664/664 (47 suites); tsc 0; ESLint 0 errors / **83** warnings; `check:secrets`, `check:url-secrets` PASS; WC architecture PASS; frozen `c9498255…` 104; keyless build 385 pages / 0 provider calls / 0 duplicated titles; harness crawl 20 URLs: 0 bad, 0 provider calls, 0 server errors.
+
+### Next autonomous action
+
+After the owner completes CP2 and the Preview environment: run the Preview validation and two-build prerender check; then the cut-over checklist.

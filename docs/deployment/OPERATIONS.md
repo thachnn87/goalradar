@@ -115,3 +115,8 @@ Write rules (a rejected write leaves MAIN and DR untouched and returns a stable 
 ## Local end-to-end verification
 
 - `node scripts/dev/e2e-local.mjs <dir> build|ingest|crawl` runs the real app with fixture football data and an in-process Upstash emulator (`scripts/dev/local-harness.mjs`); no external service, no real token; refuses to run on Vercel. `HARNESS_KV_DOWN=1` simulates a KV outage. Fixture teams are fictional ("… (fixture)").
+
+## World Cup 2026 archive and ingest (2026-11-28)
+
+- While the frozen WC-2026 dataset is present (`WC_2026_HISTORICAL_AVAILABLE`), the orchestrator skips all WC provider tasks and WC snapshot seeding (`SKIPPED / wc_archived_frozen`); public WC pages read the frozen dataset only. Removing the dataset re-enables the tasks.
+- Recovery package and credential status: `docs/reports/goalradar-rebaseline/PRODUCTION-RECOVERY-PLAN.md`, `CREDENTIAL-ROTATION-STATUS.md`.
