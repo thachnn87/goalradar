@@ -18,7 +18,7 @@ import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
 import { frozenCanonicalMatches } from '@/lib/wc-frozen-view';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
@@ -28,7 +28,7 @@ const TITLE     = 'World Cup 2026 Matches Today – Live Scores & Schedule | Goa
 const DESC      = 'Find every FIFA World Cup 2026 match playing today. Live scores, kick-off times, results and where to watch — updated every minute.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'website', url: PAGE_URL },

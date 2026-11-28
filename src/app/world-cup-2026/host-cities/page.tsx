@@ -19,7 +19,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/host-cities`;
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Host Cities – USA, Canada & Mexico | GoalRadar',
+  title: 'FIFA World Cup 2026 Host Cities – USA, Canada & Mexico',
   description:
     'All host cities for the FIFA World Cup 2026. Sixteen venues across 13 cities in the United States, Canada and Mexico — stadium details, match counts and travel information for every host city.',
   alternates: { canonical: PAGE_URL },

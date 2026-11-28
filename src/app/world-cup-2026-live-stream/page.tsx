@@ -20,7 +20,7 @@ const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-live-stream`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Live Stream — How to Watch Free Online | GoalRadar',
+  title: 'World Cup 2026 Live Stream — How to Watch Free Online',
   description:
     'How to watch FIFA World Cup 2026 live stream free and legally. Best streaming platforms by country, free-to-air broadcasters, VPN guide and mobile apps — USA, UK, Canada, Australia and more.',
   alternates: { canonical: CANONICAL },

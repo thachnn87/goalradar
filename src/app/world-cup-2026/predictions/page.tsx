@@ -19,7 +19,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/predictions`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Predictions, Winner Odds & Tournament Forecasts | GoalRadar',
+  title: 'World Cup 2026 Predictions, Winner Odds & Tournament Forecasts',
   description:
     'Expert FIFA World Cup 2026 predictions including winner forecasts, Golden Boot picks, group stage predictions and knockout bracket projections.',
   alternates: { canonical: PAGE_URL },

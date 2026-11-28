@@ -24,7 +24,7 @@ const PAGE_URL = `${BASE_URL}/world-cup-2026/golden-boot-predictions`;
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Golden Boot Predictions | GoalRadar',
+  title: 'World Cup 2026 Golden Boot Predictions',
   description:
     'Expert World Cup 2026 Golden Boot predictions. Who will be the top scorer — Mbappé, Vinicius Jr, Bellingham, Kane, Julián Álvarez or Yamal? Full odds, player cards and historical winners.',
   alternates: { canonical: PAGE_URL },

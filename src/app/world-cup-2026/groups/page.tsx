@@ -20,7 +20,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/groups`;
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Group Standings – All 12 Groups | GoalRadar',
+  title: 'FIFA World Cup 2026 Group Standings – All 12 Groups',
   description:
     'Live FIFA World Cup 2026 group standings for all 12 groups A–L. Points tables, goals scored and qualification status updated in real time.',
   alternates: { canonical: PAGE_URL },

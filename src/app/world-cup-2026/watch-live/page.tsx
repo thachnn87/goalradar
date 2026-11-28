@@ -16,7 +16,7 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import { frozenMatches } from '@/lib/wc-frozen-view';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 // Refresh every 60 s so live fixtures stay accurate
 export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
@@ -27,7 +27,7 @@ const TITLE    = 'Watch World Cup 2026 Live – Streams, TV Channels & Today\'s 
 const DESC     = 'Watch FIFA World Cup 2026 live online and on TV. Find today\'s matches, kick-off times and official broadcasters in the USA, UK, Canada, Australia, Thailand, Vietnam, Indonesia and China.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'article', url: PAGE_URL },

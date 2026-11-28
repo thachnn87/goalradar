@@ -39,7 +39,7 @@ const ROUND_ORDER = [
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Knockout Bracket – Round of 32 to Final | GoalRadar',
+  title: 'FIFA World Cup 2026 Knockout Bracket – Round of 32 to Final',
   description:
     'Follow the FIFA World Cup 2026 complete knockout bracket. View all matches from the Round of 32 through Quarter-finals, Semi-finals, Third Place and the Final.',
   alternates: { canonical: PAGE_URL },

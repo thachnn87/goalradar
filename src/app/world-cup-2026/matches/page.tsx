@@ -18,7 +18,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/matches`;
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Matches – All 104 Fixtures & Results | GoalRadar',
+  title: 'FIFA World Cup 2026 Matches – All 104 Fixtures & Results',
   description:
     'Complete FIFA World Cup 2026 match list — all 104 games from the Group Stage through to the Final. Live scores, results, upcoming fixtures and match details for every World Cup 2026 game.',
   alternates: { canonical: PAGE_URL },

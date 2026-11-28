@@ -4,7 +4,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400;
 
@@ -14,7 +14,7 @@ const TITLE    = 'FIFA World Cup 2026 Streaming Guide – Best Ways to Stream Ev
 const DESC     = 'The complete FIFA World Cup 2026 streaming guide. Find the best streaming platforms, apps and services to watch every match live online. Free and paid options for every country.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'article', url: PAGE_URL },

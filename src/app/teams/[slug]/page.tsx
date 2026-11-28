@@ -26,7 +26,7 @@ import TeamCrest from '@/components/ui/TeamCrest';
 import TeamMatchList from '@/components/team/TeamMatchList';
 import AnalyticsTracker from '@/components/AnalyticsTracker';
 import AdSlot from '@/components/ads/AdSlot';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 300;
 
@@ -51,8 +51,8 @@ export function teamMetaCopy(data: TeamCentreData): { title: string; description
   const pos = standings[0] ? `${ordinal(standings[0].row.position)} in the ${league}` : null;
   return {
     title: league
-      ? `${identity.name} – Fixtures, Results & ${league} Standing | GoalRadar`
-      : `${identity.name} – Fixtures & Results | GoalRadar`,
+      ? `${identity.name} – Fixtures, Results & ${league} Standing`
+      : `${identity.name} – Fixtures & Results`,
     description: `${identity.name} fixtures, results${pos ? ` and league position (${pos})` : ''} on GoalRadar.`,
   };
 }
@@ -61,11 +61,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const id = Number(extractTeamId(slug));
   const data = Number.isInteger(id) && id > 0 ? await loadTeam(id) : null;
-  if (!data) return { title: 'Team | GoalRadar', robots: { index: false, follow: true } };
+  if (!data) return { title: 'Team', robots: { index: false, follow: true } };
   const { title, description } = teamMetaCopy(data);
   const canonical = `${BASE_URL}${teamPath(data.identity.id, data.identity.name)}`;
   return {
-    title,
+    title: pageTitle(title),
     description,
     alternates: { canonical },
     robots: { index: true, follow: true },

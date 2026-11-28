@@ -14,7 +14,7 @@ import Breadcrumb from '@/components/Breadcrumb';
 import Section, { PageHeader } from '@/components/ui/Section';
 import LeagueStandings from '@/components/ui/LeagueStandings';
 import { leaguePath } from '@/lib/leagues';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 600;
 
@@ -23,7 +23,7 @@ const DESCRIPTION =
   'Current league tables for the Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the Champions League — points, goal difference and form.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESCRIPTION,
   alternates: { canonical: `${SITE_ORIGIN}/standings` },
   openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/standings` },

@@ -45,7 +45,7 @@ const WC_END = '2026-07-19';
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Live Scores, Fixtures, Results and Standings | GoalRadar',
+  title: 'FIFA World Cup 2026 Live Scores, Fixtures, Results and Standings',
   description:
     'Follow FIFA World Cup 2026 live scores, today\'s fixtures, upcoming matches, group standings and recent results on GoalRadar. USA · Canada · Mexico.',
   alternates: { canonical: `${BASE_URL}/world-cup-2026` },

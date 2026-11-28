@@ -25,7 +25,7 @@ import StateMessage from '@/components/ui/StateMessage';
 import FreshnessNote from '@/components/ui/FreshnessNote';
 import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 import TimezoneSelector from '@/components/TimezoneSelector';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 300;
 
@@ -38,7 +38,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
   const sp = await searchParams;
   const title = "Football Fixtures Today — Kick-off Times & Schedule";
   return {
-    title,
+    title: pageTitle(title),
     description: DESCRIPTION,
     alternates: { canonical: `${SITE_ORIGIN}/fixtures` },
     robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,

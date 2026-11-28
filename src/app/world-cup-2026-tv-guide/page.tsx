@@ -19,7 +19,7 @@ const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-tv-guide`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 TV Guide — What Channel Is It On? | GoalRadar',
+  title: 'World Cup 2026 TV Guide — What Channel Is It On?',
   description:
     'What channel is FIFA World Cup 2026 on? Full TV guide by country — USA (Fox/Telemundo), UK (ITV/BBC), Canada (TSN/CTV), Australia (SBS), plus cable and satellite listings.',
   alternates: { canonical: CANONICAL },

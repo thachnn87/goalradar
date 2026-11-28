@@ -143,7 +143,8 @@ describe('Team Centre page (seeded KV)', () => {
     kv.seed('goalradar:/teams/57', { data: TEAM_ARS, fetchedAt: NOW });
     const meta = await page.generateMetadata({ params: Promise.resolve({ slug: '57-arsenal-fc' }) });
     expect(meta.alternates?.canonical).toBe('https://www.goalradar.org/teams/57-arsenal-fc');
-    expect(meta.title).toBe('Arsenal FC – Fixtures, Results & Premier League Standing | GoalRadar');
+    // Rendered <title> = this + the root template's single " | GoalRadar".
+    expect(meta.title).toBe('Arsenal FC – Fixtures, Results & Premier League Standing');
     const unknown = await page.generateMetadata({ params: Promise.resolve({ slug: '999-nobody' }) });
     expect(unknown.robots).toEqual({ index: false, follow: true });
   });

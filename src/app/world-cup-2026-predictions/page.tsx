@@ -48,7 +48,7 @@ const MAX_RECENT   = 6;  // recent finished matches shown at bottom
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title:       'World Cup 2026 Match Predictions — Score, Win Probability & H2H | GoalRadar',
+  title: 'World Cup 2026 Match Predictions — Score, Win Probability & H2H',
   description: 'Predict the score for every FIFA World Cup 2026 match. Win probability, head-to-head stats, form guides and AI-assisted score predictions for all 104 matches.',
   alternates:  { canonical: CANONICAL },
   openGraph: {

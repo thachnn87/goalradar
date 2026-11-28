@@ -12,7 +12,7 @@ import { WC_TV_COUNTRY_SLUGS, getTVCountry } from '@/lib/wc-tv-countries';
 import type { TVChannel, TVKickoff } from '@/lib/wc-tv-countries';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400; // daily — TV schedules don't change frequently
 
@@ -37,7 +37,7 @@ export async function generateMetadata({
 
   const canonicalUrl = `${BASE_URL}/world-cup-2026/tv-schedule/${slug}`;
   return {
-    title: country.metaTitle,
+    title: pageTitle(country.metaTitle),
     description: country.metaDesc,
     alternates: { canonical: canonicalUrl },
     openGraph: { title: country.metaTitle, description: country.metaDesc, type: 'website', url: canonicalUrl },

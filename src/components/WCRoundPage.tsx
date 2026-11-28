@@ -34,7 +34,7 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import StoryCardStrip from '@/components/StoryCardStrip';
 import { buildRoundStoryCards } from '@/lib/match-story-engine';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 const BASE_URL = SITE_ORIGIN;
 
@@ -44,7 +44,7 @@ const BASE_URL = SITE_ORIGIN;
 
 export function buildRoundMetadata(slug: string): Metadata {
   const round = getRoundBySlug(slug);
-  if (!round) return { title: 'World Cup 2026 | GoalRadar' };
+  if (!round) return { title: 'World Cup 2026' };
 
   const dateRange = getRoundDateRange(round.stage);
   const title =
@@ -57,7 +57,7 @@ export function buildRoundMetadata(slug: string): Metadata {
   const url = `${BASE_URL}/world-cup-2026/${round.slug}`;
 
   return {
-    title,
+    title: pageTitle(title),
     description,
     alternates: { canonical: url },
     openGraph:  { title, description, type: 'website', url },

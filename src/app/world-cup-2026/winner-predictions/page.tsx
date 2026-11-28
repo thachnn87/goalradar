@@ -24,7 +24,7 @@ const PAGE_URL = `${BASE_URL}/world-cup-2026/winner-predictions`;
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Winner Predictions: Favorites, Odds & Expert Picks | GoalRadar',
+  title: 'World Cup 2026 Winner Predictions: Favorites, Odds & Expert Picks',
   description:
     'Expert FIFA World Cup 2026 winner predictions with odds, power rankings and tournament simulation. Who will win — France, Brazil, England or Argentina? Full contender analysis.',
   alternates: { canonical: PAGE_URL },

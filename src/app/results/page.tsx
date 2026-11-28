@@ -17,7 +17,7 @@ import FilterBar, { withParams } from '@/components/ui/FilterBar';
 import MatchListByCompetition from '@/components/ui/MatchList';
 import StateMessage from '@/components/ui/StateMessage';
 import FreshnessNote from '@/components/ui/FreshnessNote';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 300;
 
@@ -30,7 +30,7 @@ const DESCRIPTION =
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const sp = await searchParams;
   return {
-    title: TITLE,
+    title: pageTitle(TITLE),
     description: DESCRIPTION,
     alternates: { canonical: `${SITE_ORIGIN}/results` },
     robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,

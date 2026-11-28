@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { leagueBySlug, leaguePath, type LeagueTab } from './leagues';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 const BASE_URL = SITE_ORIGIN;
 
@@ -19,7 +19,7 @@ export function leagueMetadata(slug: string, tab: LeagueTab): Metadata {
   const description = COPY[tab].desc(league.name);
   const url = `${BASE_URL}${leaguePath(league, tab)}`;
   return {
-    title,
+    title: pageTitle(title),
     description,
     keywords: league.searchKeywords,
     alternates: { canonical: url },

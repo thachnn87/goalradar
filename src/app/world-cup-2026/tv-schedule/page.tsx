@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400;
 
@@ -13,7 +13,7 @@ const TITLE    = 'FIFA World Cup 2026 TV Schedule – Match Times, Channels & Ki
 const DESC     = 'Complete FIFA World Cup 2026 TV schedule. Find match kick-off times, TV channels by country, key dates, time zone conversions and how to never miss a World Cup match on TV.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'article', url: PAGE_URL },

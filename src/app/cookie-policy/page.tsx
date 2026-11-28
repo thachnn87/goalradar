@@ -13,7 +13,7 @@ import CookieSettingsButton from '@/components/consent/CookieSettingsButton';
 import OwnerPlaceholder from '@/components/legal/OwnerPlaceholder';
 
 export const metadata: Metadata = {
-  title: 'Cookie Policy | GoalRadar',
+  title: 'Cookie Policy',
   description: 'Which cookies and browser storage GoalRadar uses, which optional services need your consent, and how to change your choice.',
   alternates: { canonical: `${SITE_ORIGIN}/cookie-policy` },
   robots: { index: true, follow: true },

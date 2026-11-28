@@ -10,7 +10,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/${TEAM.slug}`;
 
 export const metadata: Metadata = {
-  title: 'Mexico FIFA World Cup 2026 – Schedule, Squad & Live Scores | GoalRadar',
+  title: 'Mexico FIFA World Cup 2026 – Schedule, Squad & Live Scores',
   description: TEAM.metaDescription,
   alternates: { canonical: PAGE_URL },
   openGraph: {

@@ -4,7 +4,7 @@ import { SITE_ORIGIN } from '@/lib/site';
 import OwnerPlaceholder from '@/components/legal/OwnerPlaceholder';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | GoalRadar',
+  title: 'Terms of Service',
   description: 'GoalRadar terms of service — rules governing use of our football scores, World Cup 2026 fixtures and streaming guide website.',
   alternates: { canonical: `${SITE_ORIGIN}/terms` },
 };

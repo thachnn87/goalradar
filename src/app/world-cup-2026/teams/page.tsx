@@ -25,7 +25,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/teams`;
 
 export const metadata: Metadata = {
-  title: 'All 48 FIFA World Cup 2026 Teams – Groups, Squads & Fixtures | GoalRadar',
+  title: 'All 48 FIFA World Cup 2026 Teams – Groups, Squads & Fixtures',
   description:
     'Complete list of all 48 FIFA World Cup 2026 teams across Groups A–L. Browse squads, fixtures, results and group standings for every nation competing in USA, Canada and Mexico.',
   alternates: { canonical: PAGE_URL },

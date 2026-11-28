@@ -24,7 +24,7 @@ const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-bracket`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Bracket — Knockout Stage, Semi-Finals & Final | GoalRadar',
+  title: 'World Cup 2026 Bracket — Knockout Stage, Semi-Finals & Final',
   description:
     'Full FIFA World Cup 2026 bracket and knockout stage draw. Round of 32, Round of 16, Quarter-Finals, Semi-Finals and Final at MetLife Stadium on 19 July 2026.',
   alternates: { canonical: CANONICAL },

@@ -40,7 +40,7 @@ import { extractMatchId, predictPath, matchPath, teamPath } from '@/lib/url';
 import Breadcrumb from '@/components/Breadcrumb';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import type { HeadToHead, Match, MatchDetail, Team } from '@/lib/types';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 // Revalidate every hour — predictions don't need real-time updates.
 export const revalidate = 3600;
@@ -62,7 +62,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id: slug } = await params;
   const numericId = extractMatchId(slug);
-  if (!numericId) return { title: 'Match Prediction | GoalRadar' };
+  if (!numericId) return { title: 'Match Prediction' };
 
   try {
     const { match } = await getOrBuildMatchSnapshot(numericId);
@@ -78,7 +78,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     const canonical = `${BASE_URL}${predictPath(match.id, home, away)}`;
 
     return {
-      title,
+      title: pageTitle(title),
       description,
       alternates: { canonical },
       robots: { index: true, follow: true },
@@ -86,7 +86,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       twitter:   { card: 'summary_large_image', title, description },
     };
   } catch {
-    return { title: 'Match Prediction | GoalRadar' };
+    return { title: 'Match Prediction' };
   }
 }
 

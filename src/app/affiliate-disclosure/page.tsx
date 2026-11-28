@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { SITE_ORIGIN } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'Affiliate Disclosure | GoalRadar',
+  title: 'Affiliate Disclosure',
   description: 'GoalRadar affiliate disclosure — how we earn commissions from streaming service and VPN partner links, in compliance with FTC guidelines.',
   alternates: { canonical: `${SITE_ORIGIN}/affiliate-disclosure` },
 };

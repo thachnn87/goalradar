@@ -25,7 +25,7 @@ const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/fixtures`;
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Fixtures & Results | GoalRadar',
+  title: 'FIFA World Cup 2026 Fixtures & Results',
   description:
     'FIFA World Cup 2026 fixtures and results. Group stage scores, upcoming matches, kick-off times and knockout bracket for every round.',
   alternates: { canonical: PAGE_URL },

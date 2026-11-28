@@ -34,7 +34,7 @@ const CANONICAL = `${BASE_URL}/world-cup-2026-standings`;
 
 export const metadata: Metadata = WC_2026_HISTORICAL_AVAILABLE
   ? {
-      title: 'World Cup 2026 Final Standings — Group Tables & Points | GoalRadar',
+      title: 'World Cup 2026 Final Standings — Group Tables & Points',
       description:
         'Final FIFA World Cup 2026 group standings for all 12 groups (A–L): points, goal difference, goals scored and how each group finished.',
       alternates: { canonical: CANONICAL },
@@ -51,7 +51,7 @@ export const metadata: Metadata = WC_2026_HISTORICAL_AVAILABLE
       },
     }
   : {
-      title: 'World Cup 2026 Standings — Live Group Tables & Points | GoalRadar',
+      title: 'World Cup 2026 Standings — Live Group Tables & Points',
       description:
         'Live FIFA World Cup 2026 standings for all 12 groups (A–L). Updated after every match with points, goal difference, goals scored and qualification status.',
       alternates: { canonical: CANONICAL },

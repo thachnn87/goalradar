@@ -6,7 +6,7 @@ import { leaguePath } from '@/lib/leagues';
 import Breadcrumb from '@/components/Breadcrumb';
 import { PageHeader } from '@/components/ui/Section';
 import LeagueCard from '@/components/ui/LeagueCard';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 600;
 
@@ -15,7 +15,7 @@ const DESCRIPTION =
   'Tables, fixtures, results and clubs for the Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESCRIPTION,
   alternates: { canonical: `${SITE_ORIGIN}/leagues` },
   openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/leagues` },

@@ -21,7 +21,7 @@ import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
@@ -46,7 +46,7 @@ export async function generateMetadata({
 
   const canonicalUrl = `${BASE_URL}/world-cup-2026/venues/${slug}`;
   return {
-    title: venue.metaTitle,
+    title: pageTitle(venue.metaTitle),
     description: venue.metaDesc,
     alternates: { canonical: canonicalUrl },
     openGraph: { title: venue.metaTitle, description: venue.metaDesc, type: 'website', url: canonicalUrl },

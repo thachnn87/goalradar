@@ -30,7 +30,7 @@ const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-results`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Results — All Scores & Match Reports | GoalRadar',
+  title: 'World Cup 2026 Results — All Scores & Match Reports',
   description: WC_2026_HISTORICAL_AVAILABLE
     ? 'Complete results and final scores from all 104 FIFA World Cup 2026 matches — every group-stage and knockout result from the completed tournament.'
     : 'All FIFA World Cup 2026 results and scores. Live updates during matches, full-time scores, goal scorers and match reports from every game of the tournament.',

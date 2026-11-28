@@ -166,10 +166,11 @@ describe('metadata, canonical, data path', () => {
 
   test('metadata copy never says LIVE / real time', () => {
     const live = page.matchMetaCopy(md({ status: 'IN_PLAY' }));
-    expect(live.title).toBe('Arsenal FC vs Chelsea FC – In play | Premier League | GoalRadar');
+    // Rendered <title> = this + the root template's single " | GoalRadar".
+    expect(live.title).toBe('Arsenal FC vs Chelsea FC – In play | Premier League');
     expect(`${live.title} ${live.description}`).not.toMatch(/LIVE|real time/i);
     expect(page.matchMetaCopy(md({ status: 'FINISHED', score: { winner: 'AWAY_TEAM', duration: 'REGULAR', fullTime: { home: 0, away: 2 }, halfTime: { home: 0, away: 1 } } })).title)
-      .toBe('Arsenal FC 0–2 Chelsea FC – Match Result | Premier League | GoalRadar');
+      .toBe('Arsenal FC 0–2 Chelsea FC – Match Result | Premier League');
   });
 
   test('generateMetadata: canonical slug URL from stored data; unknown match is noindex', async () => {

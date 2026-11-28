@@ -36,7 +36,7 @@ import MatchInfoCard from '@/components/match/MatchInfoCard';
 import MatchRelated from '@/components/match/MatchRelated';
 import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import FrozenMatchDetail, { isFrozenMatch, frozenMatchMetadata } from '@/components/FrozenMatchDetail';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 60;
 
@@ -62,20 +62,20 @@ export function matchMetaCopy(m: MatchDetail): { title: string; description: str
   if (phase === 'cancelled' || phase === 'postponed' || phase === 'suspended') {
     const word = phaseLabel(phase);
     return {
-      title: `${home} vs ${away} – ${word} | ${comp} | GoalRadar`,
+      title: `${home} vs ${away} – ${word} | ${comp}`,
       description: `${home} vs ${away} (${comp}) is ${word.toLowerCase()}. See fixtures, results and the table on GoalRadar.`,
     };
   }
   if (phase === 'finished' && s.show) {
     const winner = m.score?.winner === 'HOME_TEAM' ? `${home} won` : m.score?.winner === 'AWAY_TEAM' ? `${away} won` : 'The match ended level';
     return {
-      title: `${home} ${s.home}–${s.away} ${away} – Match Result | ${comp} | GoalRadar`,
+      title: `${home} ${s.home}–${s.away} ${away} – Match Result | ${comp}`,
       description: `Full time: ${home} ${s.home}–${s.away} ${away} (${comp}). ${winner}. Match facts, table and both teams' fixtures on GoalRadar.`,
     };
   }
   if (isInProgressPhase(phase)) {
     return {
-      title: `${home} vs ${away} – In play | ${comp} | GoalRadar`,
+      title: `${home} vs ${away} – In play | ${comp}`,
       description: `${home} vs ${away} is in play (${comp}). Follow the score on GoalRadar — scores may be delayed.`,
     };
   }
@@ -83,7 +83,7 @@ export function matchMetaCopy(m: MatchDetail): { title: string; description: str
   const time = new Date(m.utcDate).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
   const md = m.matchday ? ` Matchday ${m.matchday}` : '';
   return {
-    title: `${home} vs ${away} Preview | ${comp}${md} | GoalRadar`,
+    title: `${home} vs ${away} Preview | ${comp}${md}`,
     description: `${home} vs ${away} — ${date} at ${time} UTC${m.venue ? ` at ${m.venue}` : ''}. Kick-off time, table and form on GoalRadar.`,
   };
 }
@@ -91,7 +91,7 @@ export function matchMetaCopy(m: MatchDetail): { title: string; description: str
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id: slug } = await params;
   const numericId = extractMatchId(slug);
-  if (!numericId) return { title: 'Match not found | GoalRadar', robots: { index: false, follow: true } };
+  if (!numericId) return { title: 'Match not found', robots: { index: false, follow: true } };
 
   if (WC_2026_HISTORICAL_AVAILABLE && isFrozenMatch(Number(numericId))) {
     return frozenMatchMetadata(Number(numericId));
@@ -102,7 +102,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     const { title, description } = matchMetaCopy(match);
     const canonical = `${BASE_URL}${canonicalPath(match)}`;
     return {
-      title,
+      title: pageTitle(title),
       description,
       alternates: { canonical },
       robots: { index: true, follow: true },
@@ -111,7 +111,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     };
   } catch {
     // Unknown or temporarily unavailable — never index an empty shell.
-    return { title: 'Match details | GoalRadar', robots: { index: false, follow: true } };
+    return { title: 'Match details', robots: { index: false, follow: true } };
   }
 }
 

@@ -24,7 +24,7 @@ const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-groups`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Groups — All 12 Groups & Group Stage Guide | GoalRadar',
+  title: 'World Cup 2026 Groups — All 12 Groups & Group Stage Guide',
   description:
     'Complete guide to FIFA World Cup 2026 groups A to L. Group stage results, standings, fixtures and match schedules for all 48 teams. Updated live during the tournament.',
   alternates: { canonical: CANONICAL },
