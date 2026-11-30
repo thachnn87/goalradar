@@ -40,7 +40,7 @@ Secure entry rule: copy a new value from the provider page and paste it **direct
 
 | Step | Action | Validation | Rollback |
 |---|---|---|---|
-| R1 (CP2) — **done 2026-11-30 except scope** (see `CREDENTIAL-ROTATION-STATUS.md` §0) | football-data.org → sign in → Account → **Generate New Token** → Vercel `FOOTBALL_API_KEY` = new, Production only → Redeploy Production → delete the screenshot | Production pages load; after cut-over: orchestrator JSON tasks `ok` | regenerate again; never the old value |
+| R1 (CP2) — **done 2026-11-30** (see `CREDENTIAL-ROTATION-STATUS.md` §0) | football-data.org → sign in → Account → **Generate New Token** → Vercel `FOOTBALL_API_KEY` = new, Production only → Redeploy Production → delete the screenshot | Production pages load; after cut-over: orchestrator JSON tasks `ok` | regenerate again; never the old value |
 | R2 (CP3) | api-football dashboard → regenerate → Vercel (Production only) | dashboard shows the new key | regenerate |
 | R3 (CP4) | Upstash (via Vercel Storage → `goalradar-kv`): first check whether a second token can coexist; if yes: new → switch → redeploy → revoke old; if no: low-traffic window → reset → update 5 variables (Production only) → redeploy immediately | pages show data; Upstash metrics resume | forward only (re-enter the new values) |
 | R4 (CP5) | new `CRON_SECRET` → Vercel (Production only) **and** GitHub Actions secret, same sitting → redeploy | `node scripts/post-rotation-check.mjs --skip-freshness`: new accepted, old rejected | fix callers; never the old value |

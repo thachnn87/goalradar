@@ -192,7 +192,7 @@ If the orchestrator JSON shows `rateSafeMode.reason: "disabled"` again → disab
 |---|---|---|---|
 | CP0 | | | |
 | CP1 | | | |
-| CP2 | 2026-11-30 02:55 (regen) / 03:00 (Ready) | old token gone from account page; Vercel Updated 02:55, scope Production **and Preview**; redeploy `2zXUdCnFA…` of `832d0a0` Ready; home + `/competition/PL` 200 (PL table empty — ingest stopped) | **partial**: untick Preview on `FOOTBALL_API_KEY`; screenshot off-device not verified |
+| CP2 | 2026-11-30 02:55 (regen) / 03:00 (Ready) | old token gone from account page; Vercel Updated 02:55, scope Production + Preview, re-scoped to **Production only** 03:04; redeploy `2zXUdCnFA…` of `832d0a0` Ready; home + `/competition/PL` 200 (PL table empty — ingest stopped) | **complete** (agent verified scope 03:04); screenshot copies off this PC: owner |
 | CP3 | | | |
 | CP4 | | | |
 | CP5/6 | | | |

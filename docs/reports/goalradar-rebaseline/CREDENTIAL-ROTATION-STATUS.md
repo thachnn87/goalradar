@@ -1,6 +1,6 @@
 # Credential Rotation Status
 
-Status: Current — **football-data token: regenerated and live in Production (CP2, 2026-11-30); scope still includes Preview → CP2 partially complete**
+Status: Current — **football-data token: rotated, live in Production, scope Production only (CP2 complete 2026-11-30)**
 Owner: Project maintainer
 Last Reviewed: 2026-11-30
 Update Trigger: Update after any credential is regenerated, revoked or re-scoped.
@@ -15,7 +15,7 @@ Prepared by an AI agent (Claude Code). Names and metadata only — no value was 
 | Token regenerated | **yes**, 02:55 UTC (09:55 UTC+7) | owner, football-data.org |
 | Old token disappeared from the account page | **yes** (provider shows one token; treated as invalidated) | owner report |
 | New token saved in Vercel `FOOTBALL_API_KEY` | **yes**, Updated ≈ 02:55 UTC; one variable, no duplicate | owner; agent checked the list (name/scope only) |
-| Scope | **Production and Preview** — target is Production only → **open** (owner unticks Preview; value not re-entered) | Vercel list, 2026-11-30 |
+| Scope | saved as Production and Preview; owner unticked Preview → **Production only**, one row, Updated ≈ 03:04 UTC (Production value unchanged, no redeploy needed) | agent checked the Vercel list (name/scope only), 03:04 UTC |
 | Redeploy | `2zXUdCnFAuCRt6SmkMSdRCVQtHm4` (redeploy of `4qkmQdh59rhkZ7HSbYMiwX8KRz8P`, `main` `832d0a0`, no build cache), started 02:58 UTC, **Ready** ≈ 03:00 UTC (1m 21s), serving www.goalradar.org; build log without provider/HTTP errors | agent (owner entered the Vercel 2FA code) |
 | Homepage | 200, renders, canonical `https://goalradar.org` | agent, 03:01 UTC |
 | Premier League `/competition/PL` | 200, renders, canonical `https://goalradar.org/competition/PL`; **"Standings not available yet", no results/fixtures** — expected while ingest is stopped (since 2026-11-08) | agent |
@@ -58,7 +58,7 @@ Production ingest has been stopped since 2026-11-08 (all workflows disabled), so
 
 | Credential | Exposure | Rotation status | Next step |
 |---|---|---|---|
-| football-data token | public history (E-1) + screenshot | **rotated 2026-11-30**, Production redeployed; scope still Production + Preview | owner: untick Preview (CP2 close-out) |
+| football-data token | public history (E-1) + screenshot | **rotated 2026-11-30**, Production redeployed, Production only | owner: delete off-device screenshot copies |
 | API-Football key | public history (E-2) | not rotated | CP3 (regenerate; delete after the branch is deployed) |
 | Upstash `goalradar-kv` (5 variables) | All-Environments scope; retired `.env.local`; legacy Preview | not rotated | CP4 maintenance window |
 | `CRON_SECRET` | public history (E-4), not changed since 2026-06-12 | not rotated | CP5 (Vercel + GitHub together) |
