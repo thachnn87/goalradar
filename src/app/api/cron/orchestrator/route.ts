@@ -218,7 +218,7 @@ export function buildTasks(clock: () => number = Date.now, scope: OrchestratorSc
   const leagueFeedTasks: OrchestratorTask[] = leagues.flatMap(({ code }) => [
     {
       label:    `upcoming-${code.toLowerCase()}`,
-      critical: false,
+      critical: true,
       run:      () => refreshEndpoint(
         `/competitions/${code}/matches?status=SCHEDULED,TIMED`,
         LEAGUE_UPCOMING_FRESH,
@@ -228,7 +228,7 @@ export function buildTasks(clock: () => number = Date.now, scope: OrchestratorSc
     },
     {
       label:    `recent-${code.toLowerCase()}`,
-      critical: false,
+      critical: true,
       run:      () => {
         const nowMs = clock();
         const w = resultsWindow(nowMs);
@@ -287,8 +287,10 @@ export function buildTasks(clock: () => number = Date.now, scope: OrchestratorSc
     ...todayAndLive(),
 
     // ── Phase B2 (Batch 1): league upcoming fixtures + recent results ─────────
-    // Non-critical: each has skip-if-fresh guards and a last-known-good DR copy,
-    // so one failure never blanks a page; standings remain the critical set.
+    // Recovery 2026-11-30: CRITICAL. Fixtures and Results are P0 pages, so a run
+    // that did not refresh them must not report SUCCESS. Each task still runs in
+    // isolation (one league failing never stops another) and keeps its
+    // skip-if-fresh guard and last-known-good DR copy.
     ...leagueFeedTasks,
 
     // ── Phase C: WC live provider tasks ───────────────────────────────────────

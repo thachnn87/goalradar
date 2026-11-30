@@ -203,6 +203,15 @@ describe('orchestrator task list', () => {
     ]);
   });
 
+  test('recovery 2026-11-30: every data feed a P0 page reads is critical; WC tasks are not', () => {
+    const tasks = buildTasks(clock);
+    const critical = tasks.filter((t) => t.critical).map((t) => t.label).sort();
+    const expected = ['today-matches', 'live-matches'];
+    for (const c of ['pl', 'pd', 'bl1', 'sa', 'fl1', 'cl']) expected.push(`standings-${c}`, `upcoming-${c}`, `recent-${c}`);
+    expect(critical).toEqual(expected.sort());
+    expect(tasks.filter((t) => t.label.includes('wc')).every((t) => !t.critical)).toBe(true);
+  });
+
   test('scope=live: only today + live', () => {
     expect(buildTasks(clock, 'live').map((t) => t.label)).toEqual(['today-matches', 'live-matches']);
   });
