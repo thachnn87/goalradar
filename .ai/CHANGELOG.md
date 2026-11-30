@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-30 — Recovery phase: scheduler, critical feeds, provider decision
+
+- Orchestrator: league upcoming/recent tasks are critical (Fixtures/Results are P0); test added.
+- `vercel.json`: daily Vercel Cron for the orchestrator (floor; Hobby-compatible); test added.
+- `scripts/dev/seed-preview-kv.mjs`: guarded fixture seeding for a dedicated Preview DB; 4 tests.
+- ADR-016 (single provider, scheduler not on GitHub cron). Reports: data pipeline audit, provider decision, Preview readiness, cut-over, execution report. OPERATIONS updated.
+
 ## 2026-11-30 — CP2: football-data token rotation recorded
 
 - Recorded CP2 (metadata only): owner regenerated and saved the token; Production redeployed (`2zXUdCnFA…`, `832d0a0`, Ready); home and PL page 200; scope re-set to Production only (verified); no local screenshot copies found. CP2 complete.

@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-30
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## Recovery phase (2026-11-30) — local work done; cut-over owner-gated
+
+Read `docs/reports/goalradar-rebaseline/GOALRADAR-RECOVERY-EXECUTION-REPORT.md` then `PRODUCTION-RECOVERY-CUTOVER.md`. Workflows are `disabled_inactivity` (GitHub, 60 idle days) — do not just re-enable: the external scheduler is the primary (owner creates it at cut-over). Next owner steps in order: CP7 re-scope + Preview project/DB (`PREVIEW-ISOLATION-READINESS.md` §4) → approve push → agent validates Preview with seeded fixture data → CP5/6 secrets → fast-forward `main` → one controlled orchestrator run → agent KV/page checks. Real provider data has NOT been verified on the branch.
+
+---
+
 ## CP2 (2026-11-30) — complete: token rotated, live, Production only
 
 Read `CREDENTIAL-ROTATION-STATUS.md` §0. Owner regenerated the football-data token and saved it in Vercel; agent verified name/scope only, redeployed `4qkmQdh59…` → `2zXUdCnFAuCRt6SmkMSdRCVQtHm4` (`main` `832d0a0`, Ready; Vercel requires the owner's authenticator code), checked home and `/competition/PL` (200; PL table empty because ingest is stopped). Scope re-set to Production only at 03:04 UTC (verified). Owner: off-device screenshot copies. Next: CP3 (package in `P0-ROTATION-CHECKPOINTS.md`), owner-executed key transfer only.

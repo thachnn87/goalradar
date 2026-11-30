@@ -75,6 +75,8 @@ Known evidence to compare with: orchestrator runs on 2026-11-06 18:29 UTC and 20
 
 **Evidence → CP log:** option chosen; date; Vercel state.  **STOP.**
 
+> **Superseded 2026-11-30 (ADR-016):** API-Football is not needed by the rebuild branch. Do not rotate; at cut-over delete `API_FOOTBALL_KEY` and `ENABLE_AF_ENRICHMENT` and revoke the key (`PRODUCTION-RECOVERY-CUTOVER.md` step 4). The package below applies only if the cut-over is postponed for a long time.
+
 ### CP3 execution package (prepared 2026-11-30, not started)
 
 Lessons from CP2: the token transfer is owner-only (the agent must not see or type keys); Vercel asks for an authenticator code before a Production redeploy; untick Preview **before** saving.

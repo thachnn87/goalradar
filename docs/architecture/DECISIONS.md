@@ -157,3 +157,13 @@ Decision: GoalRadar continues on `feature/goalradar-platform-rebuild` (ingest â†
 Rationale: A local end-to-end run (real orchestrator, build and pages on fixture data) showed the architecture working; the observed failures were `main`-only behaviour (global 403 latch), scheduling gaps, Free-plan limits, a cached-miss defect and duplicated titles â€” none solved by a rewrite.
 Consequences: During a KV outage page readers re-read KV per render (no pinned empty state); the stale-on-error fallback still serves the last good value. New metadata titles must not end in " | GoalRadar" (guarded by a test). Evidence: `docs/reports/goalradar-rebaseline/GOALRADAR-EXECUTION-REPORT.md`.
 Supersedes: none (extends ADR-012)
+
+## ADR-016: football-data.org Is the Single Provider; Scheduling Does Not Depend on GitHub Cron
+
+ID: ADR-016
+Status: Accepted (2026-11-30)
+Date: 2026-11-30
+Decision: GoalRadar uses football-data.org only. API-Football is retired at the cut-over (Vercel variables deleted, key revoked) instead of being rotated; its inert code is removed later. Delayed Free-plan scores are always labelled as possibly delayed; a paid live tier is an owner business decision. The orchestrator is scheduled by an external HTTP scheduler (Bearer header, every 15 min) with a daily Vercel Cron in `vercel.json` as floor and GitHub Actions as backup. A run is SUCCESS only when every P0 feed (today, live, and per league standings, upcoming and recent) is refreshed or still fresh.
+Rationale: GitHub auto-disabled all scheduled workflows on 2026-11-07/08 (60 days without a commit on `main`) and delivered the 15-minute schedule only every ~6 h; no public page or required pipeline on the branch reads API-Football. Evidence: `docs/reports/goalradar-rebaseline/DATA-PIPELINE-RECOVERY-AUDIT.md`, `FOOTBALL-PROVIDER-DECISION.md`.
+Consequences: CP3 becomes "retire"; the owner creates the external scheduler job at cut-over; Fixtures/Results feed failures now fail the workflow outcome gate.
+Supersedes: the api-football failover role in ADR-006/OPERATIONS "Provider Dependencies"; extends ADR-012

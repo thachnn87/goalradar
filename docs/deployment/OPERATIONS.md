@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-11-25
+Last Reviewed: 2026-11-30
 Update Trigger: Update when deployment flow, Vercel settings, KV, cron, cache, provider dependencies, or operational risks change.
 Authority: Authoritative production operations summary.
 
@@ -17,8 +17,7 @@ This document summarizes current operational knowledge without replacing deploym
 
 ## Vercel
 
-- `vercel.json` is currently minimal.
-- Cron route handlers exist in the app, but schedules must be deliberately declared before relying on Vercel cron execution.
+- `vercel.json` declares one daily Vercel Cron for `/api/cron/orchestrator` (branch, 2026-11-30); Vercel Cron runs on Production only.
 - Vercel environment variables control providers, analytics, ads, email, push, Postgres, and KV integrations.
 
 ## KV
@@ -35,7 +34,8 @@ This document summarizes current operational knowledge without replacing deploym
 
 ## Cron
 - Batch 1 (2026-11-26, ADR-012): the orchestrator is the **only** provider caller. `GET /api/cron/orchestrator` (full: standings, today, live, league upcoming/recent, teams, WC phases) and `GET /api/cron/orchestrator?scope=live` (today + live only). Header `Authorization: Bearer <CRON_SECRET>`.
-- Current schedule: GitHub Actions `orchestrator-cron.yml` every 15 min (best-effort). Live data from it is usually older than the 180 s "current" window and is labelled stale on pages.
+- **Scheduler (2026-11-30, `DATA-PIPELINE-RECOVERY-AUDIT.md`):** GitHub auto-disabled every scheduled workflow on 2026-11-07/08 (`disabled_inactivity`: public repo, 60 days without a commit on `main`) and delivered `*/15` only every ~6 h before that. Target: an external HTTP scheduler (Bearer header) every 15 min as primary; `vercel.json` daily Vercel Cron (04:15 UTC, Hobby-compatible) as floor; GitHub `orchestrator-cron.yml` as backup. Cut-over order: `PRODUCTION-RECOVERY-CUTOVER.md`.
+- Critical tasks (a run is SUCCESS only if each is OK or still fresh): today, live, and per league standings + upcoming + recent.
 - Prepared for **Vercel Pro** (owner action — Hobby rejects sub-daily crons, so do not add this before the plan change): add to `vercel.json`
   `{ "crons": [ { "path": "/api/cron/orchestrator?scope=live", "schedule": "*/2 * * * *" }, { "path": "/api/cron/orchestrator", "schedule": "*/15 * * * *" } ] }`.
   Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. The run lock makes overlapping runs return `SKIPPED/lock_held`. Size the Upstash plan first (≈ 260K extra commands/month for the 2-min live run, INFERRED).
@@ -87,8 +87,7 @@ Write rules (a rejected write leaves MAIN and DR untouched and returns a stable 
 
 ## Provider Dependencies
 
-- football-data.org is the primary football data provider.
-- api-football is the secondary failover/enrichment provider and may be disabled by environment configuration.
+- football-data.org is the only provider GoalRadar needs (ADR-016). On the branch, api-football failover/enrichment is opt-in and off; at cut-over its key and flags are deleted and the key revoked (`FOOTBALL-PROVIDER-DECISION.md`). `main` still fails over to it by default.
 - Provider calls should go through the existing provider/cache architecture.
 - Rate limits, unavailable credentials, and provider drift are expected operational risks.
 
@@ -114,6 +113,7 @@ Write rules (a rejected write leaves MAIN and DR untouched and returns a stable 
 
 ## Local end-to-end verification
 
+- Preview fixture data: `node scripts/dev/seed-preview-kv.mjs <dir>/kv.json` (dry run) then `--apply --confirm-host <preview-db-host>` with `PREVIEW_KV_REST_API_*` in the environment; refuses the production host.
 - `node scripts/dev/e2e-local.mjs <dir> build|ingest|crawl` runs the real app with fixture football data and an in-process Upstash emulator (`scripts/dev/local-harness.mjs`); no external service, no real token; refuses to run on Vercel. `HARNESS_KV_DOWN=1` simulates a KV outage. Fixture teams are fictional ("… (fixture)").
 
 ## World Cup 2026 archive and ingest (2026-11-28)

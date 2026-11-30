@@ -6,6 +6,8 @@ Last Reviewed: 2026-11-30
 Update Trigger: Update after each step, or when infrastructure state changes.
 Authority: Execution package for CP2–CP9 and the cut-over to the rebuild branch. Detailed per-step cards: `P0-ROTATION-CHECKPOINTS.md`; credential status: `CREDENTIAL-ROTATION-STATUS.md`; strategy: `GOALRADAR-REBUILD-STRATEGY.md`.
 
+**2026-11-30:** cut-over, scheduler and workflow recovery are superseded by `PRODUCTION-RECOVERY-CUTOVER.md`; R2 (CP3) becomes "retire API-Football at cut-over" (`FOOTBALL-PROVIDER-DECISION.md`).
+
 Prepared by an AI agent (Claude Code). Observed state is dated; nothing was changed. Production = `main` @ `832d0a0` today; target = `feature/goalradar-platform-rebuild`.
 
 ## 1. Current state (verified)
