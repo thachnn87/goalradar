@@ -1,12 +1,30 @@
 # Credential Rotation Status
 
-Status: Current — **football-data token: treat as compromised; not yet rotated**
+Status: Current — **football-data token: regenerated and live in Production (CP2, 2026-11-30); scope still includes Preview → CP2 partially complete**
 Owner: Project maintainer
-Last Reviewed: 2026-11-28
+Last Reviewed: 2026-11-30
 Update Trigger: Update after any credential is regenerated, revoked or re-scoped.
 Authority: Live status of every credential. Execution steps: `P0-ROTATION-CHECKPOINTS.md`; package: `PRODUCTION-RECOVERY-PLAN.md`.
 
 Prepared by an AI agent (Claude Code). Names and metadata only — no value was read, printed, stored or used.
+
+## 0. CP2 result — 2026-11-30
+
+| Item | Result | Who / evidence |
+|---|---|---|
+| Token regenerated | **yes**, 02:55 UTC (09:55 UTC+7) | owner, football-data.org |
+| Old token disappeared from the account page | **yes** (provider shows one token; treated as invalidated) | owner report |
+| New token saved in Vercel `FOOTBALL_API_KEY` | **yes**, Updated ≈ 02:55 UTC; one variable, no duplicate | owner; agent checked the list (name/scope only) |
+| Scope | **Production and Preview** — target is Production only → **open** (owner unticks Preview; value not re-entered) | Vercel list, 2026-11-30 |
+| Redeploy | `2zXUdCnFAuCRt6SmkMSdRCVQtHm4` (redeploy of `4qkmQdh59rhkZ7HSbYMiwX8KRz8P`, `main` `832d0a0`, no build cache), started 02:58 UTC, **Ready** ≈ 03:00 UTC (1m 21s), serving www.goalradar.org; build log without provider/HTTP errors | agent (owner entered the Vercel 2FA code) |
+| Homepage | 200, renders, canonical `https://goalradar.org` | agent, 03:01 UTC |
+| Premier League `/competition/PL` | 200, renders, canonical `https://goalradar.org/competition/PL`; **"Standings not available yet", no results/fixtures** — expected while ingest is stopped (since 2026-11-08) | agent |
+| Live-data pipeline | **not restored** (workflows disabled; out of scope for CP2) | — |
+| Old screenshot — local copies | **none found** in Downloads, Pictures, Screenshots, Desktop, OneDrive Pictures/Desktop, `C:\dev`, Claude image cache | agent, 2026-11-30 |
+| Old screenshot — elsewhere (chat attachment, other devices) | **not verified** — owner | — |
+| Token seen, typed or stored by the agent | **no**; no API request with either token | — |
+
+Notes: the canonical host (apex vs `www`) and the doubled " | GoalRadar" title are pre-existing on `main` and fixed on the rebuild branch. On `main`, page-time code may call football-data with the new token during normal serving; the agent made no such request.
 
 ## 1. football-data.org token — exposure on 2026-11-28
 
@@ -40,7 +58,7 @@ Production ingest has been stopped since 2026-11-08 (all workflows disabled), so
 
 | Credential | Exposure | Rotation status | Next step |
 |---|---|---|---|
-| football-data token | public history (E-1) + screenshot | **not rotated** | CP2 now |
+| football-data token | public history (E-1) + screenshot | **rotated 2026-11-30**, Production redeployed; scope still Production + Preview | owner: untick Preview (CP2 close-out) |
 | API-Football key | public history (E-2) | not rotated | CP3 (regenerate; delete after the branch is deployed) |
 | Upstash `goalradar-kv` (5 variables) | All-Environments scope; retired `.env.local`; legacy Preview | not rotated | CP4 maintenance window |
 | `CRON_SECRET` | public history (E-4), not changed since 2026-06-12 | not rotated | CP5 (Vercel + GitHub together) |

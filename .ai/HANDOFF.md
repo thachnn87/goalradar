@@ -2,9 +2,15 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-11-27
+Last Reviewed: 2026-11-30
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
+
+## CP2 (2026-11-30) — token rotated and live; scope close-out pending
+
+Read `CREDENTIAL-ROTATION-STATUS.md` §0. Owner regenerated the football-data token and saved it in Vercel; agent verified name/scope only, redeployed `4qkmQdh59…` → `2zXUdCnFAuCRt6SmkMSdRCVQtHm4` (`main` `832d0a0`, Ready; Vercel requires the owner's authenticator code), checked home and `/competition/PL` (200; PL table empty because ingest is stopped). Open: untick Preview on `FOOTBALL_API_KEY`; off-device screenshot copies. Next: CP3 (package in `P0-ROTATION-CHECKPOINTS.md`), owner-executed key transfer only.
+
+---
 
 ## Continuation after CP1 (2026-11-28) — local work complete; production owner-gated
 

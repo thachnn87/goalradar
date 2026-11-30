@@ -75,6 +75,19 @@ Known evidence to compare with: orchestrator runs on 2026-11-06 18:29 UTC and 20
 
 **Evidence → CP log:** option chosen; date; Vercel state.  **STOP.**
 
+### CP3 execution package (prepared 2026-11-30, not started)
+
+Lessons from CP2: the token transfer is owner-only (the agent must not see or type keys); Vercel asks for an authenticator code before a Production redeploy; untick Preview **before** saving.
+
+1. **Pre-checks (agent, read-only):** Vercel list shows exactly one `API_FOOTBALL_KEY`, its scope and Updated date; current Production deployment ID and commit.
+2. **Owner:** api-football dashboard → regenerate the key → note the UTC time and whether the old key disappeared.
+3. **Owner:** Vercel → `goalradar-v2` → Environment Variables → `API_FOOTBALL_KEY` → Edit → paste → **Production only** (Preview and Development unticked) → Save → clear the clipboard.
+4. **Agent:** confirm name/scope/no duplicate (no value); redeploy the current Production deployment, same commit, no build cache; owner enters the 2FA code; monitor to Ready.
+5. **Agent:** homepage, `/competition/PL`, one match page → 200, no error page; no request to api-football with either key.
+6. **Agent:** record in `CREDENTIAL-ROTATION-STATUS.md` and the CP log. Rollback: regenerate again; never the old key.
+
+Risk: on `main`, API-Football is the automatic failover and enrichment source; a missing/invalid key only degrades those paths (football-data remains primary). Can be combined with the CP2 Preview untick in the same Vercel visit.
+
 ## CP4 — Upstash Production (`goalradar-kv`) — maintenance window
 
 | Topic | Detail |
@@ -179,7 +192,7 @@ If the orchestrator JSON shows `rateSafeMode.reason: "disabled"` again → disab
 |---|---|---|---|
 | CP0 | | | |
 | CP1 | | | |
-| CP2 | | | |
+| CP2 | 2026-11-30 02:55 (regen) / 03:00 (Ready) | old token gone from account page; Vercel Updated 02:55, scope Production **and Preview**; redeploy `2zXUdCnFA…` of `832d0a0` Ready; home + `/competition/PL` 200 (PL table empty — ingest stopped) | **partial**: untick Preview on `FOOTBALL_API_KEY`; screenshot off-device not verified |
 | CP3 | | | |
 | CP4 | | | |
 | CP5/6 | | | |

@@ -8,6 +8,11 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-11-30 — CP2: football-data token rotation recorded
+
+- Recorded CP2 (metadata only): owner regenerated and saved the token; Production redeployed (`2zXUdCnFA…`, `832d0a0`, Ready); home and PL page 200; scope still includes Preview (open); no local screenshot copies found.
+- `P0-ROTATION-CHECKPOINTS.md`: CP log filled; CP3 execution package added (not started).
+
 ## 2026-11-28 — Continuation: cleanups and recovery package
 
 - Orchestrator skips WC provider tasks and WC seeding while WC-2026 is archived (harness ingest SUCCESS, 0 WC calls).
