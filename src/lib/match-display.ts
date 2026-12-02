@@ -105,8 +105,12 @@ export function deriveMatchDisplay(match: Match): MatchDisplay {
   const showET      = score.duration === 'EXTRA_TIME';
 
   // ── Scores ────────────────────────────────────────────────────────────────
-  const homeScore = showScore ? (score.fullTime.home ?? null) : null;
-  const awayScore = showScore ? (score.fullTime.away ?? null) : null;
+  // 2026-12-02: never render an impossible score (negative / non-integer) — show
+  // no score instead of misleading data.
+  const goals = (n: number | null | undefined): number | null =>
+    typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null;
+  const homeScore = showScore ? goals(score.fullTime.home) : null;
+  const awayScore = showScore ? goals(score.fullTime.away) : null;
 
   // ── Winner ────────────────────────────────────────────────────────────────
   let winner: MatchDisplay['winner'] = null;

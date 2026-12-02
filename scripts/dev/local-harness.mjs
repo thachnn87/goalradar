@@ -102,7 +102,7 @@ COMPS.forEach((comp, ci) => {
         if (p === 1) minute = 40;
       }
       const h = hash(id);
-      const ft = status === 'FINISHED' ? { home: h % 4, away: (h >> 3) % 3 } : status === 'IN_PLAY' ? { home: h % 2, away: (h >> 3) % 2 } : { home: null, away: null };
+      const ft = status === 'FINISHED' ? { home: h % 4, away: (h >>> 3) % 3 } : status === 'IN_PLAY' ? { home: h % 2, away: (h >>> 3) % 2 } : { home: null, away: null };
       const ht = status === 'TIMED' ? { home: null, away: null } : { home: Math.min(ft.home, 1), away: Math.min(ft.away, 1) };
       const winner = status !== 'FINISHED' ? null : ft.home > ft.away ? 'HOME_TEAM' : ft.home < ft.away ? 'AWAY_TEAM' : 'DRAW';
       MATCHES.push({
