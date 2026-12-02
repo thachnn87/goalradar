@@ -16,7 +16,7 @@ Prepared by an AI agent (Claude Code). [V] verified, [L] locally tested, [I] inf
 | P2 | CP3 → **retire** API-Football at step 4 (no rotation) | decided (`FOOTBALL-PROVIDER-DECISION.md`) |
 | P3 | CP4 Upstash `goalradar-kv` token rotation | owner, maintenance window — may run before or right after cut-over |
 | P4 | CP5/CP6 new `CRON_SECRET` (Vercel + scheduler + GitHub), new `REVALIDATE_SECRET`, delete `DEBUG_TOKEN` | owner, **before** step 5 (the scheduler gets the new secret once) |
-| P5 | Preview isolated and validated (`PREVIEW-ISOLATION-READINESS.md` §4) | owner + agent |
+| P5 | Preview isolated and validated (`PREVIEW-INFRASTRUCTURE-SETUP-GUIDE.md` §1–8) | owner + agent |
 
 ## 1. What is deployed
 

@@ -6,6 +6,12 @@ Last Reviewed: 2026-11-30
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## Preview infrastructure readiness (2026-12-02) — waiting on owner guide steps 1–6
+
+Read `docs/reports/goalradar-rebaseline/PREVIEW-INFRASTRUCTURE-SETUP-GUIDE.md`. Owner first sets `goalradar-v2` Ignored Build Step to "Only build production" and re-scopes 14 variables to Production only (no redeploy), then creates `goalradar-preview-kv` (marker `goalradar:env=preview`) and `goalradar-preview` with four `PREVIEW_*` variables. Agent then verifies names/scopes, prepares the fixture `kv.json` for seeding, and — only on an explicit push approval — pushes the branch and runs guide §8. Do not claim isolation until §8 passes.
+
+---
+
 ## Recovery phase (2026-11-30) — local work done; cut-over owner-gated
 
 Read `docs/reports/goalradar-rebaseline/GOALRADAR-RECOVERY-EXECUTION-REPORT.md` then `PRODUCTION-RECOVERY-CUTOVER.md`. Workflows are `disabled_inactivity` (GitHub, 60 idle days) — do not just re-enable: the external scheduler is the primary (owner creates it at cut-over). Next owner steps in order: CP7 re-scope + Preview project/DB (`PREVIEW-ISOLATION-READINESS.md` §4) → approve push → agent validates Preview with seeded fixture data → CP5/6 secrets → fast-forward `main` → one controlled orchestrator run → agent KV/page checks. Real provider data has NOT been verified on the branch.

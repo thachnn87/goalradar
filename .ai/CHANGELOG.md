@@ -8,6 +8,12 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Preview infrastructure readiness
+
+- `preview-isolation.ts`: `SLACK_WEBHOOK_URL` is stripped on Preview (only `PREVIEW_SLACK_WEBHOOK_URL`).
+- New `preview-host-isolation.test.ts` (7): real Upstash client, every request checked by host in both directions; fails on any fallback.
+- Reports: setup guide, variable inventory, scheduler capacity (measured vs estimated), canonical verification (www); readiness and cut-over updated.
+
 ## 2026-11-30 — Recovery phase: scheduler, critical feeds, provider decision
 
 - Orchestrator: league upcoming/recent tasks are critical (Fixtures/Results are P0); test added.
