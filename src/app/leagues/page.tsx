@@ -27,7 +27,7 @@ export default async function LeaguesPage() {
     <div className="space-y-6">
       <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Leagues' }]} />
       <PageHeader title="Leagues" subtitle="The competitions GoalRadar follows every week." />
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {all.map(({ league, payload }) => {
           const t = totalTable(payload?.standings);
           return (

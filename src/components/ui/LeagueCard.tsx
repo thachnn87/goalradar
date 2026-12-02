@@ -19,7 +19,7 @@ export default function LeagueCard({
   return (
     <Link
       href={leaguePath(league)}
-      className="gr-focus gr-card group flex items-center gap-3 p-3 sm:p-4 hover:border-gr-border-strong hover:bg-gr-surface-2/50 transition-colors"
+      className="gr-focus gr-card group flex min-w-0 items-center gap-3 p-3 sm:p-4 hover:border-gr-border-strong hover:bg-gr-surface-2/50 transition-colors"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-gr-sm bg-gr-surface-2">
         {emblem ? <TeamCrest src={emblem} name={league.name} size={28} /> : <span aria-hidden="true" className="text-xl">{league.flag}</span>}

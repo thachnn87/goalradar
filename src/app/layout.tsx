@@ -93,6 +93,13 @@ export default function RootLayout({
             <NavigationTracker />
           </Suspense>
 
+          {/* 2026-12-02: Preview deployments show seeded test data — label it. Never rendered on Production. */}
+          {process.env.VERCEL_ENV === 'preview' && (
+            <div role="note" className="bg-amber-500 text-black text-center text-xs sm:text-sm font-semibold px-4 py-1.5">
+              Preview environment — test (fixture) data, not real football results.
+            </div>
+          )}
+
           <SiteHeader />
 
           <main id="main" className="max-w-gr mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">

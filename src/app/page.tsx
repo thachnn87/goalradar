@@ -176,7 +176,7 @@ export default async function HomePage() {
 
       {/* E. Popular leagues */}
       <Section id="leagues-h" title="Popular leagues" href="/leagues" hrefLabel="All leagues">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tables.map(({ league, payload }) => {
             const t = totalTable(payload?.standings);
             return (
