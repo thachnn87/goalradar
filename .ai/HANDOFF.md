@@ -6,7 +6,7 @@ Last Reviewed: 2026-12-02
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Gate B (2026-12-02) — STOPPED at creation; owner decision needed
+## Gate B (2026-12-02) — owner chose a separate Upstash account (Free); waiting on owner creation + marker
 
 Read `docs/reports/goalradar-rebaseline/GATE-B-EXECUTION-RECORD.md`.
 - Upstash Free allows 1 database per account, and `goalradar-kv` uses it. The Vercel create screen shows only Pay As You Go and Fixed plans.

@@ -1,6 +1,6 @@
 # Gate B Execution Record — dedicated Preview database `goalradar-preview-kv`
 
-Status: Current. **STOPPED at creation. The Free plan is not available for a second database in the Vercel-managed Upstash account. Nothing was created; owner decision needed.**
+Status: Current. **Owner chose Option 1 (separate Upstash account, Free) on 2026-12-02. Waiting for the owner to create the database and set the marker (§3). Nothing created yet.**
 Owner: Project maintainer
 Last Reviewed: 2026-12-02
 Update Trigger: Update when the owner chooses an option, after creation, and after marker verification.
