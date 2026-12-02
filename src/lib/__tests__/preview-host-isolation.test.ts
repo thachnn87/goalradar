@@ -20,13 +20,19 @@ const PREVIEW_SECRET = 'preview-cron-secret-sentinel-dddd';
 type Req = { host: string; auth: string | null; body: string };
 let requests: Req[] = [];
 let down: Set<string> = new Set();
+/** goalradar:env value per database host (the preview database is marked by default). */
+let markers: Record<string, string | null> = {};
 const saved = process.env;
 const savedFetch = global.fetch;
 
 function upstashReply(url: URL, body: string): Response {
   const parsed = body ? JSON.parse(body) : [];
   const isBatch = /\/(pipeline|multi-exec)$/.test(url.pathname);
-  const one = (cmd: unknown[]) => ({ result: String(cmd[0]).toLowerCase() === 'set' ? 'OK' : null });
+  const one = (cmd: unknown[]) => {
+    const op = String(cmd[0]).toLowerCase();
+    if (op === 'get' && cmd[1] === 'goalradar:env') return { result: markers[url.host] ?? null };
+    return { result: op === 'set' ? 'OK' : null };
+  };
   const payload = isBatch ? (parsed as unknown[][]).map(one) : one(parsed as unknown[]);
   return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
 }
@@ -35,6 +41,7 @@ beforeEach(() => {
   jest.resetModules();
   requests = [];
   down = new Set();
+  markers = { [PREVIEW_HOST]: 'preview' };
   global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     const headers = new Headers(init?.headers);
@@ -148,6 +155,70 @@ describe('Preview → never production', () => {
     expect(body.outcome).toBe('SKIPPED');
     expect(body.reason).toBe('preview_cron_disabled');
     expect(hosts().filter((h) => h !== PREVIEW_HOST)).toEqual([]);   // no provider, no production DB
+  });
+});
+
+describe('Preview database must carry goalradar:env = "preview" before any read or write', () => {
+  const isWrite = (r: Req) => /"(set|del|incr|expire|hset|lpush|sadd|zadd|mset)"/i.test(r.body);
+
+  test('production credentials pasted as PREVIEW_* (no marker) → KV switched off; only the marker read, no write', async () => {
+    setEnv({ VERCEL_ENV: 'preview', ...shared(), PREVIEW_KV_REST_API_URL: `https://${PROD_HOST}`, PREVIEW_KV_REST_API_TOKEN: PROD_TOKEN, PREVIEW_CRON_SECRET: PREVIEW_SECRET });
+    await boot();
+    expect(process.env.KV_REST_API_URL).toBeUndefined();
+    expect(process.env.KV_REST_API_TOKEN).toBeUndefined();
+    const before = requests.length;
+    expect(before).toBe(1); // the marker GET itself
+    const { withKVCache } = require('@/lib/kv-cache') as typeof import('@/lib/kv-cache');
+    await expect(withKVCache('test:key3', { fresh: 60, stale: 600 }, async () => 'keyless')).resolves.toBe('keyless');
+    expect(requests.length).toBe(before);
+    expect(requests.some(isWrite)).toBe(false);
+  });
+
+  test('a new database without the marker is not used either', async () => {
+    setEnv({ VERCEL_ENV: 'preview', ...shared(), ...previewVars() });
+    markers = { [PREVIEW_HOST]: null };
+    await boot();
+    expect(process.env.KV_REST_API_URL).toBeUndefined();
+    expect(requests.some(isWrite)).toBe(false);
+  });
+
+  test('a wrong marker value ("production") is refused', async () => {
+    setEnv({ VERCEL_ENV: 'preview', ...shared(), ...previewVars() });
+    markers = { [PREVIEW_HOST]: 'production' };
+    await boot();
+    expect(process.env.KV_REST_API_URL).toBeUndefined();
+  });
+
+  test('marker unreachable → KV off (fail closed)', async () => {
+    setEnv({ VERCEL_ENV: 'preview', ...shared(), ...previewVars() });
+    down.add(PREVIEW_HOST);
+    await boot();
+    expect(process.env.KV_REST_API_URL).toBeUndefined();
+  });
+
+  test('the build config (next.config.ts) applies the same check before prerendering', async () => {
+    setEnv({ VERCEL_ENV: 'preview', ...shared(), PREVIEW_KV_REST_API_URL: `https://${PROD_HOST}`, PREVIEW_KV_REST_API_TOKEN: PROD_TOKEN });
+    const config = require('../../../next.config').default as () => Promise<unknown>;
+    await config();
+    expect(process.env.KV_REST_API_URL).toBeUndefined();
+    expect(requests.some(isWrite)).toBe(false);
+  });
+
+  test('the build config keeps a marked preview database', async () => {
+    setEnv({ VERCEL_ENV: 'preview', ...shared(), ...previewVars() });
+    const config = require('../../../next.config').default as () => Promise<unknown>;
+    await config();
+    expect(process.env.KV_REST_API_URL).toBe(`https://${PREVIEW_HOST}`);
+    expect(hosts()).toEqual([PREVIEW_HOST]);
+  });
+
+  test('production never reads the marker', async () => {
+    setEnv({ VERCEL_ENV: 'production', ...shared(), ...previewVars() });
+    await boot();
+    const config = require('../../../next.config').default as () => Promise<unknown>;
+    await config();
+    expect(requests).toEqual([]);
+    expect(process.env.KV_REST_API_URL).toBe(`https://${PROD_HOST}`);
   });
 });
 

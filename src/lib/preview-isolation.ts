@@ -96,3 +96,57 @@ export function applyPreviewIsolation(env: Env = process.env): PreviewIsolationR
   }
   return { kv, mapped };
 }
+
+/** Key and value the owner sets once in the dedicated preview database (see env-guard.ts). */
+export const PREVIEW_MARKER_KEY = 'goalradar:env';
+export const PREVIEW_MARKER_EXPECTED = 'preview';
+
+export type PreviewMarkerResult = 'not-applicable' | 'marked' | 'unmarked' | 'unreachable';
+
+/**
+ * 2026-12-02 — run after applyPreviewIsolation on a Preview deployment that
+ * has a database configured, BEFORE anything reads or writes KV. Reads
+ * `goalradar:env` straight over REST (not through the @vercel/kv client, which
+ * would bind to the current variables on first use). Anything other than
+ * "preview" — a production database pasted by mistake, a new unseeded
+ * database, an unreachable host — removes the KV variables, so no page,
+ * cache, telemetry, subscriber or cron path can read or write that database.
+ * Fail closed. Never logs values. Mutates `env`.
+ */
+export async function verifyPreviewMarker(
+  env: Env = process.env,
+  fetchImpl: typeof fetch = globalThis.fetch,
+  timeoutMs = 3000,
+): Promise<PreviewMarkerResult> {
+  if (!isPreview(env)) return 'not-applicable';
+  const url = env.KV_REST_API_URL;
+  const token = env.KV_REST_API_TOKEN;
+  if (!url || !token) return 'not-applicable';
+  let result: PreviewMarkerResult = 'unreachable';
+  try {
+    const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+    try {
+      const res = await fetchImpl(url.replace(/\/+$/, ''), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(['GET', PREVIEW_MARKER_KEY]),
+        signal: controller?.signal,
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { result?: unknown };
+        result = body?.result === PREVIEW_MARKER_EXPECTED ? 'marked' : 'unmarked';
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch {
+    result = 'unreachable';
+  }
+  if (result !== 'marked') {
+    delete env.KV_REST_API_URL;
+    delete env.KV_REST_API_TOKEN;
+  }
+  return result;
+}

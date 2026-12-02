@@ -32,11 +32,14 @@ const sharedPreviewEnv = () => ({
 });
 
 const saved = process.env;
+const savedFetch = global.fetch;
 let redisConfigs: Array<{ url?: string; token?: string }> = [];
 
 beforeEach(() => {
   jest.resetModules();
   redisConfigs = [];
+  // The preview-database marker read (verifyPreviewMarker) — answer "preview", no network.
+  global.fetch = jest.fn(async () => new Response(JSON.stringify({ result: 'preview' }), { status: 200 })) as typeof fetch;
   jest.doMock('@upstash/redis', () => ({
     Redis: class {
       constructor(cfg: { url?: string; token?: string }) { redisConfigs.push(cfg); }
@@ -45,7 +48,7 @@ beforeEach(() => {
     },
   }));
 });
-afterEach(() => { process.env = saved; });
+afterEach(() => { process.env = saved; global.fetch = savedFetch; });
 
 function setEnv(env: Record<string, string>) {
   process.env = { NODE_ENV: 'test', PATH: saved.PATH, ...env } as NodeJS.ProcessEnv;

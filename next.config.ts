@@ -1,12 +1,12 @@
 import type { NextConfig } from 'next';
-import { applyPreviewIsolation } from './src/lib/preview-isolation';
+import { applyPreviewIsolation, verifyPreviewMarker } from './src/lib/preview-isolation';
 
 // B6.3: a Preview build (and its prerender workers, which inherit this
 // process environment) must never reach production KV, secrets or provider
 // keys. No-op outside VERCEL_ENV=preview.
 applyPreviewIsolation(process.env);
 
-const nextConfig: NextConfig = {
+export const nextConfig: NextConfig = {
   async redirects() {
     return [
       // ── World Cup 2026 canonical redirects ───────────────────────────────
@@ -246,4 +246,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// 2026-12-02: on a Preview build with a preview database, confirm the
+// goalradar:env = "preview" marker before prerendering touches KV; otherwise
+// the build runs with KV off. Resolved before any build worker starts.
+export default async function config(): Promise<NextConfig> {
+  const marker = await verifyPreviewMarker(process.env);
+  if (marker !== 'not-applicable') console.log('[PreviewIsolation] build KV marker: ' + marker);
+  return nextConfig;
+}

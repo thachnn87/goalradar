@@ -64,6 +64,17 @@ async function main() {
   if (!apply) { console.log('dry run — nothing written. Add --apply --confirm-host <preview-db-host> to write.'); return; }
   const t = checkTarget(process.env, confirmHost);
   if (!t.ok) { console.error(`refused: ${t.reason}`); process.exit(1); }
+  // 2026-12-02: write only into a database the owner has marked goalradar:env = "preview".
+  const markerRes = await fetch(t.url.replace(/\/$/, ''), {
+    method: 'POST',
+    headers: { authorization: `Bearer ${t.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(['GET', 'goalradar:env']),
+  });
+  const marker = markerRes.ok ? (await markerRes.json())?.result : undefined;
+  if (marker !== 'preview') {
+    console.error('refused: the target database does not carry goalradar:env = "preview" — set the marker first (guide step B3)');
+    process.exit(1);
+  }
   const BATCH = 50;
   for (let i = 0; i < entries.length; i += BATCH) {
     const body = entries.slice(i, i + BATCH).map((e) => ['SET', e.key, e.value, 'EX', String(e.ttl)]);

@@ -89,7 +89,7 @@ describe('cron routes on a Preview deployment', () => {
 describe('preview deployments are never indexable', () => {
   const load = () => {
     let cfg: { headers?: () => Promise<Array<{ source: string; headers: Array<{ key: string; value: string }> }>> } = {};
-    jest.isolateModules(() => { cfg = require('../../../next.config').default; });
+    jest.isolateModules(() => { cfg = require('../../../next.config').nextConfig; });
     return cfg;
   };
   afterEach(() => { delete process.env.VERCEL_ENV; });

@@ -67,3 +67,62 @@ describe('seed-preview-kv', () => {
     expect(r.stderr).toContain('--confirm-host must equal');
   });
 });
+
+describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const http = require('http') as typeof import('http');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { spawn } = require('child_process') as typeof import('child_process');
+
+  async function withServer(marker: string | null, fn: (host: string, commands: unknown[][]) => Promise<void>) {
+    const commands: unknown[][] = [];
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        const parsed = JSON.parse(body || '[]');
+        const batch = req.url?.endsWith('/pipeline');
+        const cmds: unknown[][] = batch ? parsed : [parsed];
+        commands.push(...cmds);
+        const reply = cmds.map((c) => ({ result: c[0] === 'GET' && c[1] === 'goalradar:env' ? marker : 'OK' }));
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(batch ? reply : reply[0]));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as import('net').AddressInfo;
+    try { await fn(`127.0.0.1:${port}`, commands); } finally { server.close(); }
+  }
+
+  function runAsync(args: string[], env: Record<string, string>) {
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !/KV_|REDIS|PREVIEW_/.test(k)) clean[k] = v;
+    Object.assign(clean, env);
+    return new Promise<{ status: number | null; out: string }>((resolve) => {
+      const p = spawn(process.execPath, [SCRIPT, ...args], { env: clean as NodeJS.ProcessEnv });
+      let out = '';
+      p.stdout.on('data', (d) => { out += d; });
+      p.stderr.on('data', (d) => { out += d; });
+      p.on('close', (status) => resolve({ status, out }));
+    });
+  }
+
+  test('a database without goalradar:env = "preview" is refused before any write', async () => {
+    await withServer(null, async (host, commands) => {
+      const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(1);
+      expect(r.out).toContain('does not carry goalradar:env');
+      expect(commands.map((c) => c[0])).toEqual(['GET']);
+      expect(r.out).not.toContain('preview-sentinel-token');
+    });
+  });
+
+  test('a marked preview database receives only the fixture keys', async () => {
+    await withServer('preview', async (host, commands) => {
+      const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(0);
+      const sets = commands.filter((c) => c[0] === 'SET').map((c) => c[1]);
+      expect(sets.sort()).toEqual(['goalradar:/competitions/PL/standings', 'goalradar:/matches?status=IN_PLAY,PAUSED']);
+    });
+  });
+});
