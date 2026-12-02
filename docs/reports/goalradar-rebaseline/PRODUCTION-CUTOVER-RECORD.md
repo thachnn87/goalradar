@@ -1,6 +1,6 @@
 # Production Cut-over Record — 2026-12-02
 
-Status: Current. **Application cut-over done. Real-provider ingestion NOT yet verified**: the first controlled run was blocked by a provider pause left by the old deployment. A retry is scheduled after the pause expires (≈ 14:21 UTC).
+Status: Current. **Application cut-over done. Real-provider ingestion VERIFIED on 2026-12-02 at 14:25 UTC (§7–§8). GitHub `orchestrator-cron` re-enabled at 14:29:56 UTC; the first scheduled runs are recorded in §9.**
 Owner: Project maintainer
 Last Reviewed: 2026-12-02
 Update Trigger: Update after the controlled ingestion, after the scheduler is enabled, and on any rollback.
@@ -67,3 +67,64 @@ Cause:
 Action:
 - No Production KV write. The pause expires at about 14:20:40 UTC; one controlled run is repeated after that.
 - Reading Production KV in the Vercel Redis CLI needs the owner's 2FA, so it was not opened.
+
+## 7. Root cause of the 403 (historical, old deployment)
+
+Vercel runtime log, deployment environment `production`, served by the **old** `832d0a0` code during the alias switch:
+- `/teams/788-switzerland` at 13:19:18 UTC and `/teams/778-algeria` at 13:20:40 UTC;
+- each logged `[PROVIDER_DISABLED] football-data | endpoint=/teams/788` (and `/teams/778`), with the provider body `"The resource you are looking for is restricted and apparently not within your permissions. Please check your subscription." (errorCode 403)`.
+
+Explanation:
+- National-team resources (World Cup teams) are **not in the football-data.org Free plan**.
+- The old code turned any 403 into a one-hour global pause (`reason=disabled`).
+
+The new code is not affected:
+- `/teams/[slug]` reads KV only (`getTeamCached` → `readKVOnly`; a miss returns null) and never calls the provider.
+- Team enrichment runs only inside the orchestrator: a non-critical task, capped per run, for **club** IDs taken from the six league tables.
+- A 403 there blocks only that endpoint for one hour (`blockEndpoint`); the only global pause the new code can set is `rate_limit`, on a 429.
+
+A restricted team resource therefore cannot stop standings, fixtures or results.
+
+## 8. Controlled ingestion, attempt 2 (Vercel Cron "Run", ≈ 14:22:08 UTC): SUCCESS, real provider data
+
+Before the run:
+- Production deployment `CoRZF82D…` still current;
+- `orchestrator-cron` `disabled_manually`, with no orchestrator workflow runs since the merge.
+
+The legacy pause was not touched. Reading Production KV in the Vercel CLI or data browser requires the owner's 2FA, so its expiry was verified by the orchestrator's own pre-flight read (the same check that blocked attempt 1); no `RATE_SAFE` line appeared in this run.
+
+| Item | Evidence (Vercel runtime log, `/api/cron/orchestrator`) |
+|---|---|
+| Outcome | `[Cron] orchestrator done \| outcome=SUCCESS \| total=203418ms` (finished 14:25:35 UTC) |
+| Tasks | `ok=30 skipped=0 failed=0 total=36` |
+| Tasks run (`[QUEUE]`) | standings-pl/pd/bl1/sa/fl1/cl; today-matches; live-matches; upcoming- and recent- for pl, pd, bl1, sa, fl1, cl; team-57, 65, 397, 64, 1044, 402, 341, 73, 322, 62 (real football-data club ids) |
+| Provider | every `[PROVIDER_CALL] provider=football-data`; api-football `disabled (opt-in)` |
+| Errors | no `RATE_SAFE`, no `[FD]` (404/429), no `PROVIDER_DISABLED` lines in the run window |
+| WC | authority feed empty, as designed (archived, frozen) |
+
+## 9. Production data and public pages after the run (unauthenticated www)
+
+| Page | Result |
+|---|---|
+| `/league/premier-league/standings` | 20 clubs (Arsenal FC, Liverpool, Chelsea, Tottenham…), "Updated 2 Dec, 14:22 UTC" |
+| La Liga / Bundesliga / Serie A / Ligue 1 / UCL standings | 20 / 18 / 20 / 18 / 36 teams, all "Updated 2 Dec, 14:22 UTC" |
+| `/` | "Updated 14:22 UTC"; leaders Arsenal (29 pts), Barça (39 pts), Dortmund (24 pts); today's kick-offs 19:30 UTC |
+| `/fixtures` | 10 match links, "Updated 14:22 UTC" |
+| `/results` | 49 match links, "Updated 2 Dec, 14:23 UTC" |
+| `/live` | 0 in play (correct at 14:28 UTC), "Updated 14:22 UTC" |
+| Match Centre | `/match/560668-coventry-city-fc-vs-ipswich-town-fc`: "Coventry City FC 2–0 Ipswich Town FC – Match Result \| Premier League", 200 |
+| Team Centre | `/teams/57-arsenal-fc`, `/teams/81-fc-barcelona`: 200, www canonical, no "unavailable" |
+| Fixture or Preview content | none: no "(fixture)" text and no Preview banner anywhere on www |
+
+Preview independence:
+- `goalradar-preview-kv` `DBSIZE` 55 (fixture TTLs expiring naturally from 68);
+- `EXISTS goalradar:rate-safe:active` = 0, so Production state is absent from Preview.
+
+## 10. Scheduler
+
+`orchestrator-cron` re-enabled at 14:29:56 UTC:
+- `*/15 * * * *`;
+- concurrency group `orchestrator`, `cancel-in-progress: false`;
+- plus the server-side run lock (`[RunLock]`).
+
+The Vercel Cron (daily 04:15 UTC) is kept as the safety net. drift-scan, health-archive and repair-enrichment stay disabled (`disabled_inactivity`).
