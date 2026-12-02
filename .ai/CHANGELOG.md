@@ -8,6 +8,12 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — D3 seeder refusal investigated (docs only)
+
+- Owner `--apply` run refused with `PREVIEW_KV_REST_API_URL and PREVIEW_KV_REST_API_TOKEN must be set`. `checkTarget()` runs before the first `fetch`, so there were no requests, reads, marker checks or writes.
+- 51 → 43: the seeder skips keys whose TTL has lapsed. The 2026-12-02 fixture held 51 live data keys at ingest (10:32 UTC), and 8 short-TTL keys had lapsed by the time of the owner's run (`live:matches`, today's `/matches`, 6 primary `/standings`). The fixture is unchanged. The 29 "(fixture)" provider-format keys are all `goalradar:/` keys in the file, and 22 of them are still live.
+- Guide D3: replaced the per-step commands with one tested PowerShell 5.1 sequence (hidden URL and token prompts, local URL and pinned-hash check, dry run, typed `SEED` confirmation, guaranteed cleanup of the variables and the clipboard). Added a key-count-by-time table and corrected the expected success line. No code or test changes; seeder tests 15/15.
+
 ## 2026-12-02 — Gate B complete
 
 - With owner authorisation, the agent created `goalradar-preview-kv` in a separate Upstash account (Free, AWS us-east-1) and set `goalradar:env = preview`.

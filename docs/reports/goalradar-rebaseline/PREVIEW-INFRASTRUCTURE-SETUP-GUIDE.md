@@ -239,44 +239,80 @@ The variables page shows exactly these four names, each "Preview". There are no 
 
 ### D3. Seed labelled fixture data — [OWNER] on your PC, [AGENT] prepares (≈ 10 min)
 
-The agent generates the fixture dataset locally (`e2e-local.mjs <dir> build` + `ingest 1`; teams are labelled "(fixture)") and gives you the `kv.json` path. Then, in PowerShell in `C:\dev\goalradar`, run these one at a time.
+The agent generates the fixture dataset locally (`e2e-local.mjs <dir> build` + `ingest 1`; teams are labelled "(fixture)") and gives you the `kv.json` path.
 
-Set the Preview REST URL (typed, not echoed back):
+**Key count depends on when you seed.** The seeder skips keys whose TTL has already lapsed, so `fixture data keys: N` falls over time. For the 2026-12-02 fixture (`C:\dev\goalradar-backups\preview-fixture-2026-12-02\kv.json`, 55 stored keys, ingest finished 10:32 UTC):
 
-```powershell
-$env:PREVIEW_KV_REST_API_URL = Read-Host 'Preview REST URL'
-```
+| Window (UTC) | Keys written | Why |
+|---|---|---|
+| 10:32 → 10:59 on 12-02 | 51 | all data keys still live (the count in the first agent report) |
+| 10:59 → 12:29 on 12-02 | 50 → 44 | `goalradar:live:matches`, today's `/matches`, then the 6 primary `/standings` keys lapse one by one (their `goalradar:dr:` copies remain) |
+| 12:29 on 12-02 → 10:29 on 12-03 | 43 | stable |
+| 10:29 → 10:32 on 12-03 | 43 → 27 | the 6 `SCHEDULED,TIMED` lists and the 10 `/teams/…` keys lapse |
+| 12:29 → 12:31 on 12-03 | 27 → 14 | today's DR `/matches` and the 12 recent-results lists lapse |
 
-Set the Preview token (hidden input):
+Four non-data keys are never written (`goalradar:wc:authority:v1`, `…:authority:last-write`, `…:cron:orchestrator:last-run`, `…:prewarm:last-run`). If you seed after 10:29 UTC on 12-03, ask the agent for a fresh fixture first (local harness only, ≈ 5 min).
 
-```powershell
-$t = Read-Host 'Preview token' -AsSecureString; $env:PREVIEW_KV_REST_API_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($t))
-```
-
-Dry run (lists keys, writes nothing):
-
-```powershell
-node scripts/dev/seed-preview-kv.mjs <kv.json path>
-```
-
-Write (refuses unless the host matches and the database carries the marker):
+Run this as one paste in **your own** Windows PowerShell 5.1 window (not inside the Claude app, and not while `Start-Transcript` is on). It prompts for the URL and the token with hidden input, checks the URL locally (https, port 443, no path/query/fragment/credentials, host matches the pinned Preview hash), shows only "set"/"missing", runs a dry run, asks you to type `SEED`, writes, and then clears the variables and the clipboard (including clipboard history) whatever happens. Nothing is sent anywhere until you type `SEED`.
 
 ```powershell
-node scripts/dev/seed-preview-kv.mjs <kv.json path> --apply --confirm-host <preview REST hostname>
+Set-Location C:\dev\goalradar
+$fixture = 'C:\dev\goalradar-backups\preview-fixture-2026-12-02\kv.json'
+$pinned  = '776779142164425c141af6fc803e9d4dd6d676403f87ce43c4fa374526083547'
+function Read-HiddenText([string]$prompt) {
+  $s = Read-Host $prompt -AsSecureString
+  $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+  try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+Remove-Item Env:GOALRADAR_SEED_LOOPBACK_TEST -ErrorAction SilentlyContinue
+try {
+  $u = $null
+  if (-not [Uri]::TryCreate((Read-HiddenText 'Preview REST URL (hidden)').Trim(), [UriKind]::Absolute, [ref]$u)) { throw 'Not a valid absolute URL.' }
+  if ($u.Scheme -ne 'https') { throw 'The URL must use https.' }
+  if ($u.Port -ne 443) { throw 'The URL must use port 443.' }
+  if ($u.UserInfo) { throw 'The URL must not contain credentials.' }
+  if ($u.AbsolutePath -ne '/' -or $u.Query -or $u.Fragment) { throw 'The URL must be a bare origin (no path, query or fragment).' }
+  $previewHost = $u.IdnHost.ToLowerInvariant().TrimEnd('.')
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $hash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($previewHost)) | ForEach-Object { $_.ToString('x2') })
+  if ($hash -ne $pinned) { throw 'This is not the allowlisted Preview database (goalradar-preview-kv). Nothing was sent.' }
+  'URL check: OK (https, port 443, bare origin, allowlisted host)'
+  $env:PREVIEW_KV_REST_API_URL = "https://$previewHost"
+  $env:PREVIEW_KV_REST_API_TOKEN = Read-HiddenText 'Preview Read-Write token (hidden)'
+  foreach ($n in 'PREVIEW_KV_REST_API_URL', 'PREVIEW_KV_REST_API_TOKEN') {
+    if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($n, 'Process'))) { throw "$n is missing." }
+    "$n : set"
+  }
+  if ([string]::IsNullOrWhiteSpace($previewHost)) { throw 'confirm-host is empty.' }
+  'confirm-host : set'
+  if (-not (Test-Path -LiteralPath $fixture)) { throw 'Fixture file not found.' }
+  node scripts/dev/seed-preview-kv.mjs $fixture
+  if ($LASTEXITCODE -ne 0) { throw "Dry run failed (exit $LASTEXITCODE)." }
+  if ((Read-Host 'Type SEED to write these keys to the Preview database') -cne 'SEED') { throw 'Cancelled. Nothing was written.' }
+  node scripts/dev/seed-preview-kv.mjs $fixture --apply --confirm-host $previewHost
+  "seeder exit code: $LASTEXITCODE"
+} catch {
+  "STOPPED: $($_.Exception.Message)"
+} finally {
+  Remove-Item Env:PREVIEW_KV_REST_API_TOKEN, Env:PREVIEW_KV_REST_API_URL -ErrorAction SilentlyContinue
+  Remove-Variable u, previewHost, hash -ErrorAction SilentlyContinue
+  try { Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Clipboard]::Clear() } catch { cmd /c 'echo off | clip' }
+  try { $null = [Windows.ApplicationModel.DataTransfer.Clipboard, Windows.ApplicationModel.DataTransfer, ContentType=WindowsRuntime]; $null = [Windows.ApplicationModel.DataTransfer.Clipboard]::ClearHistory() } catch { 'Clear clipboard history manually: Win+V, then Clear all.' }
+  'Credentials and clipboard cleared.'
+}
 ```
 
-Clear the variables:
+Success looks like `wrote 43 fixture keys to the allowlisted Preview database` followed by `seeder exit code: 0` (the count matches the dry run). Any line starting `refused:` or `write failed:`, or `STOPPED:`, means stop and tell the agent the line (it contains no secret or hostname).
 
-```powershell
-Remove-Item Env:PREVIEW_KV_REST_API_TOKEN, Env:PREVIEW_KV_REST_API_URL
-```
+The script refuses, before any write, when:
+- `PREVIEW_KV_REST_API_URL` or `PREVIEW_KV_REST_API_TOKEN` is not set (checked before any network request);
+- the URL is not https on port 443, or has a path, query, fragment or embedded credentials;
+- the host is not the single pinned Preview host (SHA-256 allowlist), production included, whatever its marker says;
+- the host equals `KV_REST_API_URL`, or `--confirm-host` does not match;
+- the database lacks `goalradar:env = preview`, or cannot be reached (5 s timeout);
+- the database already holds more than 1000 keys, or its size cannot be read.
 
-The script refuses when:
-- the target host equals `KV_REST_API_URL`;
-- `--confirm-host` does not match;
-- the database lacks `goalradar:env = preview`.
-
-It never prints values, writes only fixture data keys, and sets a TTL of at most 7 days. Expected output: `wrote N fixture keys to <preview host>`.
+It sends only `GET goalradar:env`, `DBSIZE` and `SET … EX` (never DEL, FLUSH*, KEYS or SCAN), never prints values, the token or the hostname, writes only fixture data keys, and sets a TTL of at most 7 days.
 
 ---
 
