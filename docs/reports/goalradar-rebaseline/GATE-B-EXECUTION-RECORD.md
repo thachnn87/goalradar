@@ -1,6 +1,26 @@
 # Gate B Execution Record — dedicated Preview database `goalradar-preview-kv`
 
-Status: Current. **Owner chose Option 1 (separate Upstash account, Free) on 2026-12-02. Waiting for the owner to create the database and set the marker (§3). Nothing created yet.**
+Status: Current. **Gate B COMPLETE (2026-12-02).** `goalradar-preview-kv` was created in a separate Upstash account (Free, AWS us-east-1), and its marker `goalradar:env = preview` is verified. Production is unchanged. See §0.
+
+## 0. Result (2026-12-02)
+
+The owner chose Option 1. The owner created and signed in to the new Upstash account, then authorised the agent to create the database and set the marker. The agent did both in the owner's signed-in Chrome. The connection panel was not opened beyond the default Details view; no endpoint, token or password was copied or recorded.
+
+| Check | Evidence |
+|---|---|
+| Account | console.upstash.com, team "Personal". Before creation it held **0** databases. It is not the Vercel-managed account: it does not show `goalradar-kv`. |
+| Database | name **`goalradar-preview-kv`**, Upstash database id `97d2f24d-…` |
+| Plan | **Free Tier** (create summary: "Monthly: $0"; no payment method on the account) |
+| Region | **AWS us-east-1 (N. Virginia)**, no read regions, eviction off, TLS enabled, REST API on. us-east-1 is the same area as `goalradar-kv` and the Vercel functions (iad1). |
+| Marker, in this database's own CLI | `SET goalradar:env preview` → `OK`; `GET goalradar:env` → `preview`; `TTL goalradar:env` → `-1` (never expires) |
+| Contents | `DBSIZE` → **1** (only the marker): no Production data copied |
+| Separate from Production | different Upstash account and database id (`97d2f24d-…` vs `goalradar-kv` `660cb98f-…`), so it has its own endpoint and credentials. The two hostnames were not printed side by side; the seed script's `--confirm-host` plus the marker check enforce the target at seeding time. |
+| Not connected to Vercel | Vercel team Storage still lists only `goalradar-kv`. `goalradar-preview-kv` exists only in the separate account and has no Vercel integration. |
+| `goalradar-kv` unchanged | Free, iad1, connected to `goalradar-v2` only (Production, Preview, Development), the same 5 variable names. No command was run on it. |
+| `goalradar-v2` unchanged | 15 variables with identical scopes and no `PREVIEW_*`; Production `2zXUdCnFA…` Ready; no new deployment |
+| Production KV writes | none. The agent ran commands only in the `goalradar-preview-kv` CLI. |
+
+Seeding is not done yet. That is Gate D3, after the Gate C project and the Gate D variables.
 Owner: Project maintainer
 Last Reviewed: 2026-12-02
 Update Trigger: Update when the owner chooses an option, after creation, and after marker verification.

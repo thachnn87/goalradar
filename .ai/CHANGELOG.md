@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Gate B complete
+
+- With owner authorisation, the agent created `goalradar-preview-kv` in a separate Upstash account (Free, AWS us-east-1) and set `goalradar:env = preview`.
+- Verified: GET returns `preview`, TTL -1, DBSIZE 1.
+- No Vercel connection; Production and `goalradar-kv` are unchanged.
+- Evidence: `GATE-B-EXECUTION-RECORD.md` §0.
+
 ## 2026-12-02 — Gate B pre-flight (stopped)
 
 - `GATE-B-EXECUTION-RECORD.md`: the second Free Upstash database is not available in the Vercel-managed account. Options are a separate Upstash account (Free) or Pay As You Go. Nothing created.
