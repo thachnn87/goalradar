@@ -16,7 +16,7 @@ import Section from '@/components/ui/Section';
 import MatchHeader from '@/components/match/MatchHeader';
 import { matchPath } from '@/lib/url';
 import type { Metadata } from 'next';
-import { SITE_ORIGIN } from '@/lib/site';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 const BASE_URL = SITE_ORIGIN;
 
@@ -43,7 +43,9 @@ export function frozenMatchMetadata(id: number): Metadata {
   const stage = STAGE_LABEL[m.stage] ?? m.stage;
   const description = `${m.home.name} ${m.homeScore}–${m.awayScore} ${m.away.name} — FIFA World Cup 2026 ${stage}${m.group ? ` (Group ${m.group})` : ''}. Final result, venue and details.`;
   return {
-    title, description,
+    // The root layout template appends " | GoalRadar"; pageTitle() strips the
+    // copy in `title` so the document title carries the suffix once.
+    title: pageTitle(title), description,
     alternates: { canonical },
     openGraph: { title, description, type: 'website', url: canonical },
     twitter: { card: 'summary_large_image', title, description },

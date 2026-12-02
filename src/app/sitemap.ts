@@ -55,6 +55,12 @@ export const dynamic = 'force-dynamic';
 
 const BASE_URL = SITE_ORIGIN;
 
+// SEO-AUDIT 2026-12-02: <lastmod> is emitted only when a real modification
+// time backs it — the provider's `lastUpdated` for league matches and the
+// fixed archive date for frozen WC-2026 matches. Request-time `new Date()` and
+// hand-typed dates were removed: they claimed every page changed on every
+// fetch, which teaches Google to ignore this sitemap's lastmod entirely.
+
 // ---------------------------------------------------------------------------
 // KV availability guard (same pattern used across the codebase)
 // ---------------------------------------------------------------------------
@@ -90,13 +96,13 @@ function setCachedSitemap(key: string, entries: MetadataRoute.Sitemap): void {
 /** Googlebot must always receive valid XML.  These URLs are returned when both
  *  the API fetch and the KV sitemap cache fail for any dynamic segment. */
 const CRITICAL_URLS: MetadataRoute.Sitemap = [
-  { url: BASE_URL,                          lastModified: new Date(), changeFrequency: 'daily',  priority: 1.0 },
-  { url: `${BASE_URL}/world-cup-2026`,      lastModified: new Date(), changeFrequency: 'always', priority: 0.95 },
-  { url: `${BASE_URL}/fixtures`,            lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
-  { url: `${BASE_URL}/results`,             lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
-  { url: `${BASE_URL}/leagues`,             lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-  { url: `${BASE_URL}/standings`,           lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
-  { url: `${BASE_URL}/live`,                lastModified: new Date(), changeFrequency: 'always', priority: 0.9 },
+  { url: BASE_URL,                          changeFrequency: 'daily',  priority: 1.0 },
+  { url: `${BASE_URL}/world-cup-2026`,      changeFrequency: 'always', priority: 0.95 },
+  { url: `${BASE_URL}/fixtures`,            changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/results`,             changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/leagues`,             changeFrequency: 'weekly', priority: 0.8 },
+  { url: `${BASE_URL}/standings`,           changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/live`,                changeFrequency: 'always', priority: 0.9 },
 ];
 
 // WC 2026 group slugs A–L
@@ -156,73 +162,61 @@ function coreStaticSitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: BASE_URL,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 1.0,
     },
     {
       url: `${BASE_URL}/live`,
-      lastModified: new Date(),
       changeFrequency: 'always',
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/fixtures`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.85,
     },
     {
       url: `${BASE_URL}/results`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.85,
     },
     {
       url: `${BASE_URL}/leagues`,
-      lastModified: new Date(),
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: `${BASE_URL}/standings`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.8,
     },
     {
       url: `${BASE_URL}/about`,
-      lastModified: new Date('2025-01-01'),
       changeFrequency: 'monthly',
       priority: 0.5,
     },
     {
       url: `${BASE_URL}/contact`,
-      lastModified: new Date('2025-01-01'),
       changeFrequency: 'monthly',
       priority: 0.5,
     },
     {
       url: `${BASE_URL}/privacy-policy`,
-      lastModified: new Date('2025-01-01'),
       changeFrequency: 'monthly',
       priority: 0.4,
     },
     {
       url: `${BASE_URL}/terms`,
-      lastModified: new Date('2025-01-01'),
       changeFrequency: 'monthly',
       priority: 0.4,
     },
     {
       url: `${BASE_URL}/affiliate-disclosure`,
-      lastModified: new Date('2025-01-01'),
       changeFrequency: 'monthly',
       priority: 0.4,
     },
     {
       url: `${BASE_URL}/cookie-policy`, // Batch 5
-      lastModified: new Date('2026-11-26'),
       changeFrequency: 'monthly',
       priority: 0.4,
     },
@@ -237,49 +231,41 @@ function wcFlatSeoSitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: `${BASE_URL}/world-cup-2026-schedule`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.93,
     },
     {
       url: `${BASE_URL}/world-cup-2026-results`,
-      lastModified: new Date(),
       changeFrequency: 'always',
       priority: 0.92,
     },
     {
       url: `${BASE_URL}/world-cup-2026-standings`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.91,
     },
     {
       url: `${BASE_URL}/world-cup-2026-bracket`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.90,
     },
     {
       url: `${BASE_URL}/world-cup-2026-groups`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.91,
     },
     {
       url: `${BASE_URL}/world-cup-2026-live-stream`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.88,
     },
     {
       url: `${BASE_URL}/world-cup-2026-tv-guide`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.88,
     },
     {
       url: `${BASE_URL}/world-cup-2026-predictions`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.92,
     },
@@ -295,7 +281,6 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
     // Hub root
     {
       url: `${BASE_URL}/world-cup-2026`,
-      lastModified: new Date(),
       changeFrequency: 'always',
       priority: 0.95,
     },
@@ -306,69 +291,58 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
     // is already covered in sitemap/1.
     {
       url: `${BASE_URL}/world-cup-2026/fixtures`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.90,
     },
     {
       url: `${BASE_URL}/world-cup-2026/groups`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.90,
     },
     // Sprint G5 — prediction hub + money pages
     {
       url: `${BASE_URL}/world-cup-2026/predictions`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.93,
     },
     {
       url: `${BASE_URL}/world-cup-2026/winner-predictions`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.92,
     },
     {
       url: `${BASE_URL}/world-cup-2026/golden-boot-predictions`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.92,
     },
     ...['a','b','c','d','e','f','g','h'].map((g) => ({
       url: `${BASE_URL}/world-cup-2026/group-${g}-predictions`,
-      lastModified: new Date(),
       changeFrequency: 'daily' as const,
       priority: 0.88,
     })),
     // Sprint D2 — programmatic SEO hub pages
     {
       url: `${BASE_URL}/world-cup-2026/teams`,
-      lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 0.90,
     },
     {
       url: `${BASE_URL}/world-cup-2026/matches`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.90,
     },
     {
       url: `${BASE_URL}/world-cup-2026/host-cities`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.85,
     },
     {
       url: `${BASE_URL}/world-cup-2026/bracket`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.90,
     },
     {
       url: `${BASE_URL}/world-cup-2026/matches-today`,
-      lastModified: new Date(),
       changeFrequency: 'always',
       priority: 0.92,
     },
@@ -376,58 +350,49 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
     // highest query volume of the tournament; rounds peak sequentially.
     {
       url: `${BASE_URL}/world-cup-2026/final`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.93,
     },
     ...['round-of-32', 'round-of-16', 'quarter-finals', 'semi-finals', 'third-place'].map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/${slug}`,
-      lastModified: new Date(),
       changeFrequency: 'hourly' as const,
       priority: 0.90,
     })),
     {
       url: `${BASE_URL}/world-cup-2026/matches-tomorrow`,
-      lastModified: new Date(),
       changeFrequency: 'hourly',
       priority: 0.88,
     },
     // Evergreen content
     {
       url: `${BASE_URL}/world-cup-2026/watch-live`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.85,
     },
     {
       url: `${BASE_URL}/world-cup-2026/tv-schedule`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.85,
     },
     {
       url: `${BASE_URL}/world-cup-2026/streaming-guide`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.85,
     },
     {
       url: `${BASE_URL}/world-cup-2026/venues`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly',
       priority: 0.85,
     },
     // Group pages A–L
     ...WC_GROUPS.map((g) => ({
       url: `${BASE_URL}/world-cup-2026/group-${g}`,
-      lastModified: new Date(),
       changeFrequency: 'hourly' as const,
       priority: 0.87,
     })),
     // Featured nation pages (legacy slugs: /world-cup-2026/argentina etc.)
     ...WC_TEAM_SLUGS.map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/${slug}`,
-      lastModified: new Date(),
       changeFrequency: 'hourly' as const,
       priority: 0.88,
     })),
@@ -436,28 +401,24 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
     // no existing entry removed).
     ...[...new Set([...WC_ALL_TEAM_SLUGS, ...(WC_2026_HISTORICAL_AVAILABLE ? frozenTeamSlugs() : [])])].map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/teams/${slug}`,
-      lastModified: new Date(),
       changeFrequency: 'hourly' as const,
       priority: 0.85,
     })),
     // Watch Live country pages
     ...WC_WATCH_COUNTRY_SLUGS.map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/watch-live/${slug}`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly' as const,
       priority: 0.82,
     })),
     // TV schedule country pages
     ...WC_TV_COUNTRY_SLUGS.map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/tv-schedule/${slug}`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly' as const,
       priority: 0.84,
     })),
     // Venue detail pages
     ...WC_VENUE_SLUGS.map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/venues/${slug}`,
-      lastModified: new Date('2026-05-01'),
       changeFrequency: 'weekly' as const,
       priority: 0.80,
     })),
@@ -476,7 +437,6 @@ function competitionSitemap(): MetadataRoute.Sitemap {
   return LEAGUES.flatMap((league) =>
     LEAGUE_TABS.map(({ tab }) => ({
       url: `${BASE_URL}${leaguePath(league, tab)}`,
-      lastModified: new Date(),
       changeFrequency: (tab === 'teams' ? 'weekly' : 'hourly') as 'weekly' | 'hourly',
       priority: tab === 'overview' || tab === 'standings' ? 0.85 : tab === 'teams' ? 0.6 : 0.8,
     })),
@@ -531,7 +491,7 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
       // Match detail page
       entries.push({
         url: `${BASE_URL}${matchPath(match.id, match.homeTeam?.name, match.awayTeam?.name)}`,
-        lastModified: match.lastUpdated ? new Date(match.lastUpdated) : new Date(),
+        ...(match.lastUpdated ? { lastModified: new Date(match.lastUpdated) } : {}),
         changeFrequency: isLive
           ? ('always' as const)
           : isFinished
@@ -546,7 +506,7 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
       if (isUpcoming || isLive) {
         entries.push({
           url: `${BASE_URL}${predictPath(match.id, match.homeTeam?.name, match.awayTeam?.name)}`,
-          lastModified: match.lastUpdated ? new Date(match.lastUpdated) : new Date(),
+          ...(match.lastUpdated ? { lastModified: new Date(match.lastUpdated) } : {}),
           changeFrequency: isLive ? ('hourly' as const) : ('daily' as const),
           priority: isWC ? 0.82 : 0.65,
         });
@@ -558,7 +518,7 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
         if (isWC && match.homeTeam?.name && match.awayTeam?.name) {
           entries.push({
             url: `${BASE_URL}/${slugify(match.homeTeam.name)}-vs-${slugify(match.awayTeam.name)}-prediction`,
-            lastModified: match.lastUpdated ? new Date(match.lastUpdated) : new Date(),
+            ...(match.lastUpdated ? { lastModified: new Date(match.lastUpdated) } : {}),
             changeFrequency: 'daily' as const,
             priority: 0.78,
           });
@@ -615,7 +575,6 @@ async function teamSitemap(): Promise<MetadataRoute.Sitemap> {
 
         entries.push({
           url:             `${BASE_URL}${teamPath(row.team.id, row.team.name)}`,
-          lastModified:    new Date(),
           changeFrequency: 'daily',
           priority:        0.70,
         });

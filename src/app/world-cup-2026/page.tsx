@@ -69,10 +69,12 @@ export const metadata: Metadata = {
 
 function JsonLd() {
   const today = todayUTC();
+  // schema.org EventStatusType has no "EventCompleted"; a finished event keeps
+  // EventScheduled (same rule as FrozenMatchDetail, Batch 4).
   const wcEventStatus =
-    today > WC_END   ? 'https://schema.org/EventCompleted'  :
-    today >= WC_START ? 'https://schema.org/EventInProgress' :
-                        'https://schema.org/EventScheduled';
+    today >= WC_START && today <= WC_END
+      ? 'https://schema.org/EventInProgress'
+      : 'https://schema.org/EventScheduled';
 
   const event = {
     '@context': 'https://schema.org',
@@ -104,19 +106,9 @@ function JsonLd() {
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
   };
 
-  const breadcrumb = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-      { '@type': 'ListItem', position: 2, name: 'World Cup 2026', item: `${BASE_URL}/world-cup-2026` },
-    ],
-  };
-
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(event) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
     </>
   );
 }
