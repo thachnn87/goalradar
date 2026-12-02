@@ -128,3 +128,26 @@ Preview independence:
 - plus the server-side run lock (`[RunLock]`).
 
 The Vercel Cron (daily 04:15 UTC) is kept as the safety net. drift-scan, health-archive and repair-enrichment stay disabled (`disabled_inactivity`).
+
+## 11. Scheduler soak test (14:29:56 → 15:40:48 UTC): SCHEDULER NOT YET VERIFIED
+
+- Watch window: 70 min.
+- GitHub `orchestrator-cron` (`active`, `*/15`) produced **no run of any kind**: no `schedule` run, no `workflow_dispatch` run, no cancelled or skipped entry. The newest run on the Actions page is still `42391415353` (7 Nov).
+- No manual run was started.
+- GitHub API calls were not rate-limited (38/60 remaining at 15:40 UTC), so this is not a polling artefact.
+
+Interpretation: **scheduler delay, not a workflow failure and not a concurrency skip.** A concurrency skip would show a cancelled or pending run.
+- Historical cadence of this workflow before it was auto-disabled was every 4–7 h, not 15 min (for example 7 Nov: 06:27, 10:05, 17:10, 23:27 local time).
+- This is the GitHub schedule-gap problem recorded in `DATA-PIPELINE-RECOVERY-AUDIT.md`.
+
+Data state at 15:41 UTC:
+- Standings populated (PL 20 clubs), last ingest 14:22 UTC.
+- Pages label it honestly: the homepage and `/fixtures` say "Last known data from 14:22 UTC — this may be out of date"; standings and results show "Updated … 14:22/14:23 UTC".
+- No Preview banner on www.
+
+Safety net: the Vercel Cron `/api/cron/orchestrator` is still Active, daily at 04:15 UTC. It is unchanged; overlap with GitHub is guarded by the concurrency group and the server-side run lock.
+
+Next diagnostics (no Production change made):
+1. Keep `orchestrator-cron` enabled and re-check its run list over the next several hours. GitHub usually fires the first schedule after a delay.
+2. When runs appear, verify two consecutive scheduled runs: Vercel log `[Cron] orchestrator done | outcome=…`, `[QUEUE]` task list, no `RATE_SAFE`/`[FD]`/`PROVIDER_DISABLED` lines, and freshness advancing on www.
+3. Recommended primary scheduler, as already designed in `PRODUCTION-RECOVERY-CUTOVER.md` §3: an external HTTP scheduler (Upstash QStash in the owner's Upstash account, or cron-job.org) calling `GET https://www.goalradar.org/api/cron/orchestrator` every 15 min with `Authorization: Bearer <CRON_SECRET>`. Owner-only: account plus secret entry. GitHub then becomes the backup.
