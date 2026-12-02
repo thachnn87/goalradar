@@ -33,6 +33,11 @@ Re-verified 2026-12-02 (second pass, read-only):
 - The 4 integration-created KV variables other than `KV_REST_API_URL` are flagged "Needs Attention" by Vercel.
 - "Enable access to System Environment Variables" is on.
 
+Gate A pre-flight (2026-12-02):
+- The 10 manually added variables are type **Secret**. Their Edit form shows an empty Value box, and a scope-only save is undocumented. The re-scope of the 9 is therefore **held** until each value is re-entered: `CRON_SECRET` at CP5, `REVALIDATE_SECRET` and `DEBUG_TOKEN` at CP6, `API_FOOTBALL_KEY` and `ENABLE_AF_ENRICHMENT` at the cut-over, or re-typed by the owner for the flags and the GA id.
+- The Upstash "Update Project Connection" dialog shows a blank prefix (placeholder `STORAGE`) against live `KV_*` names, so it is not used.
+- Details: `GATE-A-EXECUTION-RECORD.md`.
+
 Managed by the Upstash integration: the five `KV_*` / `REDIS_URL` rows. Re-scope them only through Storage → `goalradar-kv` → Projects (guide A2b). If that offers only disconnect, stop and leave them: the branch code strips all five on Preview anyway, and the production connection is never removed.
 
 Nothing in this table is deleted. `API_FOOTBALL_KEY`, `ENABLE_AF_ENRICHMENT` and `DEBUG_TOKEN` are still read by `main`, so they stay until the cut-over or CP6.

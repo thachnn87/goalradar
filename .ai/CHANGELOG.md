@@ -8,6 +8,15 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Gate A pre-flight
+
+- New `GATE-A-EXECUTION-RECORD.md`:
+  - before-state;
+  - A1 command evidence (POSIX; bash, `bash --posix`, sh and dash);
+  - per-variable table for the 9;
+  - A2a and A2b stopped (Secret blank-value edit and Upstash prefix field undocumented).
+- Setup guide, readiness, inventory, handoff and sprint updated. Docs only; nothing changed in Vercel.
+
 ## 2026-12-02 — Preview execution readiness (second pass)
 
 - `preview-isolation.ts`: `verifyPreviewMarker()` — on Preview, KV is switched off unless the database answers `goalradar:env = preview`; called from `instrumentation.ts` and `next.config.ts` (default export now an async config function; `nextConfig` also exported).

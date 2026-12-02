@@ -1,6 +1,6 @@
 # Preview Infrastructure Setup Guide
 
-Status: Current. **Gate A is ready for the owner. Nothing has been executed.**
+Status: Current. **Gate A: A1 ready for the owner; A2a and A2b STOPPED after the pre-flight (Production risk; see `GATE-A-EXECUTION-RECORD.md`). Nothing has been executed.**
 Owner: Project maintainer
 Last Reviewed: 2026-12-02 (second pass: verified command, safe project creation, marker gate)
 Update Trigger: Update after each gate is executed or when the Vercel/Upstash UI changes.
@@ -32,7 +32,7 @@ Rules:
 | Storage | one Upstash database, `goalradar-kv` |
 | Legacy Preview `4UGLFw7H22U5fcSnCnBVgfXQwQSG` | Ready, Preview, branch `epic/wc-frozen-flip` @ `832d0a0`, built Sep 8 2026. Two URLs (`goalradar-v2-git-epic-wc-frozen-flip-…vercel.app`, `goalradar-v2-2rco5ie44-…vercel.app`), both redirect to Vercel sign-in. No custom domain. |
 | GitHub scheduled workflows | all four `disabled_inactivity` |
-| Rebuild branch on GitHub | not pushed (`origin` has only `main` = `832d0a0`) |
+| Rebuild branch on GitHub | not pushed. `origin` has 8 branches: `main` = `832d0a0` plus 7 older ones (corrected 2026-12-02 Gate A pre-flight). |
 
 ---
 
@@ -44,7 +44,7 @@ Why custom:
 - Vercel's documentation lists the presets but **does not publish the commands they generate**. The KB example for "only production" is `if [ "$VERCEL_ENV" == "production" ]; then exit 1; else exit 0; fi`. That skips every build, Production included, if `VERCEL_ENV` were ever empty, and `==` is not POSIX `sh`.
 - The command below is the agent's own and was tested locally. It **fails open for Production**: whenever the environment is unclear, it builds.
 
-Where: Vercel → `goalradar-v2` → Settings → **Build and Deployment** → **Ignored Build Step** → Behavior: **Custom**. Paste this exactly (one line, 206 characters) → **Save**:
+Where: Vercel → `goalradar-v2` → Settings → **Build and Deployment** → **Ignored Build Step** → Behavior: **Custom**. The Command field is single-line, so a multi-line version cannot be pasted. Paste this exactly (one line, 206 characters) → **Save**:
 
 ```
 if [ "$VERCEL_ENV" = "production" ]; then exit 1; fi; if [ "$VERCEL_ENV" = "preview" ]; then exit 0; fi; if [ -n "$VERCEL_GIT_COMMIT_REF" ] && [ "$VERCEL_GIT_COMMIT_REF" != "main" ]; then exit 0; fi; exit 1
@@ -52,7 +52,7 @@ if [ "$VERCEL_ENV" = "production" ]; then exit 1; fi; if [ "$VERCEL_ENV" = "prev
 
 Semantics, as the Vercel UI states them: exit **1 = build**, exit **0 = skip** (the deployment becomes `CANCELED`). The project already exposes System Environment Variables, so `VERCEL_ENV` and `VERCEL_GIT_COMMIT_REF` are available.
 
-Local test (bash, sh and dash give identical results):
+Vercel does not document which shell runs the command (build image: Amazon Linux 2023). The command is plain POSIX, and `bash -c`, `bash --posix -c`, `sh -c` and `dash -c` give identical results:
 
 | VERCEL_ENV | VERCEL_GIT_COMMIT_REF | Exit | Result |
 |---|---|---|---|
@@ -78,7 +78,14 @@ Cloud proof:
 
 Check [AGENT, read-only]: Behavior = Custom and the command text matches exactly.
 
-### A2. Re-scope `goalradar-v2` variables to Production only — [OWNER] (≈ 10 min)
+### A2. Re-scope `goalradar-v2` variables to Production only — **STOPPED (2026-12-02 pre-flight)**
+
+> **Do not run A2a or A2b as written below.** The pre-flight found two Production risks; details are in `GATE-A-EXECUTION-RECORD.md` §3–§4.
+> - **A2a:** all 9 variables are type Secret, and the Edit form shows an empty Value box. Vercel does not document whether saving with it empty keeps the stored value. If it does not, the next Production build gets empty secrets.
+>   Safe path: re-scope each variable when its value is entered anyway (CP5 `CRON_SECRET`, CP6 `REVALIDATE_SECRET`/`DEBUG_TOKEN`, cut-over `API_FOOTBALL_KEY`/`ENABLE_AF_ENRICHMENT`), or re-type the exact current value in the same save.
+> - **A2b:** "Update Project Connection" does allow scope edits without disconnecting. But its prefix field is blank (placeholder `STORAGE`), while the live names use prefix `KV`. A save may rename the variables. Leave the connection unchanged.
+>
+> Holding both is safe: A1 stops Preview builds in `goalradar-v2`, and the code ignores these variables on Preview (ADR-014).
 
 Values are **not** re-entered; only the Environments checkboxes change. **No redeploy:** the running Production deployment keeps the values it was built with. Nothing is deleted. Full per-variable reasoning is in the inventory §1.
 

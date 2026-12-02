@@ -15,7 +15,7 @@ Prepared by an AI agent (Claude Code). Legend: [V] verified read-only, [L] teste
 | Projects | `goalradar-v2` only (Hobby) | + `goalradar-preview` (C) |
 | `goalradar-v2` Ignored Build Step | Automatic | Custom command, tested (A1) |
 | `goalradar-v2` protection | Vercel Authentication, Standard. Preview URLs return 302 to sign-in; `goalradar-v2.vercel.app` (a production domain) returns 200. | unchanged |
-| Variables | 14 of 15 reach Preview; the 5 KV variables reach All Environments | Production only (A2) |
+| Variables | 14 of 15 reach Preview; the 5 KV variables reach All Environments | Production only (A2). **A2a/A2b stopped 2026-12-02**: blank-value Secret edits and the Upstash prefix field are undocumented and could break the next Production build. Held until rotation / cut-over; safe because of A1 + ADR-014 (`GATE-A-EXECUTION-RECORD.md`). |
 | Upstash | `goalradar-kv` only | + `goalradar-preview-kv` with marker (B) |
 | Legacy Preview `4UGLFw7…` | Ready; protected (302 to sign-in); 2 `vercel.app` URLs; production values; pre-isolation code | delete after A (owner; recommended, not authorised here) |
 | `goalradar-preview` | does not exist | All Deployments protection, preview-only build, no Production deployment, no domain (C) |
@@ -42,7 +42,8 @@ Code change in this pass: `verifyPreviewMarker()` (`src/lib/preview-isolation.ts
 1. **Dual build.** Until A1 is saved, a push also builds the branch in `goalradar-v2`. The code strips the shared values, but defence in depth is missing.
 2. **Legacy Preview.** It keeps production values until deleted, and a signed-in visitor's requests use production KV.
 3. **Project creation.** Importing deploys `main` as Production. Gate C neutralises this: the build command is `exit 1` on import, then All Deployments protection and a preview-only Ignored Build Step. If the import screen has no build-command override, stop [?].
-4. **Storage connection UI.** Whether `goalradar-kv`'s environments can be changed without disconnecting is unverified [?]. If not, A2b stops; that is safe because the code strips those five variables.
+4. **Storage connection UI.** [V 2026-12-02] "Update Project Connection" can change environments without disconnecting. But its prefix field is blank (placeholder `STORAGE`), while the live names use `KV`, so a save may rename the production variables. A2b is stopped; the connection stays on All Environments. That is safe because the code strips those five on Preview and A1 stops Preview builds.
+4a. **Secret edits.** [V 2026-12-02] The 9 A2a variables are type Secret, and their Edit form has an empty Value box. Saving a scope-only change is undocumented, so A2a is held until each value is re-entered (CP5, CP6, cut-over).
 5. **Variable naming.** The names created by Upstash's "connect project with prefix" are unverified [?]. The manual option is the default.
 6. **Free plan.** The Upstash Free command quota for the Preview database is unconfirmed [?].
 7. **Production branch.** Whether Vercel accepts a non-existent Production branch on `goalradar-preview` is unverified [?]. The skip command covers it either way.
@@ -74,5 +75,5 @@ Evidence is recorded per row: deployment id, URL, HTTP status/header, log line (
 ## 5. Status
 
 - Code: ready.
-- Infrastructure: Gate A is waiting for the owner.
+- Infrastructure: Gate A pre-flight done. A1 (Ignored Build Step) is waiting for the owner; A2a and A2b are stopped and held (see risks 4 and 4a).
 - **Isolation is not complete until all 16 rows pass on the real `goalradar-preview` + `goalradar-preview-kv`.**

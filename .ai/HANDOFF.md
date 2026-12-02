@@ -6,7 +6,24 @@ Last Reviewed: 2026-12-02
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Preview execution readiness (2026-12-02, second pass) — waiting on owner Gate A
+## Gate A execution (2026-12-02) — pre-flight done; A1 waiting on owner; A2a/A2b STOPPED
+
+Read `docs/reports/goalradar-rebaseline/GATE-A-EXECUTION-RECORD.md`.
+
+Before-state is recorded, and it matches the baseline:
+- Production `2zXUdCnFA…` is Ready, branch `main`, Ignored Build Step Automatic.
+- 15 variables; workflows disabled; the rebuild branch is not pushed.
+- `origin` has 8 branches, not only `main`.
+
+Next steps:
+- **A1:** the owner saves the Custom command. The agent then verifies read-only: command text, no new deployment, Production id unchanged, home renders.
+- **A2a is stopped.** All 9 are type Secret, with an empty Value box in Edit; a blank save is undocumented and could empty Production secrets at the next build. Re-scope them only when values are re-entered (CP5, CP6, cut-over).
+- **A2b is stopped.** The Upstash "Update Project Connection" prefix field is blank against live `KV_*` names. Never save it; never disconnect.
+- Do not start Gate B until the owner says so.
+
+---
+
+## Preview execution readiness (2026-12-02, second pass) — Gate A refined above
 
 Read `docs/reports/goalradar-rebaseline/PREVIEW-INFRASTRUCTURE-SETUP-GUIDE.md` (gates A–E; supersedes steps 1–6 below) and `PREVIEW-ISOLATION-READINESS.md` §4 (16 cloud acceptance tests). Use the tested **Custom** Ignored Build Step commands in the guide, not the presets (preset commands are not documented). Create `goalradar-preview` only via the Gate C sequence (import with Build Command `exit 1`, then All Deployments protection + preview-only skip command). The Preview database must carry `goalradar:env = preview`: since this pass the app checks it before any KV use on Preview (`verifyPreviewMarker`), and the seed script refuses an unmarked database. After each owner gate: verify read-only, then wait. Push only on an explicit "push approved". Legacy Preview `4UGLFw7…`: recommend deletion after Gate A; not authorised for the agent.
 
