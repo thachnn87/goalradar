@@ -129,6 +129,8 @@ Recommendation:
 
 ### B1. Create — [OWNER] (≈ 5 min)
 
+> **2026-12-02: B1 as written below is not possible.** Upstash Free is "Limited to 1 database per account", and `goalradar-kv` already uses it. The Vercel create screen offers only Pay As You Go and Fixed plans. Use the options and steps in `GATE-B-EXECUTION-RECORD.md` §2–§3. The recommendation is a separate Upstash account (Free) at console.upstash.com, region us-east-1, with no Vercel connection.
+
 1. Open the **team** Storage page: Vercel top bar → **Storage**. Do **not** use the Storage tab inside `goalradar-v2`, which connects new stores to that project.
 2. **Create Database** → **Upstash for Redis** → plan **Free** → name `goalradar-preview-kv` → region: the same as `goalradar-kv` → Create.
 3. If a "Connect project" step appears: connect **nothing** (skip or close).

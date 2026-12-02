@@ -117,6 +117,40 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
     });
   });
 
+  test('a wrong marker value (e.g. "production") is refused before any write', async () => {
+    await withServer('production', async (host, commands) => {
+      const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(1);
+      expect(r.out).toContain('does not carry goalradar:env');
+      expect(commands.map((c) => c[0])).toEqual(['GET']);
+    });
+  });
+
+  test('a database that rejects the request (HTTP 401) is refused as unverifiable', async () => {
+    const server = http.createServer((_req, res) => { res.statusCode = 401; res.end('{"error":"unauthorized"}'); });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as import('net').AddressInfo;
+    try {
+      const host = `127.0.0.1:${port}`;
+      const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(1);
+      expect(r.out).toContain('could not be verified (HTTP 401)');
+      expect(r.out).not.toContain('preview-sentinel-token');
+    } finally { server.close(); }
+  });
+
+  test('an unreachable database is refused as unverifiable', async () => {
+    const server = http.createServer();
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as import('net').AddressInfo;
+    await new Promise<void>((r) => server.close(() => r()));
+    const host = `127.0.0.1:${port}`;
+    const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('could not be verified (unreachable');
+    expect(r.out).not.toContain('preview-sentinel-token');
+  });
+
   test('a marked preview database receives only the fixture keys', async () => {
     await withServer('preview', async (host, commands) => {
       const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });

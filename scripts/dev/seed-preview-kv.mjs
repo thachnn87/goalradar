@@ -65,12 +65,25 @@ async function main() {
   const t = checkTarget(process.env, confirmHost);
   if (!t.ok) { console.error(`refused: ${t.reason}`); process.exit(1); }
   // 2026-12-02: write only into a database the owner has marked goalradar:env = "preview".
-  const markerRes = await fetch(t.url.replace(/\/$/, ''), {
-    method: 'POST',
-    headers: { authorization: `Bearer ${t.token}`, 'content-type': 'application/json' },
-    body: JSON.stringify(['GET', 'goalradar:env']),
-  });
-  const marker = markerRes.ok ? (await markerRes.json())?.result : undefined;
+  // Production never carries the marker (no code on `main` or the branch writes it),
+  // so this check also refuses the production database.
+  let marker;
+  try {
+    const markerRes = await fetch(t.url.replace(/\/$/, ''), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${t.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(['GET', 'goalradar:env']),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!markerRes.ok) {
+      console.error(`refused: the target database could not be verified (HTTP ${markerRes.status}) — nothing written`);
+      process.exit(1);
+    }
+    marker = (await markerRes.json())?.result;
+  } catch {
+    console.error('refused: the target database could not be verified (unreachable or timed out) — nothing written');
+    process.exit(1);
+  }
   if (marker !== 'preview') {
     console.error('refused: the target database does not carry goalradar:env = "preview" — set the marker first (guide step B3)');
     process.exit(1);

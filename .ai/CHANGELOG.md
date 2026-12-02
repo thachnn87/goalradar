@@ -8,6 +8,12 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Gate B pre-flight (stopped)
+
+- `GATE-B-EXECUTION-RECORD.md`: the second Free Upstash database is not available in the Vercel-managed account. Options are a separate Upstash account (Free) or Pay As You Go. Nothing created.
+- `seed-preview-kv.mjs`: an explicit refusal when the target cannot be verified (HTTP error, unreachable, 5 s timeout); 3 new tests (wrong marker, HTTP 401, unreachable); 688 → 691.
+- Guide and readiness updated.
+
 ## 2026-12-02 — Gate A: A1 executed
 
 - Vercel `goalradar-v2` Ignored Build Step set to Custom with the approved command. The owner authorised it and the agent saved it.

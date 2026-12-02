@@ -16,7 +16,7 @@ Prepared by an AI agent (Claude Code). Legend: [V] verified read-only, [L] teste
 | `goalradar-v2` Ignored Build Step | **Custom command saved 2026-12-02 (A1 done)** | Custom command, tested (A1) |
 | `goalradar-v2` protection | Vercel Authentication, Standard. Preview URLs return 302 to sign-in; `goalradar-v2.vercel.app` (a production domain) returns 200. | unchanged |
 | Variables | 14 of 15 reach Preview; the 5 KV variables reach All Environments | Production only (A2). **A2a/A2b stopped 2026-12-02**: blank-value Secret edits and the Upstash prefix field are undocumented and could break the next Production build. Held until rotation / cut-over; safe because of A1 + ADR-014 (`GATE-A-EXECUTION-RECORD.md`). |
-| Upstash | `goalradar-kv` only | + `goalradar-preview-kv` with marker (B) |
+| Upstash | `goalradar-kv` only (Free; the account's single Free database) | + `goalradar-preview-kv` with marker (B). **Gate B stopped 2026-12-02**: no second Free database in the Vercel-managed account. Owner chooses a separate Upstash account (Free, recommended) or Pay As You Go (`GATE-B-EXECUTION-RECORD.md`). |
 | Legacy Preview `4UGLFw7…` | Ready; protected (302 to sign-in); 2 `vercel.app` URLs; production values; pre-isolation code | delete after A (owner; recommended, not authorised here) |
 | `goalradar-preview` | does not exist | All Deployments protection, preview-only build, no Production deployment, no domain (C) |
 
@@ -45,7 +45,7 @@ Code change in this pass: `verifyPreviewMarker()` (`src/lib/preview-isolation.ts
 4. **Storage connection UI.** [V 2026-12-02] "Update Project Connection" can change environments without disconnecting. But its prefix field is blank (placeholder `STORAGE`), while the live names use `KV`, so a save may rename the production variables. A2b is stopped; the connection stays on All Environments. That is safe because the code strips those five on Preview and A1 stops Preview builds.
 4a. **Secret edits.** [V 2026-12-02] The 9 A2a variables are type Secret, and their Edit form has an empty Value box. Saving a scope-only change is undocumented, so A2a is held until each value is re-entered (CP5, CP6, cut-over).
 5. **Variable naming.** The names created by Upstash's "connect project with prefix" are unverified [?]. The manual option is the default.
-6. **Free plan.** The Upstash Free command quota for the Preview database is unconfirmed [?].
+6. **Free plan.** [V 2026-12-02] Free = 1 database per account, 500K commands/month, 250 MB. A Preview database on Free therefore needs its own Upstash account.
 7. **Production branch.** Whether Vercel accepts a non-existent Production branch on `goalradar-preview` is unverified [?]. The skip command covers it either way.
 8. **Harness flake.** Intermittent empty league prerenders were seen only in the local harness. To be confirmed on the real Preview.
 
