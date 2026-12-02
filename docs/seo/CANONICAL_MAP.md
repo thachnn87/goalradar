@@ -23,6 +23,7 @@ This document summarizes current SEO ownership without duplicating implementatio
 - Sitemap generation must use cached, page-safe, static, or fallback data where available.
 - Sitemap generation must not create live provider pressure during crawls.
 - Critical fallback URLs should remain available if dynamic sitemap generation fails.
+- `<lastmod>` only when backed by data: provider `lastUpdated` (league matches) or the frozen archive date (WC-2026 matches). Never request-time `new Date()` or hand-typed dates (SEO audit 2026-12-02; gate: `src/lib/__tests__/seo-sitemap-integrity.test.ts`).
 
 ## Robots Ownership
 

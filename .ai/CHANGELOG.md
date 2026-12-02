@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Sitemap & technical SEO integrity audit (deployed)
+
+- Verified Production sitemap index + 6 children: 3,032 www URLs, 0 duplicates/redirects/noindex/internal; 800 URLs fetched, all 200 + self-canonical.
+- Root cause of GSC "0 discovered pages": pre-cut-over sitemaps/robots used the apex host, which 308s to www (fixed by ADR-013, deployed at cut-over; GSC has not re-read since).
+- Fixed: fabricated sitemap lastmod, doubled title suffix on 104 WC match pages, invalid EventCompleted + duplicate BreadcrumbList on /world-cup-2026. New gate suite seo-sitemap-integrity.test.ts.
+- Commits 2a1f08f / merge 38f1850; Vercel BNQXX3dZZXfyHgwdMiEp8VHnpUtk. Report: docs/reports/SEO-SITEMAP-INTEGRITY-AUDIT-2026-12-02.md.
+
 ## 2026-12-02 — D3 seeder refusal investigated (docs only)
 
 - Owner `--apply` run refused with `PREVIEW_KV_REST_API_URL and PREVIEW_KV_REST_API_TOKEN must be set`. `checkTarget()` runs before the first `fetch`, so there were no requests, reads, marker checks or writes.
