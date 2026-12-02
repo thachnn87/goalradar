@@ -30,8 +30,21 @@ try {
   $env:PREVIEW_KV_REST_API_URL = $env:PREVIEW_KV_REST_API_URL.Trim()
   # The production variable must never be present while seeding.
   Remove-Item Env:KV_REST_API_URL, Env:KV_REST_API_TOKEN -ErrorAction SilentlyContinue
-  node scripts/dev/seed-preview-kv.mjs $Fixture --apply --confirm-host $hostName
+  # 1) Dry run + every target guard against the database, zero writes.
+  node scripts/dev/seed-preview-kv.mjs $Fixture --check --confirm-host $hostName
   $exit = $LASTEXITCODE
+  if ($exit -ne 0) { Write-Host 'check did not pass — nothing written' }
+  else {
+    # 2) Explicit confirmation typed by the owner.
+    $answer = Read-Host 'Type SEED to write these keys to the Preview database (anything else cancels)'
+    if ($answer -ceq 'SEED') {
+      node scripts/dev/seed-preview-kv.mjs $Fixture --apply --confirm-host $hostName
+      $exit = $LASTEXITCODE
+    } else {
+      Write-Host 'cancelled — nothing written'
+      $exit = 3
+    }
+  }
 } catch {
   Write-Host 'failed: could not read the inputs (details suppressed)'
 } finally {

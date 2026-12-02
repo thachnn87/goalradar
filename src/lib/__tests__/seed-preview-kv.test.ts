@@ -241,6 +241,23 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
     });
   });
 
+  test('--check runs the marker and size guards and writes nothing', async () => {
+    await withServer('preview', async (host, commands) => {
+      const r = await runAsync([kvFile, '--check', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(0);
+      expect(r.out).toContain('check passed: target is the allowlisted Preview database; marker preview; 1 existing keys (limit 1000); would write 2 keys — nothing written');
+      expect(commands.map((c) => c[0])).toEqual(['GET', 'DBSIZE']);
+    });
+  });
+
+  test('--check on an unmarked database is refused', async () => {
+    await withServer(null, async (host, commands) => {
+      const r = await runAsync([kvFile, '--check', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(1);
+      expect(commands.some((c) => c[0] === 'SET')).toBe(false);
+    });
+  });
+
   test('a marked database far larger than the Preview database is refused (wrong database despite marker)', async () => {
     await withServer('preview', async (host, commands) => {
       const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });

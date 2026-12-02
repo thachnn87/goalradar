@@ -24,6 +24,8 @@ import { createHash } from 'node:crypto';
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
 const apply = args.includes('--apply');
+// --check: run every target guard (allowlist, marker, size) against the database and stop — zero writes.
+const checkOnly = args.includes('--check');
 const confirmHost = (() => { const i = args.indexOf('--confirm-host'); return i >= 0 ? args[i + 1] : undefined; })();
 
 const MAX_TTL_SEC = 7 * 86_400;
@@ -100,7 +102,8 @@ async function main() {
   const entries = selectEntries(JSON.parse(readFileSync(file, 'utf8')));
   console.log(`fixture data keys: ${entries.length}`);
   for (const e of entries) console.log(`  ${e.key}  (ttl ${e.ttl}s)`);
-  if (!apply) { console.log('dry run — nothing written. Add --apply --confirm-host <preview-db-host> to write.'); return; }
+  if (!apply && !checkOnly) { console.log('dry run — nothing written. Add --apply --confirm-host <preview-db-host> to write.'); return; }
+  if (apply && checkOnly) { console.error('refused: use either --check or --apply'); process.exit(2); }
   const t = checkTarget(process.env, confirmHost);
   if (!t.ok) { console.error(`refused: ${t.reason}`); process.exit(1); }
   // 2026-12-02: write only into a database the owner has marked goalradar:env = "preview".
@@ -140,6 +143,10 @@ async function main() {
   if (typeof size !== 'number' || size > MAX_PREEXISTING_KEYS) {
     console.error(`refused: unexpected database size (${typeof size === 'number' ? size : 'unknown'} keys) — not the dedicated Preview database; nothing written`);
     process.exit(1);
+  }
+  if (checkOnly) {
+    console.log(`check passed: target is the allowlisted Preview database; marker preview; ${size} existing keys (limit ${MAX_PREEXISTING_KEYS}); would write ${entries.length} keys — nothing written`);
+    return;
   }
   const BATCH = 50;
   for (let i = 0; i < entries.length; i += BATCH) {
