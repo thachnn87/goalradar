@@ -50,6 +50,8 @@ export const ISOLATED_SECRETS = [
   'GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY',
   'GOOGLE_SERVICE_ACCOUNT_EMAIL',
   'CRON_ALLOW_QUERY_SECRET',
+  // 2026-12-02: alert webhook — a Preview must never post into the production channel.
+  'SLACK_WEBHOOK_URL',
 ] as const;
 
 export const PREVIEW_PREFIX = 'PREVIEW_';

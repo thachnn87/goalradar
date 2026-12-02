@@ -6,6 +6,7 @@
  * All values are generated test sentinels.
  */
 /* eslint-disable @typescript-eslint/no-require-imports */
+export {}; // module scope (shares sentinel names with preview-host-isolation.test.ts)
 
 const PROD_URL = 'https://prod-db.example.test';
 const PROD_TOKEN = 'prod-token-sentinel-aaaa';
