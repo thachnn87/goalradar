@@ -92,6 +92,9 @@ B3. Tell the agent, without credentials or screenshots of the connection details
 | Case | Behaviour | Test |
 |---|---|---|
 | credentials missing | refused | `--apply without preview credentials is refused` |
+| **any host other than `goalradar-preview-kv`** (exact allowlist: SHA-256 of its REST hostname, pinned 2026-12-02; the hostname itself is not published) | refused before any request, the production database included, **even if it carries the marker** | `any https host other than the allowlisted Preview database is refused…` |
+| plain http (only the 127.0.0.1 test stand-in, behind an explicit test flag) | refused | `plain http is refused…`, `loopback without the explicit test flag is refused` |
+| marked database with more than 1,000 keys (not the Preview database) | refused after GET + DBSIZE, zero writes | `a marked database far larger…` |
 | `--confirm-host` ≠ target host | refused | `--apply refuses when --confirm-host does not match` |
 | target = host of `KV_REST_API_URL` (production variable name) | refused | `--apply refuses a target equal to the production variable host` |
 | marker missing | refused after one GET, zero writes | `a database without goalradar:env = "preview" is refused` |

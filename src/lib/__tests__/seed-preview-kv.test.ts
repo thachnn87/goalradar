@@ -60,11 +60,53 @@ describe('seed-preview-kv', () => {
 
   test('--apply refuses when --confirm-host does not match', () => {
     const r = run([kvFile, '--apply', '--confirm-host', 'wrong.example.test'], {
-      PREVIEW_KV_REST_API_URL: 'https://preview.example.test',
+      PREVIEW_KV_REST_API_URL: 'http://127.0.0.1:9',
       PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token',
+      GOALRADAR_SEED_LOOPBACK_TEST: '1',
     });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('--confirm-host must equal');
+  });
+
+  test('any https host other than the allowlisted Preview database is refused before any request (production included)', () => {
+    for (const host of ['preview.example.test', 'some-prod-db-12345.upstash.io']) {
+      const r = run([kvFile, '--apply', '--confirm-host', host], {
+        PREVIEW_KV_REST_API_URL: `https://${host}`,
+        PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token',
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('not the allowlisted Preview database');
+      expect(r.stdout + r.stderr).not.toContain('preview-sentinel-token');
+    }
+  });
+
+  test('plain http is refused unless it is the loopback test stand-in', () => {
+    const r = run([kvFile, '--apply', '--confirm-host', 'db.example.test'], {
+      PREVIEW_KV_REST_API_URL: 'http://db.example.test',
+      PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token',
+      GOALRADAR_SEED_LOOPBACK_TEST: '1',
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('must use https');
+  });
+
+  test('loopback without the explicit test flag is refused', () => {
+    const r = run([kvFile, '--apply', '--confirm-host', '127.0.0.1:9'], {
+      PREVIEW_KV_REST_API_URL: 'http://127.0.0.1:9',
+      PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token',
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('must use https');
+  });
+
+  test('the allowlist holds exactly one pinned host hash (no plain hostname in the source)', () => {
+    const src = fs.readFileSync(SCRIPT, 'utf8');
+    const block = src.match(/PREVIEW_HOST_SHA256 = new Set\(\[([\s\S]*?)\]\)/);
+    expect(block).not.toBeNull();
+    const hashes = (block![1].match(/'([^']*)'/g) || []).map((s) => s.slice(1, -1));
+    expect(hashes).toHaveLength(1);
+    expect(hashes[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(src).not.toMatch(/[a-z0-9-]+\.upstash\.io/);
   });
 });
 
@@ -74,7 +116,7 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { spawn } = require('child_process') as typeof import('child_process');
 
-  async function withServer(marker: string | null, fn: (host: string, commands: unknown[][]) => Promise<void>) {
+  async function withServer(marker: string | null, fn: (host: string, commands: unknown[][]) => Promise<void>, dbsize = 1) {
     const commands: unknown[][] = [];
     const server = http.createServer((req, res) => {
       let body = '';
@@ -84,7 +126,7 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
         const batch = req.url?.endsWith('/pipeline');
         const cmds: unknown[][] = batch ? parsed : [parsed];
         commands.push(...cmds);
-        const reply = cmds.map((c) => ({ result: c[0] === 'GET' && c[1] === 'goalradar:env' ? marker : 'OK' }));
+        const reply = cmds.map((c) => ({ result: c[0] === 'GET' && c[1] === 'goalradar:env' ? marker : c[0] === 'DBSIZE' ? dbsize : 'OK' }));
         res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify(batch ? reply : reply[0]));
       });
@@ -97,7 +139,7 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
   function runAsync(args: string[], env: Record<string, string>) {
     const clean: Record<string, string> = {};
     for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !/KV_|REDIS|PREVIEW_/.test(k)) clean[k] = v;
-    Object.assign(clean, env);
+    Object.assign(clean, { GOALRADAR_SEED_LOOPBACK_TEST: '1' }, env);
     return new Promise<{ status: number | null; out: string }>((resolve) => {
       const p = spawn(process.execPath, [SCRIPT, ...args], { env: clean as NodeJS.ProcessEnv });
       let out = '';
@@ -157,6 +199,18 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
       expect(r.status).toBe(0);
       const sets = commands.filter((c) => c[0] === 'SET').map((c) => c[1]);
       expect(sets.sort()).toEqual(['goalradar:/competitions/PL/standings', 'goalradar:/matches?status=IN_PLAY,PAUSED']);
+      // only GET marker, DBSIZE and SETs — never DEL/FLUSHDB/KEYS
+      expect(new Set(commands.map((c) => c[0]))).toEqual(new Set(['GET', 'DBSIZE', 'SET']));
+      expect(r.out).not.toContain('preview-sentinel-token');
     });
+  });
+
+  test('a marked database far larger than the Preview database is refused (wrong database despite marker)', async () => {
+    await withServer('preview', async (host, commands) => {
+      const r = await runAsync([kvFile, '--apply', '--confirm-host', host], { PREVIEW_KV_REST_API_URL: `http://${host}`, PREVIEW_KV_REST_API_TOKEN: 'preview-sentinel-token' });
+      expect(r.status).toBe(1);
+      expect(r.out).toContain('unexpected database size');
+      expect(commands.some((c) => c[0] === 'SET')).toBe(false);
+    }, 5000);
   });
 });

@@ -19,6 +19,7 @@
  * key gets a TTL (≤ 7 days). Values and the token are never printed.
  */
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -43,14 +44,35 @@ export function selectEntries(raw, nowMs = Date.now()) {
   return out.sort((a, b) => a.key.localeCompare(b.key));
 }
 
+// 2026-12-02: exact allowlist of the dedicated Preview database (goalradar-preview-kv,
+// separate Upstash account, us-east-1), pinned as the SHA-256 of its REST hostname so
+// the hostname itself is not published. Any other host, the production database
+// included, is refused even if it carries the marker.
+export const PREVIEW_HOST_SHA256 = new Set([
+  '776779142164425c141af6fc803e9d4dd6d676403f87ce43c4fa374526083547',
+]);
+// A dedicated Preview database holds the fixture keys, the marker and a few runtime
+// keys. A much larger database is not the Preview database (defence in depth).
+export const MAX_PREEXISTING_KEYS = 1000;
+
+const sha256Hex = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+const isLoopback = (hostname) => hostname === '127.0.0.1' || hostname === '[::1]' || hostname === 'localhost';
+
 export function checkTarget(env, confirm) {
   const url = env.PREVIEW_KV_REST_API_URL;
   const token = env.PREVIEW_KV_REST_API_TOKEN;
   if (!url || !token) return { ok: false, reason: 'PREVIEW_KV_REST_API_URL and PREVIEW_KV_REST_API_TOKEN must be set' };
-  let host;
-  try { host = new URL(url).host; } catch { return { ok: false, reason: 'PREVIEW_KV_REST_API_URL is not a URL' }; }
+  let parsed;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: 'PREVIEW_KV_REST_API_URL is not a URL' }; }
+  const host = parsed.host;
   if (env.KV_REST_API_URL) {
     try { if (new URL(env.KV_REST_API_URL).host === host) return { ok: false, reason: 'target equals KV_REST_API_URL (production variable name) — refusing' }; } catch { /* ignore */ }
+  }
+  // Tests run against a 127.0.0.1 stand-in; loopback can never be an Upstash database.
+  const loopbackTest = env.GOALRADAR_SEED_LOOPBACK_TEST === '1' && isLoopback(parsed.hostname) && parsed.protocol === 'http:';
+  if (!loopbackTest) {
+    if (parsed.protocol !== 'https:') return { ok: false, reason: 'the Preview database URL must use https' };
+    if (!PREVIEW_HOST_SHA256.has(sha256Hex(host))) return { ok: false, reason: 'target is not the allowlisted Preview database (goalradar-preview-kv) — refusing' };
   }
   if (confirm !== host) return { ok: false, reason: '--confirm-host must equal the Preview database host' };
   return { ok: true, url, token, host };
@@ -88,6 +110,20 @@ async function main() {
     console.error('refused: the target database does not carry goalradar:env = "preview" — set the marker first (guide step B3)');
     process.exit(1);
   }
+  let size;
+  try {
+    const sizeRes = await fetch(t.url.replace(/\/$/, ''), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${t.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(['DBSIZE']),
+      signal: AbortSignal.timeout(5000),
+    });
+    size = sizeRes.ok ? (await sizeRes.json())?.result : undefined;
+  } catch { size = undefined; }
+  if (typeof size !== 'number' || size > MAX_PREEXISTING_KEYS) {
+    console.error(`refused: unexpected database size (${typeof size === 'number' ? size : 'unknown'} keys) — not the dedicated Preview database; nothing written`);
+    process.exit(1);
+  }
   const BATCH = 50;
   for (let i = 0; i < entries.length; i += BATCH) {
     const body = entries.slice(i, i + BATCH).map((e) => ['SET', e.key, e.value, 'EX', String(e.ttl)]);
@@ -98,7 +134,7 @@ async function main() {
     });
     if (!res.ok) { console.error(`write failed: HTTP ${res.status}`); process.exit(1); }
   }
-  console.log(`wrote ${entries.length} fixture keys to ${t.host}`);
+  console.log(`wrote ${entries.length} fixture keys to the allowlisted Preview database`);
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/dev/seed-preview-kv.mjs')) {
