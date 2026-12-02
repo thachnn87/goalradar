@@ -77,7 +77,7 @@ Overlaps are safe: the run lock answers `SKIPPED lock_held`, and skip-if-fresh g
 
 ## 7. Page validation
 
-`/`, `/live`, `/fixtures`, `/results`, `/standings`, `/league/premier-league/table`, one finished match, one team page: 200, real team names (not "(fixture)"), "Updated … UTC" within the last run, no "unavailable" state, canonical `https://www.goalradar.org/…`, `sitemap.xml` 200. Real provider data counts as **verified** only after this step.
+`/`, `/live`, `/fixtures`, `/results`, `/standings`, `/league/premier-league/standings`, one finished match, one team page: 200, real team names (not "(fixture)"), "Updated … UTC" within the last run, no "unavailable" state, canonical `https://www.goalradar.org/…`, `sitemap.xml` 200. Real provider data counts as **verified** only after this step.
 
 ## 8. Rollback
 
