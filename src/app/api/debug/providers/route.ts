@@ -19,17 +19,18 @@
  *   }
  *
  * Access control:
- *   Requires the DEBUG_TOKEN env var to match the ?token= query param.
+ *   Requires `Authorization: Bearer <DEBUG_TOKEN>` (query tokens are rejected).
  *   In development (NODE_ENV !== 'production') the token check is skipped.
  *   Set DEBUG_TOKEN in Vercel project settings for production access.
  *
  * Example:
- *   GET /api/debug/providers?token=my-secret-token
+ *   GET /api/debug/providers  (Authorization: Bearer <DEBUG_TOKEN>)
  *
  * Response shape: ProvidersDebugResponse (src/lib/providers/types.ts)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { bearerToken } from '@/lib/endpoint-auth';
 import { providerManager }           from '@/lib/providers/manager';
 
 export const dynamic = 'force-dynamic'; // never cache — always fresh snapshot
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // ── Auth ─────────────────────────────────────────────────────────────────
   if (isProd) {
     const debugToken = process.env.DEBUG_TOKEN;
-    const provided   = req.nextUrl.searchParams.get('token');
+    const provided   = bearerToken(req.headers.get('authorization'));
 
     if (!debugToken) {
       return NextResponse.json(
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     if (provided !== debugToken) {
       return NextResponse.json(
-        { error: 'Unauthorized — invalid or missing ?token= param' },
+        { error: 'Unauthorized — missing or invalid Authorization: Bearer token' },
         { status: 401 },
       );
     }

@@ -1,43 +1,29 @@
-/**
- * /match/[id] loading skeleton — PERF-8 Phase 1b.
- *
- * Renders instantly on navigation (before the RSC payload streams in), so a
- * click on a match card gives immediate visual feedback instead of a frozen
- * page. Mirrors the score-hero layout to minimise layout shift when the real
- * content replaces it.
- */
+import { Skeleton } from '@/components/ui/StateMessage';
 
+/**
+ * Match Centre loading state — mirrors the header layout (crest / score /
+ * crest) so the real content replaces it without layout shift.
+ */
 export default function MatchLoading() {
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12 animate-pulse" aria-busy="true" aria-label="Loading match">
-      {/* Breadcrumb */}
-      <div className="h-4 w-64 bg-gray-800 rounded" />
-
-      {/* Score hero */}
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 sm:p-8">
-        <div className="h-3 w-40 bg-gray-800 rounded mx-auto mb-6" />
-        <div className="grid grid-cols-3 items-center gap-4">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-14 w-14 bg-gray-800 rounded-full" />
-            <div className="h-4 w-24 bg-gray-800 rounded" />
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="h-8 w-20 bg-gray-800 rounded" />
-            <div className="h-3 w-16 bg-gray-800 rounded" />
-          </div>
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-14 w-14 bg-gray-800 rounded-full" />
-            <div className="h-4 w-24 bg-gray-800 rounded" />
-          </div>
+    <div className="mx-auto max-w-3xl space-y-6 pb-10" aria-busy="true">
+      <span className="sr-only" role="status">Loading match</span>
+      <div className="h-4 w-56 rounded bg-gr-surface-2 motion-safe:animate-pulse" aria-hidden="true" />
+      <div className="gr-card p-4 sm:p-6 space-y-4" aria-hidden="true">
+        <div className="mx-auto h-3 w-40 rounded bg-gr-surface-2 motion-safe:animate-pulse" />
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+          {[0, 1].map((i) => (
+            <div key={i} className={`flex flex-col items-center gap-2 ${i === 1 ? 'order-3' : ''}`}>
+              <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full bg-gr-surface-2 motion-safe:animate-pulse" />
+              <div className="h-3 w-20 rounded bg-gr-surface-2 motion-safe:animate-pulse" />
+            </div>
+          ))}
+          <div className="order-2 h-10 w-24 rounded bg-gr-surface-2 motion-safe:animate-pulse" />
         </div>
+        <div className="mx-auto h-3 w-48 rounded bg-gr-surface-2 motion-safe:animate-pulse" />
       </div>
-
-      {/* Content blocks */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl h-48" />
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl h-48" />
-      </div>
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl h-64" />
+      <Skeleton rows={3} />
+      <Skeleton rows={4} />
     </div>
   );
 }

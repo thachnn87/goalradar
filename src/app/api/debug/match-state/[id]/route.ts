@@ -8,7 +8,7 @@
  *       or NODE_ENV=development
  *
  * Example:
- *   curl https://goalradar.org/api/debug/match-state/537364?secret=$CRON_SECRET
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/match-state/537364"
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -30,9 +30,6 @@ function isAuthorized(req: NextRequest): boolean {
 
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
 
   return false;
 }
@@ -71,7 +68,7 @@ export async function GET(
   // ── 1. Live cache ──────────────────────────────────────────────────────────
   let liveKVStatus:  string | null = null;
   let liveKVScore:   unknown       = null;
-  let liveKVAgeMs:   number | null = null;
+  const liveKVAgeMs:   number | null = null;
   let overlayMatchFound = false;
 
   try {

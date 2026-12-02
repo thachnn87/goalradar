@@ -10,22 +10,25 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getWCAuthorityMatchesV2 } from '@/lib/api';
 import { getLiveMatchIdSet } from '@/lib/wc-live-ssot';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import { canonicalToMatch, type CanonicalMatch } from '@/lib/canonical-match';
 import { deriveMatchDisplay } from '@/lib/match-display';
 import { matchPath } from '@/lib/url';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
+import { frozenCanonicalMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
-export const revalidate = 60;
+export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
-const BASE_URL  = 'https://goalradar.org';
+const BASE_URL  = SITE_ORIGIN;
 const PAGE_URL  = `${BASE_URL}/world-cup-2026/matches-today`;
 const TITLE     = 'World Cup 2026 Matches Today – Live Scores & Schedule | GoalRadar';
 const DESC      = 'Find every FIFA World Cup 2026 match playing today. Live scores, kick-off times, results and where to watch — updated every minute.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'website', url: PAGE_URL },
@@ -312,8 +315,12 @@ export default async function MatchesTodayPage() {
   const builtAt  = new Date().toISOString();
 
   const [{ matches: allMatches }, liveMatchIds] = await Promise.all([
-    getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-today', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] })),
-    getLiveMatchIdSet().catch(() => new Set<number>()),
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    WC_2026_HISTORICAL_AVAILABLE
+      ? Promise.resolve({ matches: frozenCanonicalMatches() })
+      : getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-today', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] })),
+    // DEP-0.2B: archived WC-2026 — no live matches; skip the provider-backed live feed.
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve(new Set<number>()) : getLiveMatchIdSet().catch(() => new Set<number>()),
   ]);
 
   // DATA-18B.3E: live is decided ONLY by the live SSOT (liveMatchIds). Normalise
@@ -438,9 +445,9 @@ export default async function MatchesTodayPage() {
             <div className="flex flex-wrap justify-center gap-3 pt-2">
               <Link href="/world-cup-2026/matches-tomorrow"
                 className="bg-yellow-500 hover:bg-yellow-400 text-black px-4 py-2 rounded-lg text-sm font-bold transition-colors">
-                Tomorrow's Matches →
+                Tomorrow&apos;s Matches →
               </Link>
-              <Link href="/schedule?competition=WC"
+              <Link href="/world-cup-2026-schedule"
                 className="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                 Full Schedule
               </Link>
@@ -480,7 +487,7 @@ export default async function MatchesTodayPage() {
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Coming Tomorrow</h2>
               <Link href="/world-cup-2026/matches-tomorrow" className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors">
-                All tomorrow's matches →
+                All tomorrow&apos;s matches →
               </Link>
             </div>
             <div className="space-y-2 opacity-70">
@@ -535,7 +542,7 @@ export default async function MatchesTodayPage() {
               { href: '/world-cup-2026/groups',             label: '🗂️ Groups'       },
               { href: '/world-cup-2026/bracket',            label: '🔗 Bracket'      },
               { href: '/world-cup-2026/matches-tomorrow',   label: '📅 Tomorrow'     },
-              { href: '/schedule?competition=WC',           label: '📋 All Fixtures' },
+              { href: '/world-cup-2026-schedule',           label: '📋 All Fixtures' },
             ].map(({ href, label }) => (
               <Link key={href} href={href}
                 className="bg-gray-900 hover:bg-gray-800 border border-gray-800 rounded-xl p-3 text-sm text-gray-300 hover:text-white transition-colors text-center">

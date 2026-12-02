@@ -15,14 +15,15 @@ import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import { matchPath } from '@/lib/url';
+import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 300;
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 300)
 
-const BASE_URL  = 'https://goalradar.org';
+const BASE_URL  = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026/results`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Results — Live & Full-Time Scores | GoalRadar',
+  title: 'World Cup 2026 Results — Live & Full-Time Scores',
   description:
     'All FIFA World Cup 2026 results with real-time score updates. Full-time scores, goal scorers and match reports from every game.',
   alternates: { canonical: CANONICAL },

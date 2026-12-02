@@ -11,14 +11,15 @@ import { WINNER_PREDICTIONS, GOLDEN_BOOT_PREDICTIONS, GROUP_PREDICTIONS } from '
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/predictions`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Predictions, Winner Odds & Tournament Forecasts | GoalRadar',
+  title: 'World Cup 2026 Predictions, Winner Odds & Tournament Forecasts',
   description:
     'Expert FIFA World Cup 2026 predictions including winner forecasts, Golden Boot picks, group stage predictions and knockout bracket projections.',
   alternates: { canonical: PAGE_URL },

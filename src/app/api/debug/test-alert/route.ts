@@ -14,7 +14,7 @@
  *   metric      any string   (default: built from rf)
  *   dryRun      true | false  (default: true)
  *
- * Auth: CRON_SECRET (Bearer or ?secret=)
+ * Auth: CRON_SECRET (Authorization: Bearer header only)
  *
  * Example — dry run (no Slack message sent):
  *   GET /api/debug/test-alert?rf=RF-2&severity=RED
@@ -69,7 +69,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {

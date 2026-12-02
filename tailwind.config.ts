@@ -8,6 +8,33 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // PRODUCT-002 design tokens — values live in src/app/globals.css.
+      colors: {
+        gr: {
+          bg:              'rgb(var(--gr-bg) / <alpha-value>)',
+          surface:         'rgb(var(--gr-surface) / <alpha-value>)',
+          'surface-2':     'rgb(var(--gr-surface-2) / <alpha-value>)',
+          border:          'rgb(var(--gr-border) / <alpha-value>)',
+          'border-strong': 'rgb(var(--gr-border-strong) / <alpha-value>)',
+          text:            'rgb(var(--gr-text) / <alpha-value>)',
+          muted:           'rgb(var(--gr-muted) / <alpha-value>)',
+          subtle:          'rgb(var(--gr-subtle) / <alpha-value>)',
+          accent:          'rgb(var(--gr-accent) / <alpha-value>)',
+          'accent-strong': 'rgb(var(--gr-accent-strong) / <alpha-value>)',
+          'accent-fg':     'rgb(var(--gr-accent-fg) / <alpha-value>)',
+          live:            'rgb(var(--gr-live) / <alpha-value>)',
+          warn:            'rgb(var(--gr-warn) / <alpha-value>)',
+          info:            'rgb(var(--gr-info) / <alpha-value>)',
+          archive:         'rgb(var(--gr-archive) / <alpha-value>)',
+        },
+      },
+      borderRadius: {
+        gr: '0.75rem',      // cards / panels
+        'gr-sm': '0.5rem',  // rows, chips
+      },
+      maxWidth: {
+        gr: '80rem',        // content column (= max-w-7xl, matches legacy pages)
+      },
       fontFamily: {
         sans: [
           '-apple-system',

@@ -20,7 +20,7 @@
  */
 
 import type { CanonicalMatch, IntegrityResult } from './canonical-match';
-import type { Match, Score, StandingTable, StandingEntry, Team } from './types';
+import type { Match, MatchDetail, Score, StandingTable, StandingEntry, Team } from './types';
 import {
   FROZEN_WC_2026_DATASET,
   FROZEN_WC_2026_MANIFEST,
@@ -238,4 +238,40 @@ export function frozenTournamentMeta() {
 
 export function frozenVenues() {
   return DATA.venues;
+}
+
+// ---------------------------------------------------------------------------
+// Batch 4: frozen match → MatchDetail (shared Match Centre presentation)
+// ---------------------------------------------------------------------------
+
+/**
+ * One frozen match in the MatchDetail shape used by the Batch 3 Match Centre
+ * components. Same identity and score as frozenMatches() (one adapter), plus
+ * the shoot-out score and a venue label. The archived record has NO events,
+ * line-ups, referees or statistics, so those stay empty — never invented.
+ */
+export function frozenMatchDetail(id: number): MatchDetail | undefined {
+  const f = frozenMatchById(id);
+  if (!f) return undefined;
+  const base = canonicalToMatch(toCanonical(f));
+  const penalties = f.homePenalty != null && f.awayPenalty != null
+    ? { penalties: { home: f.homePenalty, away: f.awayPenalty } }
+    : {};
+  return {
+    ...base,
+    score: { ...base.score, ...penalties } as MatchDetail['score'],
+    goals: [],
+    bookings: [],
+    substitutions: [],
+    lineups: null,
+    venue: f.venue ? [f.venue.name, f.venue.city].filter(Boolean).join(', ') : null,
+    referees: [],
+  };
+}
+
+/** WC archive team page for a frozen team id (FIFA namespace), or null. */
+export function frozenTeamHref(teamId: number | null | undefined): string | null {
+  if (teamId == null) return null;
+  const slug = frozenSlugByTeamId(String(teamId));
+  return slug ? `/world-cup-2026/teams/${slug}` : null;
 }

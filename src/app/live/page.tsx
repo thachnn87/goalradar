@@ -1,103 +1,145 @@
+/**
+ * Live Scores — PRODUCT-002 UX-003.
+ *
+ * Data path is unchanged from the previous /live page: getLiveMatchesCached
+ * (live-cache, 30 s KV key, provider coalescing) plus today's page-safe feed.
+ * Client refresh uses the existing LiveRefresher (router.refresh on the
+ * RUNTIME_POLL_INTERVAL), which re-reads the cache — it never calls a provider
+ * directly. In-progress matches are labelled "In play" with a delay notice.
+ *
+ * DEP-0.1 (F2/F3): a fresh (≤ 60 s) live feed is authoritative for which
+ * matches are in play; without one, today's feed may vouch only while it is
+ * ≤ 45 min old. Other in-progress records are listed as "Last known".
+ */
 import type { Metadata } from 'next';
-import { getLiveMatches } from '@/lib/api';
-import MatchCard from '@/components/MatchCard';
-import LiveRefresher from '@/components/LiveRefresher';
+import { permanentRedirect } from 'next/navigation';
+
+import { getLiveBoardFeed, getTodayFeedWithState } from '@/lib/football-view';
+import { mergeMatches, bucketMatches, isoDay, matchDay } from '@/lib/football-day';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
+import { authoritativeLiveIds, lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Breadcrumb from '@/components/Breadcrumb';
-import AdSlot from '@/components/AdSlot';
-import { Match } from '@/lib/types';
-// PERF-8 Phase 3: seed KV snapshots for the first visible matches on idle
+import LiveRefresher from '@/components/LiveRefresher';
 import SnapshotPrewarmHints from '@/components/SnapshotPrewarmHints';
-import { generateTraceId, generateCorrelationId, runWithTrace, isTracingEnabled } from '@/lib/tracing';
+import { PageHeader } from '@/components/ui/Section';
+import Section from '@/components/ui/Section';
+import FilterBar, { withParams } from '@/components/ui/FilterBar';
+import MatchListByCompetition from '@/components/ui/MatchList';
+import StateMessage from '@/components/ui/StateMessage';
+import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 30;
 
-export const metadata: Metadata = {
-  title: 'Live Football Scores | Live Match Updates | GoalRadar',
-  description:
-    'Live football scores updated in real time. Follow every goal, card and event from matches currently in play — World Cup 2026, Premier League, Champions League and more.',
-  alternates: { canonical: 'https://goalradar.org/live' },
-  openGraph: {
-    title: 'Live Football Scores | GoalRadar',
-    description:
-      'Real-time live football scores and match updates from World Cup 2026 and top European leagues.',
-    type: 'website',
-    url: 'https://goalradar.org/live',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Live Football Scores | GoalRadar',
-    description: 'Real-time live football scores and match updates.',
-  },
-};
+type SP = Promise<Record<string, string | string[] | undefined>>;
 
-export default async function LivePage() {
-  // LIVE-21 Phase 1: wrap request in trace context
-  const shouldTrace = isTracingEnabled();
-  const traceId = shouldTrace ? generateTraceId() : 'untraced';
-  const utcDate = new Date().toISOString();
-  const correlationId = generateCorrelationId(0, utcDate); // 0 = live page (no specific match)
+const TITLE = 'Live Football Scores Today';
+const DESCRIPTION =
+  'Football scores from matches in play today across the Premier League, La Liga, Bundesliga, Serie A, Ligue 1, the Champions League and more — with half-time and full-time results.';
 
-  let matches: Match[] = [];
-  let error = false;
+export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
+  const sp = await searchParams;
+  return {
+    title: pageTitle(TITLE),
+    description: DESCRIPTION,
+    alternates: { canonical: `${SITE_ORIGIN}/live` },
+    robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
+    openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/live` },
+  };
+}
 
-  try {
-    const { matches: data } = await runWithTrace(traceId, correlationId, async () => {
-      const result = await getLiveMatches();
-      return result;
-    });
-    matches = data;
-  } catch {
-    error = true;
-  }
+export default async function LivePage({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const competition = parseCompetitionParam(sp.competition);
+  if (competition === 'WC') permanentRedirect('/world-cup-2026-results');
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const today = isoDay(now);
+
+  const [{ matches: liveFeed, fetchedAt: liveFetchedAt, error }, todayFeed] = await Promise.all([getLiveBoardFeed(), getTodayFeedWithState(now)]);
+  const all = mergeMatches(todayFeed.matches, liveFeed).filter(
+    (m) => matchDay(m) === today || m.status === 'IN_PLAY' || m.status === 'PAUSED',
+  );
+  const shown = applyCompetitionFilter(all, competition);
+  const liveIds = error ? null : authoritativeLiveIds({ matches: liveFeed, fetchedAt: liveFetchedAt }, nowMs);
+  const lastKnownIds = lastKnownInPlayIds(shown, { today: todayFeed.state, todayInProgressIds: todayFeed.inProgressIds, liveIds });
+  const b = bucketMatches(shown);
+  const current = (ms: typeof shown) => ms.filter((m) => !lastKnownIds.has(m.id));
+  const live = current(b.live);
+  const halftime = current(b.halftime);
+  const lastKnown = [...b.live, ...b.halftime].filter((m) => lastKnownIds.has(m.id));
+  const inProgress = [...live, ...halftime];
+  const state = resolveTodayListState(shown, todayFeed.state, lastKnownIds);
+  // "Nothing in play" needs a source that can vouch: a fresh live feed or a current today feed.
+  const canVouchEmpty = liveIds !== null || todayFeed.state.freshness === 'CURRENT';
+
+  const options = competitionOptions(all).map((o) => ({
+    ...o, href: withParams('/live', { competition: o.value === 'all' ? undefined : o.value }),
+  }));
 
   return (
     <div className="space-y-6">
-      <SnapshotPrewarmHints ids={matches.slice(0, 10).map((m) => m.id)} />
-      <Breadcrumb
-        items={[
-          { label: 'Home', href: '/' },
-          { label: 'Live Scores' },
-        ]}
-      />
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white mb-1 flex items-center gap-2">
-            <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500" />
-            </span>
-            Live Scores
-          </h1>
-          <p className="text-gray-400 text-sm">Matches currently in play</p>
-        </div>
+      <SnapshotPrewarmHints ids={inProgress.slice(0, 10).map((m) => m.id)} />
+      <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Live Scores' }]} />
+      <PageHeader title="Live scores" subtitle="Matches in play today, plus half-time, full-time and upcoming kick-offs.">
         <LiveRefresher />
-      </div>
+      </PageHeader>
+      <FilterBar label="Filter by competition" options={options} selected={competition} />
 
-      {error && (
-        <div className="bg-gray-900 border border-red-900/40 rounded-xl p-6 text-center text-gray-500">
-          Live match data is temporarily unavailable. Please try again later.
-        </div>
+      {error && all.length === 0 ? (
+        <StateMessage tone="error" title="Live scores are temporarily unavailable"
+          body="We couldn't load match data right now. Please try again in a moment."
+          actions={[{ href: '/fixtures', label: "Today's fixtures" }, { href: '/results', label: 'Recent results' }]} />
+      ) : (
+        <>
+          <Section id="inplay-h" title={`In play${inProgress.length ? ` (${inProgress.length})` : ''}`}>
+            {live.length > 0 ? (
+              <MatchListByCompetition matches={live} nowMs={nowMs} />
+            ) : !canVouchEmpty ? (
+              <StateMessage compact tone="warn" title="We can't confirm which matches are in play right now"
+                body="Our live data isn't current. Please check back shortly."
+                actions={[{ href: '/fixtures?date=' + today, label: "Today's fixtures" }]} />
+            ) : (
+              <StateMessage compact title="No matches in play right now"
+                body={b.upcoming.length ? 'The next kick-offs are listed below.' : undefined}
+                actions={[{ href: '/fixtures?date=' + today, label: "Today's fixtures" }]} />
+            )}
+          </Section>
+
+          {halftime.length > 0 && (
+            <Section id="ht-h" title={`Half-time (${halftime.length})`}>
+              <MatchListByCompetition matches={halftime} nowMs={nowMs} />
+            </Section>
+          )}
+
+          {lastKnown.length > 0 && (
+            <Section id="lk-h" title={`Last known — awaiting update (${lastKnown.length})`}>
+              <MatchListByCompetition matches={lastKnown} nowMs={nowMs} lastKnownIds={lastKnownIds} />
+            </Section>
+          )}
+
+          {b.upcoming.length > 0 && (
+            <Section id="up-h" title={`Still to come today (${b.upcoming.length})`} href="/fixtures" hrefLabel="All fixtures">
+              <MatchListByCompetition matches={b.upcoming} nowMs={nowMs} />
+            </Section>
+          )}
+
+          {b.finished.length > 0 && (
+            <Section id="ft-h" title={`Finished today (${b.finished.length})`} href="/results" hrefLabel="More results">
+              <MatchListByCompetition matches={b.finished} nowMs={nowMs} />
+            </Section>
+          )}
+
+          {b.disrupted.length > 0 && (
+            <Section id="dis-h" title="Postponed, suspended or cancelled">
+              <MatchListByCompetition matches={b.disrupted} nowMs={nowMs} />
+            </Section>
+          )}
+
+          <TodayFeedNotice state={state} />
+        </>
       )}
-
-      {!error && matches.length === 0 && (
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
-          <div className="text-4xl mb-3">⚽</div>
-          <p className="text-gray-300 font-semibold">No live matches right now</p>
-          <p className="text-gray-500 text-sm mt-1">Check back during match hours</p>
-        </div>
-      )}
-
-      <AdSlot slotId="live-top" variant="banner" />
-
-      {!error && matches.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {matches.map((match) => (
-            <MatchCard key={match.id} match={match} />
-          ))}
-        </div>
-      )}
-
-      <AdSlot slotId="live-bottom" variant="banner" />
     </div>
   );
 }

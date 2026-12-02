@@ -14,6 +14,7 @@
  *     tag="fubo-wc2026"
  *   />
  */
+import Link from 'next/link';
 
 export interface AffiliateBlockProps {
   /** Partner / product name shown as the card heading. */
@@ -65,8 +66,9 @@ export default function AffiliateBlock({
   variant = 'yellow',
   className = '',
 }: AffiliateBlockProps) {
-  // Render nothing when url is not set or is a placeholder.
-  if (!url || url === '#') return null;
+  // Render nothing when url is not set, a placeholder, or not an https URL
+  // (Batch 5: never invent or render unsafe commercial links).
+  if (!url || url === '#' || !/^https:\/\//.test(url)) return null;
 
   const v = VARIANTS[variant];
 
@@ -78,7 +80,10 @@ export default function AffiliateBlock({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className={`text-xs font-semibold uppercase tracking-wider mb-1 ${v.badge}`}>
-            Partner offer
+            Partner offer{' · '}
+            <Link href="/affiliate-disclosure" className="underline normal-case tracking-normal font-medium">
+              we may earn a commission
+            </Link>
           </p>
           <p className="text-white font-bold text-base leading-tight">{title}</p>
           <p className="text-gray-400 text-sm mt-1 leading-relaxed">{description}</p>
@@ -86,7 +91,9 @@ export default function AffiliateBlock({
         <a
           href={url}
           target="_blank"
-          rel="noopener noreferrer sponsored"
+          rel="sponsored nofollow noopener noreferrer"
+          data-affiliate="true"
+          data-affiliate-partner={title}
           data-affiliate-tag={tag}
           className={`${v.button} px-5 py-2.5 rounded-xl text-sm font-bold transition-colors shrink-0 text-center`}
         >

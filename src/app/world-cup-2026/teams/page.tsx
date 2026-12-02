@@ -17,14 +17,15 @@ import { frozenTeams, type Confederation, type FrozenTeamView } from '@/lib/wc-f
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 3600;
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/teams`;
 
 export const metadata: Metadata = {
-  title: 'All 48 FIFA World Cup 2026 Teams – Groups, Squads & Fixtures | GoalRadar',
+  title: 'All 48 FIFA World Cup 2026 Teams – Groups, Squads & Fixtures',
   description:
     'Complete list of all 48 FIFA World Cup 2026 teams across Groups A–L. Browse squads, fixtures, results and group standings for every nation competing in USA, Canada and Mexico.',
   alternates: { canonical: PAGE_URL },

@@ -3,7 +3,7 @@
  *
  * On-demand ISR revalidation endpoint — DATA-9
  *
- * Auth: Authorization: Bearer <REVALIDATE_SECRET>  OR  ?secret=<REVALIDATE_SECRET>
+ * Auth: Authorization: Bearer <REVALIDATE_SECRET>
  *
  * Body (JSON):
  *   { "paths": ["/world-cup-2026/teams", ...] }   — revalidate specific paths
@@ -28,9 +28,6 @@ function isAuthorized(req: NextRequest): boolean {
 
   const authHeader = req.headers.get('authorization');
   if (authHeader === `Bearer ${secret}`) return true;
-
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
 
   return false;
 }

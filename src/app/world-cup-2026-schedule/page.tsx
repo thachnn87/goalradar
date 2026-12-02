@@ -23,14 +23,15 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import { matchPath } from '@/lib/url';
+import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 300; // DATA-9: reduced from 3600 — schedule changes frequently during tournament
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 300)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-schedule`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Schedule — All 104 Matches & Kickoff Times | GoalRadar',
+  title: 'World Cup 2026 Schedule — All 104 Matches & Kickoff Times',
   description:
     'Complete FIFA World Cup 2026 schedule with kickoff times in UTC, ET, BST, CET and ICT. All 104 matches from group stage to the Final at MetLife Stadium on 19 July 2026.',
   alternates: { canonical: CANONICAL },

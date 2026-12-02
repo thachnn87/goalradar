@@ -11,11 +11,11 @@
     Football-data.org match ID to trace. Default: 537391 (France vs Senegal).
 
 .EXAMPLE
-    $env:CRON_SECRET = "goalradar_cron_xxxx"
+    $env:CRON_SECRET = "<your_secret>"
     .\scripts\data12b_sample.ps1 537391
 
 .EXAMPLE
-    $env:CRON_SECRET = "goalradar_cron_xxxx"
+    $env:CRON_SECRET = "<your_secret>"
     .\scripts\data12b_sample.ps1 537392
 #>
 param(
@@ -32,7 +32,7 @@ if (-not $Secret) {
     exit 1
 }
 
-$Base     = "https://www.goalradar.org"
+$Base     = if ($env:GOALRADAR_BASE_URL) { $env:GOALRADAR_BASE_URL } else { "https://www.goalradar.org" }
 $Samples  = 20
 $Interval = 30
 $OutFile  = "data12b_output_${MatchId}.txt"
@@ -41,10 +41,14 @@ function Get-UtcNow {
     (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 }
 
+# B6.2: protected endpoints get the secret only in an Authorization header,
+# never in the URL. Public endpoints are called without credentials.
 function Invoke-Api {
-    param([string]$Url)
+    param([string]$Url, [switch]$Authenticated)
+    $Headers = @{}
+    if ($Authenticated) { $Headers["Authorization"] = "Bearer $Secret" }
     try {
-        $resp = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
+        $resp = Invoke-WebRequest -Uri $Url -Headers $Headers -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
         return $resp.Content
     } catch {
         return '{"error":"request_failed","detail":"' + ($_.Exception.Message -replace '"','\"') + '"}'
@@ -93,8 +97,8 @@ while ($SampleNum -lt $Samples) {
 
     # ── Layer 1+2+3: minute-trace ─────────────────────────────────────────────
     Write-Out "[minute-trace]"
-    $TraceUrl  = "${Base}/api/debug/minute-trace/${MatchId}?secret=${Secret}"
-    $TraceJson = Invoke-Api -Url $TraceUrl
+    $TraceUrl  = "${Base}/api/debug/minute-trace/${MatchId}"
+    $TraceJson = Invoke-Api -Url $TraceUrl -Authenticated
     Write-Out $TraceJson
 
     # Extract minuteTrace sub-object (present when match is IN_PLAY/PAUSED)
@@ -130,8 +134,8 @@ while ($SampleNum -lt $Samples) {
 
     # ── minute-health (all live matches overview) ─────────────────────────────
     Write-Out "[minute-health]"
-    $HealthUrl  = "${Base}/api/debug/minute-health?secret=${Secret}"
-    $HealthJson = Invoke-Api -Url $HealthUrl
+    $HealthUrl  = "${Base}/api/debug/minute-health"
+    $HealthJson = Invoke-Api -Url $HealthUrl -Authenticated
     Write-Out $HealthJson
 
     $HealthDiag = Extract-Field -Json $HealthJson -Field "diagnosis"

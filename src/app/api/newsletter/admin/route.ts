@@ -19,7 +19,7 @@
  *
  * Example usage:
  *   curl -H "Authorization: Bearer <your-secret>" \
- *        "https://goalradar.org/api/newsletter/admin?format=csv&confirmed=true"
+ *        "https://www.goalradar.org/api/newsletter/admin?format=csv&confirmed=true"
  */
 
 import { NextRequest, NextResponse } from 'next/server';

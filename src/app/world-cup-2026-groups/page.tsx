@@ -14,14 +14,17 @@ import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenStandings } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 3600; // align with STANDINGS TTL (1 hour)
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-groups`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Groups — All 12 Groups & Group Stage Guide | GoalRadar',
+  title: 'World Cup 2026 Groups — All 12 Groups & Group Stage Guide',
   description:
     'Complete guide to FIFA World Cup 2026 groups A to L. Group stage results, standings, fixtures and match schedules for all 48 teams. Updated live during the tournament.',
   alternates: { canonical: CANONICAL },
@@ -72,7 +75,8 @@ export default async function WC2026GroupsPage() {
   let standingTables: StandingTable[] = [];
 
   try {
-    const data = await getStandingsCached('WC');
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    const data = WC_2026_HISTORICAL_AVAILABLE ? { standings: frozenStandings() } : await getStandingsCached('WC');
     standingTables = (data.standings ?? []).filter((s) => s.type === 'TOTAL');
   } catch { /* standings unavailable */ }
 

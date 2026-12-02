@@ -10,7 +10,7 @@
  *
  * Returns pass/fail + per-surface counts and match ID sets.
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,7 +31,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 // ---------------------------------------------------------------------------

@@ -25,10 +25,11 @@ import WCRelatedLinks from '@/components/WCRelatedLinks';
 import StoryCardStrip from '@/components/StoryCardStrip';
 import QualSimulator from '@/components/QualSimulator';
 import { buildGroupStoryCards } from '@/lib/match-story-engine';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
-export const revalidate = 3600;
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Group slug mapping — WC 2026 has 12 groups A–L
@@ -71,7 +72,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { group: slug } = await params;
-  if (!isValidSlug(slug)) return { title: 'World Cup 2026 | GoalRadar' };
+  if (!isValidSlug(slug)) return { title: 'World Cup 2026' };
 
   const label = slugToLabel(slug);
   const url   = `${BASE_URL}/world-cup-2026/${slug}`;
@@ -92,7 +93,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     `Follow FIFA World Cup 2026 ${label} with live standings, match results, upcoming fixtures and team information.${teamsText}`;
 
   return {
-    title,
+    title: pageTitle(title),
     description,
     alternates: { canonical: url },
     openGraph: { title, description, type: 'website', url },

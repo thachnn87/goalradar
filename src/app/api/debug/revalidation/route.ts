@@ -41,9 +41,6 @@ function isAuthorized(req: NextRequest): boolean {
   const authHeader = req.headers.get('authorization');
   if (authHeader === `Bearer ${secret}`) return true;
 
-  const url = new URL(req.url);
-  if (url.searchParams.get('secret') === secret) return true;
-
   return false;
 }
 

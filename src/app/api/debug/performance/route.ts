@@ -14,7 +14,7 @@
  *
  * Usage:
  *   curl -s -H "Authorization: Bearer <ADMIN_SECRET>" \
- *        https://goalradar.org/api/debug/performance | jq
+ *        https://www.goalradar.org/api/debug/performance | jq
  *
  * Example response:
  *   {

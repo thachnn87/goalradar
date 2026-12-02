@@ -25,6 +25,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { buildGoogleCalendarUrl } from '@/lib/ics';
 import { trackCalendarSubscribe } from '@/lib/analytics';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -127,7 +128,7 @@ export default function AddToCalendar({
     summary,
     utcDate,
     durationMin: 120,
-    description: `Live scores & match coverage: https://goalradar.org\n\nCompetition: ${competition}`,
+    description: `Live scores & match coverage: ${SITE_ORIGIN}\n\nCompetition: ${competition}`,
     location: venue,
   });
 

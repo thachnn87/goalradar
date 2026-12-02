@@ -12,10 +12,11 @@ import { WINNER_PREDICTIONS } from '@/lib/wc-predictions';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/winner-predictions`;
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ const PAGE_URL = `${BASE_URL}/world-cup-2026/winner-predictions`;
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Winner Predictions: Favorites, Odds & Expert Picks | GoalRadar',
+  title: 'World Cup 2026 Winner Predictions: Favorites, Odds & Expert Picks',
   description:
     'Expert FIFA World Cup 2026 winner predictions with odds, power rankings and tournament simulation. Who will win — France, Brazil, England or Argentina? Full contender analysis.',
   alternates: { canonical: PAGE_URL },
@@ -144,7 +145,7 @@ function JsonLd() {
     name: 'GoalRadar',
     url: BASE_URL,
     description: 'Expert football predictions, live scores and World Cup 2026 coverage.',
-    sameAs: ['https://goalradar.org'],
+    sameAs: [SITE_ORIGIN],
   };
 
   const article = {

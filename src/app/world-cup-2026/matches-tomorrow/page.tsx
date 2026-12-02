@@ -22,16 +22,19 @@ import { matchPath } from '@/lib/url';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
 import { WC_VENUES } from '@/lib/wc-venues';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenCanonicalMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
-export const revalidate = 60;
+export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/matches-tomorrow`;
 const TITLE    = 'World Cup 2026 Matches Tomorrow – Fixtures, Kick-off Times & TV | GoalRadar';
 const DESC     = "Plan ahead with FIFA World Cup 2026 tomorrow's match schedule. Kick-off times across all time zones, stadiums, results and where to watch — updated every minute.";
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'website', url: PAGE_URL },
@@ -299,7 +302,10 @@ export default async function MatchesTomorrowPage() {
   const dayAfter = dayAfterUTC();
   const builtAt  = new Date().toISOString();
 
-  const { matches: allMatches } = await getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-tomorrow', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] }));
+  // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+  const { matches: allMatches } = WC_2026_HISTORICAL_AVAILABLE
+    ? { matches: frozenCanonicalMatches() }
+    : await getWCAuthorityMatchesV2(builtAt, { source: '/world-cup-2026/matches-tomorrow', sourceType: 'page' }).catch(() => ({ matches: [] as CanonicalMatch[] }));
 
   const tomorrowMatches: CanonicalMatch[] = allMatches
     .filter((m) => m.utcDate.startsWith(tomorrow) && m.state !== 'finished')
@@ -382,7 +388,7 @@ export default async function MatchesTomorrowPage() {
               Tomorrow may be a rest day, or the schedule hasn&apos;t been updated yet.
             </p>
             <Link
-              href="/schedule?competition=WC"
+              href="/world-cup-2026-schedule"
               className="inline-block bg-yellow-500 hover:bg-yellow-400 text-black px-5 py-2 rounded-lg text-sm font-bold transition-colors mt-2"
             >
               Full WC Schedule →
@@ -433,7 +439,7 @@ export default async function MatchesTomorrowPage() {
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Coming in 2 Days</h2>
-              <Link href="/schedule?competition=WC" className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors">
+              <Link href="/world-cup-2026-schedule" className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors">
                 Full schedule →
               </Link>
             </div>
@@ -472,7 +478,7 @@ export default async function MatchesTomorrowPage() {
               { href: '/world-cup-2026/groups',            label: '🗂️ Groups'       },
               { href: '/world-cup-2026/bracket',           label: '🔗 Bracket'      },
               { href: '/world-cup-2026/matches-today',     label: '⚽ Today'        },
-              { href: '/schedule?competition=WC',          label: '📋 All Fixtures' },
+              { href: '/world-cup-2026-schedule',          label: '📋 All Fixtures' },
             ].map(({ href, label }) => (
               <Link
                 key={href}

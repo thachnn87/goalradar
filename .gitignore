@@ -12,3 +12,10 @@ build
 internal-link-audit.md
 .vercel
 .env*
+
+# Local agent settings and build artifacts (Batch 0 security, 2026-11-26)
+.claude/settings.local.json
+tsconfig.tsbuildinfo
+deploy.txt
+deplo2y.txt
+deploy3.txt

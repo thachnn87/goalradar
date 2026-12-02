@@ -1,94 +1,110 @@
 import Link from 'next/link';
-import { StandingEntry } from '@/lib/types';
+import type { StandingEntry } from '@/lib/types';
 import { teamPath } from '@/lib/url';
+import TeamCrest from '@/components/ui/TeamCrest';
 
-export default function StandingsTable({ table }: { table: StandingEntry[] }) {
-  const total = table.length;
+/**
+ * League table (PRODUCT-002 design system).
+ *
+ * - `compact`: #, club, P, GD, Pts — for previews and narrow cards.
+ * - full: adds W, D, L, GF, GA and recent form; low-priority columns hide on
+ *   small screens instead of forcing horizontal scroll for the core columns.
+ *
+ * Qualification / relegation zones are intentionally NOT drawn: they differ
+ * per competition and season and are not part of the provider payload we
+ * cache. See DESIGN_SYSTEM.md §Standings.
+ */
+
+function FormPills({ form }: { form: string | null }) {
+  if (!form) return <span className="text-gr-subtle">–</span>;
+  const results = form.split(/[,\s]+/).filter(Boolean).slice(-5);
+  const tone: Record<string, string> = {
+    W: 'bg-gr-accent/20 text-gr-accent',
+    D: 'bg-gr-surface-2 text-gr-muted',
+    L: 'bg-gr-live/15 text-gr-live',
+  };
+  const word: Record<string, string> = { W: 'Win', D: 'Draw', L: 'Loss' };
+  return (
+    <span className="inline-flex gap-0.5" aria-label={`Recent form: ${results.map((r) => word[r] ?? r).join(', ')}`}>
+      {results.map((r, i) => (
+        <span key={i} aria-hidden="true" className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${tone[r] ?? 'text-gr-subtle'}`}>
+          {r}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export default function StandingsTable({
+  table,
+  compact = false,
+  limit,
+  caption,
+  highlightTeamId,
+}: {
+  table: StandingEntry[];
+  compact?: boolean;
+  limit?: number;
+  caption?: string;
+  highlightTeamId?: number;
+}) {
+  const rows = typeof limit === 'number' ? table.slice(0, limit) : table;
+  const hasForm = !compact && rows.some((r) => r.form);
+  const th = 'px-2 py-2 text-center font-medium';
+  const td = 'px-2 py-2 text-center tabular-nums';
+  const wide = 'hidden sm:table-cell';
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+    <div className="gr-card overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr className="bg-gray-800 text-gray-400 text-xs uppercase tracking-wider">
-              <th className="px-4 py-3 text-left w-10">#</th>
-              <th className="px-4 py-3 text-left">Team</th>
-              <th className="px-4 py-3 text-center w-10">P</th>
-              <th className="px-4 py-3 text-center w-10">W</th>
-              <th className="px-4 py-3 text-center w-10">D</th>
-              <th className="px-4 py-3 text-center w-10">L</th>
-              <th className="px-4 py-3 text-center w-12">GD</th>
-              <th className="px-4 py-3 text-center w-12 text-white font-semibold">Pts</th>
+            <tr className="text-[11px] uppercase tracking-wider text-gr-subtle border-b border-gr-border">
+              <th scope="col" className="px-3 py-2 text-left w-8"><abbr title="Position" className="no-underline">#</abbr></th>
+              <th scope="col" className="px-2 py-2 text-left">Club</th>
+              <th scope="col" className={th}><abbr title="Played" className="no-underline">P</abbr></th>
+              {!compact && <th scope="col" className={`${th} ${wide}`}><abbr title="Won" className="no-underline">W</abbr></th>}
+              {!compact && <th scope="col" className={`${th} ${wide}`}><abbr title="Drawn" className="no-underline">D</abbr></th>}
+              {!compact && <th scope="col" className={`${th} ${wide}`}><abbr title="Lost" className="no-underline">L</abbr></th>}
+              {!compact && <th scope="col" className={`${th} hidden md:table-cell`}><abbr title="Goals for" className="no-underline">GF</abbr></th>}
+              {!compact && <th scope="col" className={`${th} hidden md:table-cell`}><abbr title="Goals against" className="no-underline">GA</abbr></th>}
+              <th scope="col" className={th}><abbr title="Goal difference" className="no-underline">GD</abbr></th>
+              <th scope="col" className={`${th} text-gr-text`}><abbr title="Points" className="no-underline">Pts</abbr></th>
+              {hasForm && <th scope="col" className={`${th} hidden lg:table-cell`}>Form</th>}
             </tr>
           </thead>
-          <tbody>
-            {table.map((entry, i) => {
-              const zoneColor =
-                i < 4
-                  ? 'border-l-blue-500'
-                  : i === 4
-                  ? 'border-l-orange-400'
-                  : i >= total - 3
-                  ? 'border-l-red-500'
-                  : 'border-l-transparent';
-
+          <tbody className="divide-y divide-gr-border">
+            {rows.map((e) => {
+              const name = e.team?.shortName || e.team?.name || 'Unknown';
+              const hl = highlightTeamId != null && e.team?.id === highlightTeamId;
               return (
-                <tr
-                  key={entry.team.id}
-                  className={`border-t border-gray-800 border-l-2 ${zoneColor} hover:bg-gray-800/40 transition-colors`}
-                >
-                  <td className="px-4 py-3 text-gray-400 text-center">{entry.position}</td>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={teamPath(entry.team.id, entry.team.name)}
-                      className="flex items-center gap-2 hover:text-green-400 transition-colors group w-fit"
-                    >
-                      {entry.team.crest && (
-                        <img
-                          src={entry.team.crest}
-                          alt=""
-                          width={20}
-                          height={20}
-                          className="object-contain shrink-0"
-                        />
-                      )}
-                      <span className="text-white font-medium group-hover:text-green-400 transition-colors">
-                        {entry.team.shortName || entry.team.name}
-                      </span>
-                    </Link>
+                <tr key={`${e.position}-${e.team?.id}`} className={hl ? 'bg-gr-accent/10' : 'hover:bg-gr-surface-2/60'}>
+                  <td className="px-3 py-2 text-left tabular-nums text-gr-muted">{e.position}</td>
+                  <td className="px-2 py-2 max-w-0 w-full">
+                    {e.team?.id ? (
+                      <Link href={teamPath(e.team.id, e.team.name)} className="gr-focus flex items-center gap-2 min-w-0 rounded hover:text-gr-accent">
+                        <TeamCrest src={e.team.crest} name={e.team.name ?? name} size={18} />
+                        <span className="truncate font-medium text-gr-text" title={e.team.name}>{name}</span>
+                      </Link>
+                    ) : (
+                      <span className="truncate">{name}</span>
+                    )}
                   </td>
-                  <td className="px-4 py-3 text-center text-gray-400">{entry.playedGames}</td>
-                  <td className="px-4 py-3 text-center text-gray-400">{entry.won}</td>
-                  <td className="px-4 py-3 text-center text-gray-400">{entry.draw}</td>
-                  <td className="px-4 py-3 text-center text-gray-400">{entry.lost}</td>
-                  <td
-                    className={`px-4 py-3 text-center ${
-                      entry.goalDifference > 0
-                        ? 'text-green-400'
-                        : entry.goalDifference < 0
-                        ? 'text-red-400'
-                        : 'text-gray-400'
-                    }`}
-                  >
-                    {entry.goalDifference > 0 ? `+${entry.goalDifference}` : entry.goalDifference}
-                  </td>
-                  <td className="px-4 py-3 text-center font-bold text-white">{entry.points}</td>
+                  <td className={`${td} text-gr-muted`}>{e.playedGames}</td>
+                  {!compact && <td className={`${td} ${wide} text-gr-muted`}>{e.won}</td>}
+                  {!compact && <td className={`${td} ${wide} text-gr-muted`}>{e.draw}</td>}
+                  {!compact && <td className={`${td} ${wide} text-gr-muted`}>{e.lost}</td>}
+                  {!compact && <td className={`${td} hidden md:table-cell text-gr-muted`}>{e.goalsFor}</td>}
+                  {!compact && <td className={`${td} hidden md:table-cell text-gr-muted`}>{e.goalsAgainst}</td>}
+                  <td className={`${td} text-gr-muted`}>{e.goalDifference > 0 ? `+${e.goalDifference}` : e.goalDifference}</td>
+                  <td className={`${td} font-bold text-gr-text`}>{e.points}</td>
+                  {hasForm && <td className={`${td} hidden lg:table-cell`}><FormPills form={e.form} /></td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
-      </div>
-      <div className="px-4 py-3 border-t border-gray-800 flex flex-wrap gap-4 text-xs text-gray-500">
-        <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-blue-500" /> Champions League
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-orange-400" /> Europa League
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-red-500" /> Relegation
-        </span>
       </div>
     </div>
   );

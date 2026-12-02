@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'About GoalRadar | Live Football Scores & World Cup 2026',
   description: 'GoalRadar is your home for live football scores, FIFA World Cup 2026 fixtures, results, standings and streaming guides. Fast, ad-friendly, built for fans.',
-  alternates: { canonical: 'https://goalradar.org/about' },
+  alternates: { canonical: `${SITE_ORIGIN}/about` },
 };
 
 export default function AboutPage() {

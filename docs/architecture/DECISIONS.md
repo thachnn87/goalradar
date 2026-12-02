@@ -61,7 +61,7 @@ Supersedes: N/A
 ## ADR-006: Provider and Cache Ownership
 
 ID: ADR-006
-Status: Accepted
+Status: Accepted; amended by ADR-012 (2026-11-26) — pages no longer call providers; ingest is the only provider caller
 Date: 2026-06-29
 Decision: Provider access remains centralized through the existing provider/cache architecture.
 Rationale: `ProviderManager`, L1 cache, Vercel KV SWR, disaster recovery keys, and static fallback data are already the reliability model.
@@ -81,7 +81,7 @@ Supersedes: N/A
 ## ADR-008: Admin Dashboards Are MVP and Unauthenticated
 
 ID: ADR-008
-Status: Accepted
+Status: Superseded by ADR-011 (2026-11-26)
 Date: 2026-06-29
 Decision: Admin dashboards are currently MVP tools without authentication unless a future task explicitly changes that decision.
 Rationale: Existing admin pages were requested as MVP and no authentication was added.
@@ -97,3 +97,73 @@ Decision: AdSense, GA4, server-side GA4 reporting, OneSignal, Resend, and relate
 Rationale: The app must degrade safely when credentials are absent.
 Consequences: Do not hardcode production credentials or publisher IDs. Public pages should remain functional when integrations are disabled.
 Supersedes: N/A
+
+## ADR-010: Year-Round Football Platform; Frontend Transformation Reusing the Backend
+
+ID: ADR-010
+Status: Accepted (owner product decision, PRODUCT-002); amended by ADR-012 (2026-11-26) — backend is simplified, not reused unchanged
+Date: 2026-11-25
+Decision: GoalRadar is repositioned as "The Football Companion" — a year-round platform for live scores, fixtures, results, league tables, league, team and match pages. FIFA World Cup 2026 becomes a historical archive. The frontend is transformed (Option C: new design system, navigation and route families) while the provider/cache/cron backend and the frozen WC-2026@v1 archive are reused unchanged.
+Rationale: The World Cup is over; the backend reliability stack is the most valuable asset and needs no rewrite; a full rebuild (Option D) would add SEO and reliability risk without user benefit. Evidence and comparison: `docs/product/PRODUCT_STRATEGY.md` §5.
+Consequences: New pages use `src/components/ui/*` tokens and the page-safe view layer (`src/lib/football-view.ts`); `/schedule` → `/fixtures` and `/competition/{code}` → `/league/{slug}` are permanent single-hop redirects (`docs/product/INFORMATION_ARCHITECTURE.md`); data-state honesty rules in `docs/product/DATA_DISPLAY_CONTRACT.md` apply to all pages; backend changes needed by the frontend (DEP-1…DEP-4) require separate owner approval. ADR-004…ADR-009 remain in force.
+Supersedes: The World Cup-first business focus in `docs/PROJECT_CONTEXT.md` §2 (updated).
+
+## ADR-011: Non-Public Endpoints Require Fail-Closed Header Authentication
+
+ID: ADR-011
+Status: Accepted (Execution Phase 1, Batch 0)
+Date: 2026-11-26
+Decision: Admin pages, debug APIs and operational APIs are gated centrally by `src/proxy.ts` using `src/lib/endpoint-auth.ts`. Machine endpoints authenticate with `Authorization: Bearer <secret>`; admin pages may also use HTTP Basic. A surface with no configured secret is unavailable (404) in every environment. Secrets in query strings are rejected, except on cron routes while the transitional opt-in `CRON_ALLOW_QUERY_SECRET=true` is set. Credentials never live in tracked files.
+Rationale: Unauthenticated admin/debug/analytics surfaces exposed KV contents, configuration and GA4 data and could spend provider quota; credentials had been committed and pushed; query-string secrets leak into logs.
+Consequences: Scripts and monitors must send headers. Rotation after any exposure is an owner action. Evidence: `docs/reports/goalradar-rebaseline/B0-SECURITY-BASELINE.md`.
+Supersedes: ADR-008
+
+## ADR-012: Simplify the Data Backend — Scheduled Ingest Is the Only Provider Caller
+
+ID: ADR-012
+Status: Accepted (owner-delegated direction, Execution Phase 1)
+Date: 2026-11-26
+Decision: Keep Next.js, React, TypeScript, Tailwind, Vercel and Upstash KV; no full rewrite. football-data.org is the only active provider for the MVP (api-football disabled by default; adapter kept). Provider requests are made only by the scheduled orchestrator; pages, sitemaps and public APIs read KV (or the frozen WC-2026@v1 dataset) and show data freshness. Provider failures are isolated per endpoint. Match and Team detail are rebuilt on the new UI; World Cup pages are consolidated by search intent; predictions, newsletter and push are deferred. Production target is Vercel Pro with a separate preview project and Upstash database; preferred canonical host `www.goalradar.org`, subject to verification of current production redirects.
+Rationale: Re-baseline (`docs/reports/goalradar-rebaseline/07-EXECUTIVE-RECOMMENDATION.md`): render-time provider calls, missing league writers and a global 403 latch blocked a reliable MVP; about 23K lines of debug/reliability code serve no user.
+Consequences: A new data category needs an ingest task and a KV contract before a page may show it. Debug and legacy modules are retired individually after consumer checks.
+Supersedes: Amends ADR-006 and ADR-010 (both kept for traceability)
+
+## ADR-013: Canonical Origin is www.goalradar.org; Third-Party Scripts Load Only After Consent
+
+ID: ADR-013
+Status: Accepted (Execution Phase 1, Batch 5)
+Date: 2026-11-26
+Decision: Every absolute GoalRadar URL (canonicals, Open Graph, JSON-LD, robots, sitemaps) is built from `SITE_ORIGIN` in `src/lib/site.ts` = `https://www.goalradar.org`. Third-party scripts (Google Analytics 4, Google AdSense, OneSignal) are loaded only by `src/components/consent/ConsentManager.tsx`, per consent category, after the visitor's choice; server HTML never contains them. Legal facts only the owner can supply are rendered as explicit `OwnerPlaceholder` markers, never invented.
+Rationale: Production 308-redirects the apex to www (verified 2026-11-26), so apex canonicals pointed at redirecting URLs. Non-essential scripts previously loaded for every visitor without consent.
+Consequences: Changing the host is a one-line change plus owner-verified domain configuration. New third-party integrations must add a consent category and go through `allowedScripts`. Serving AdSense in the EEA/UK/CH additionally requires a Google-certified CMP (owner decision). Evidence and activation checklist: `docs/reports/goalradar-rebaseline/B5-COMMERCIAL-READINESS.md`.
+Supersedes: Amends ADR-009 (revenue surfaces remain environment driven, now also consent gated)
+
+## ADR-014: Preview Deployments Use Only PREVIEW_-Prefixed Credentials
+
+ID: ADR-014
+Status: Accepted (B6.3)
+Date: 2026-11-27
+Decision: On `VERCEL_ENV=preview`, `src/lib/preview-isolation.ts` (run from `next.config.ts` and `src/instrumentation.ts`) removes all shared KV/Redis variables and server secrets/provider keys and re-populates each only from its `PREVIEW_<NAME>` counterpart; without one the capability is disabled (KV off, endpoints fail closed, no provider calls). `CRON_ALLOW_QUERY_SECRET` is never honoured on Preview. Ads and push are off on Preview; analytics only from `NEXT_PUBLIC_PREVIEW_GA_MEASUREMENT_ID`.
+Rationale: The Vercel project scopes production KV to All Environments and secrets/provider keys to Production and Preview (observed 2026-11-27); page traffic writes KV through 26 modules, so cron-only guards could not isolate Preview.
+Consequences: A Preview project must define `PREVIEW_KV_REST_API_URL`/`PREVIEW_KV_REST_API_TOKEN` (dedicated database) and `PREVIEW_*` secrets. Production behaviour is unchanged. Evidence: `docs/reports/goalradar-rebaseline/B6-3-PREVIEW-ISOLATION-REPORT.md`.
+Supersedes: Extends ADR-011 and the Batch 6 preview guards (`env-guard.ts`)
+
+## ADR-015: Continue the Rebuild Branch; Page Readers Never Cache a KV Miss
+
+ID: ADR-015
+Status: Accepted (2026-11-28)
+Date: 2026-11-28
+Decision: GoalRadar continues on `feature/goalradar-platform-rebuild` (ingest → KV → read-only pages, ADR-012) instead of a fresh application; targeted simplifications follow. Page readers in `src/lib/api.ts` throw `KVMissError` on a KV miss so the in-memory `withCache` layer never stores a miss. Page titles do not include " | GoalRadar"; the root layout template adds it once (`pageTitle()` for variable-built titles). Local end-to-end verification uses `scripts/dev/local-harness.mjs` (fixture provider + in-process KV, never on Vercel).
+Rationale: A local end-to-end run (real orchestrator, build and pages on fixture data) showed the architecture working; the observed failures were `main`-only behaviour (global 403 latch), scheduling gaps, Free-plan limits, a cached-miss defect and duplicated titles — none solved by a rewrite.
+Consequences: During a KV outage page readers re-read KV per render (no pinned empty state); the stale-on-error fallback still serves the last good value. New metadata titles must not end in " | GoalRadar" (guarded by a test). Evidence: `docs/reports/goalradar-rebaseline/GOALRADAR-EXECUTION-REPORT.md`.
+Supersedes: none (extends ADR-012)
+
+## ADR-016: football-data.org Is the Single Provider; Scheduling Does Not Depend on GitHub Cron
+
+ID: ADR-016
+Status: Accepted (2026-11-30)
+Date: 2026-11-30
+Decision: GoalRadar uses football-data.org only. API-Football is retired at the cut-over (Vercel variables deleted, key revoked) instead of being rotated; its inert code is removed later. Delayed Free-plan scores are always labelled as possibly delayed; a paid live tier is an owner business decision. The orchestrator is scheduled by an external HTTP scheduler (Bearer header, every 15 min) with a daily Vercel Cron in `vercel.json` as floor and GitHub Actions as backup. A run is SUCCESS only when every P0 feed (today, live, and per league standings, upcoming and recent) is refreshed or still fresh.
+Rationale: GitHub auto-disabled all scheduled workflows on 2026-11-07/08 (60 days without a commit on `main`) and delivered the 15-minute schedule only every ~6 h; no public page or required pipeline on the branch reads API-Football. Evidence: `docs/reports/goalradar-rebaseline/DATA-PIPELINE-RECOVERY-AUDIT.md`, `FOOTBALL-PROVIDER-DECISION.md`.
+Consequences: CP3 becomes "retire"; the owner creates the external scheduler job at cut-over; Fixtures/Results feed failures now fail the workflow outcome gate.
+Supersedes: the api-football failover role in ADR-006/OPERATIONS "Provider Dependencies"; extends ADR-012

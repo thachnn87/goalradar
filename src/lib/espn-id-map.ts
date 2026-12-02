@@ -32,8 +32,11 @@ const KV_ENABLED =
  * Set ENABLE_ESPN_ENRICHMENT=false to explicitly disable.
  * Unlike AF enrichment, no paid plan is required.
  */
+// Batch 1 (ADR-012): opt-in. Enrichment runs inside snapshot builds (page
+// renders) and calls ESPN, an external provider; football-data.org is the only
+// active provider for the MVP. Set ENABLE_ESPN_ENRICHMENT=true to re-enable.
 export const ESPN_ENRICHMENT_ENABLED =
-  process.env.ENABLE_ESPN_ENRICHMENT !== 'false' && KV_ENABLED;
+  process.env.ENABLE_ESPN_ENRICHMENT === 'true' && KV_ENABLED;
 
 // ---------------------------------------------------------------------------
 // KV key helpers + TTL constants

@@ -22,6 +22,7 @@
  *     /competition/WC also removed — canonical authority is /world-cup-2026.
  */
 
+import { LEAGUES, LEAGUE_TABS, leaguePath } from '@/lib/leagues';
 import { MetadataRoute } from 'next';
 import { kv } from '@vercel/kv';
 import { COMPETITIONS } from '@/lib/types';
@@ -35,11 +36,15 @@ import {
   getStandingsCached       as getStandings,
 } from '@/lib/api';
 import { matchPath, predictPath, teamPath, slugify } from '@/lib/url';
+import { wcMatchSitemapEntries } from '@/lib/wc-seo-matches';
 import { WC_TEAM_SLUGS } from '@/lib/wc-teams';
 import { WC_WATCH_COUNTRY_SLUGS } from '@/lib/wc-watch-countries';
 import { WC_TV_COUNTRY_SLUGS } from '@/lib/wc-tv-countries';
 import { WC_VENUE_SLUGS } from '@/lib/wc-venues';
 import { WC_ALL_TEAM_SLUGS } from '@/lib/wc-all-teams';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenTeamSlugs } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // Never pre-generate sitemaps at build time — the API is unavailable during
 // `next build` and the timeout (60s) is shorter than the full fetch chain.
@@ -48,7 +53,7 @@ import { WC_ALL_TEAM_SLUGS } from '@/lib/wc-all-teams';
 // force-dynamic (they are mutually exclusive in Next.js 15), so it is omitted.
 export const dynamic = 'force-dynamic';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // KV availability guard (same pattern used across the codebase)
@@ -87,7 +92,9 @@ function setCachedSitemap(key: string, entries: MetadataRoute.Sitemap): void {
 const CRITICAL_URLS: MetadataRoute.Sitemap = [
   { url: BASE_URL,                          lastModified: new Date(), changeFrequency: 'daily',  priority: 1.0 },
   { url: `${BASE_URL}/world-cup-2026`,      lastModified: new Date(), changeFrequency: 'always', priority: 0.95 },
-  { url: `${BASE_URL}/schedule`,            lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/fixtures`,            lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/results`,             lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
+  { url: `${BASE_URL}/leagues`,             lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
   { url: `${BASE_URL}/standings`,           lastModified: new Date(), changeFrequency: 'daily',  priority: 0.8 },
   { url: `${BASE_URL}/live`,                lastModified: new Date(), changeFrequency: 'always', priority: 0.9 },
 ];
@@ -160,9 +167,21 @@ function coreStaticSitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      url: `${BASE_URL}/schedule`,
+      url: `${BASE_URL}/fixtures`,
       lastModified: new Date(),
       changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}/results`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}/leagues`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
@@ -198,6 +217,12 @@ function coreStaticSitemap(): MetadataRoute.Sitemap {
     {
       url: `${BASE_URL}/affiliate-disclosure`,
       lastModified: new Date('2025-01-01'),
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    },
+    {
+      url: `${BASE_URL}/cookie-policy`, // Batch 5
+      lastModified: new Date('2026-11-26'),
       changeFrequency: 'monthly',
       priority: 0.4,
     },
@@ -406,8 +431,10 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'hourly' as const,
       priority: 0.88,
     })),
-    // All 48 WC team detail pages
-    ...WC_ALL_TEAM_SLUGS.map((slug) => ({
+    // WC team detail pages. Batch 4: union of the legacy list and the frozen
+    // WC-2026@v1 participants — 12 real participants were missing (additive;
+    // no existing entry removed).
+    ...[...new Set([...WC_ALL_TEAM_SLUGS, ...(WC_2026_HISTORICAL_AVAILABLE ? frozenTeamSlugs() : [])])].map((slug) => ({
       url: `${BASE_URL}/world-cup-2026/teams/${slug}`,
       lastModified: new Date(),
       changeFrequency: 'hourly' as const,
@@ -442,27 +469,18 @@ function wcHubSitemap(): MetadataRoute.Sitemap {
 // ---------------------------------------------------------------------------
 
 function competitionSitemap(): MetadataRoute.Sitemap {
-  // League competitions only (WC hub is handled by sitemap/2)
-  const leagueComps = COMPETITIONS.filter((c) => c.code !== 'WC');
-
-  return [
-    // /competition/[code] — combined standings + fixtures + results per competition.
-    // SITEMAP-3: /competition/WC is excluded — its canonical authority is
-    // /world-cup-2026 (sitemap/2).  Listing /competition/WC here would create
-    // a duplicate-content signal; Google would have to choose between the two
-    // and might demote both.  The WC hub page already appears in sitemap/2 at
-    // priority 0.95.
-    ...leagueComps.map((comp) => ({
-      url: `${BASE_URL}/competition/${comp.code}`,
+  // PRODUCT-002: the League Center replaced /competition/[code] (now a 308).
+  // One overview + four tab pages per tracked league; all are evergreen
+  // search intents ("premier league table", "la liga fixtures", ...).
+  // /competition/WC stays excluded — the WC archive lives in sitemap/2.
+  return LEAGUES.flatMap((league) =>
+    LEAGUE_TABS.map(({ tab }) => ({
+      url: `${BASE_URL}${leaguePath(league, tab)}`,
       lastModified: new Date(),
-      changeFrequency: 'hourly' as const,
-      priority: 0.82,
+      changeFrequency: (tab === 'teams' ? 'weekly' : 'hourly') as 'weekly' | 'hourly',
+      priority: tab === 'overview' || tab === 'standings' ? 0.85 : tab === 'teams' ? 0.6 : 0.8,
     })),
-    // NOTE: /schedule?competition=X and /standings?competition=X were removed
-    // in SITEMAP-3.  Query-parameter URLs are not crawlable canonical pages;
-    // Google typically ignores them in sitemaps and they inflated the URL count
-    // without adding indexable surface area.
-  ];
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -471,11 +489,20 @@ function competitionSitemap(): MetadataRoute.Sitemap {
 
 async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
   const KV_KEY = 'goalradar:sitemap:matches';
+  // DEP-0.1 (F1): WC-2026 match URLs come from the frozen dataset (KV-free,
+  // stable), never from the dynamic recent/upcoming cache keys. They are
+  // listed first and are present even when every KV read fails.
+  const wcEntries: MetadataRoute.Sitemap = wcMatchSitemapEntries(BASE_URL);
+  const withWc = (dynamic: MetadataRoute.Sitemap): MetadataRoute.Sitemap => {
+    const wcUrls = new Set(wcEntries.map((e) => e.url));
+    return [...wcEntries, ...dynamic.filter((e) => !wcUrls.has(e.url))];
+  };
+  const dynamicComps = COMPETITIONS.filter((c) => c.code !== 'WC');
 
   try {
     const [recentResults, upcomingResults] = await Promise.all([
-      Promise.allSettled(COMPETITIONS.map((c) => getRecentMatches(c.code))),
-      Promise.allSettled(COMPETITIONS.map((c) => getUpcomingMatches(c.code))),
+      Promise.allSettled(dynamicComps.map((c) => getRecentMatches(c.code))),
+      Promise.allSettled(dynamicComps.map((c) => getUpcomingMatches(c.code))),
     ]);
 
     const allMatches = [
@@ -492,6 +519,7 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
     const entries: MetadataRoute.Sitemap = [];
 
     for (const match of allMatches) {
+      if (match.competition?.code === 'WC') continue; // WC comes from the frozen dataset
       if (seen.has(match.id)) continue;
       seen.add(match.id);
 
@@ -538,10 +566,10 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
 
-    // Seed the KV cache for future fallback use
+    // Seed the KV cache for future fallback use (dynamic league entries only)
     if (entries.length > 0) setCachedSitemap(KV_KEY, entries);
 
-    return entries;
+    return withWc(entries);
 
   } catch (err) {
     console.error(
@@ -550,10 +578,10 @@ async function matchSitemap(): Promise<MetadataRoute.Sitemap> {
     const cached = await getCachedSitemap(KV_KEY);
     if (cached && cached.length > 0) {
       console.warn(`[SITEMAP] FALLBACK sitemap/4 | serving ${cached.length} cached match entries`);
-      return cached;
+      return withWc(cached);
     }
-    console.warn(`[SITEMAP] FALLBACK sitemap/4 | no cache available — returning empty`);
-    return [];
+    console.warn(`[SITEMAP] FALLBACK sitemap/4 | no cache available — WC archive entries only`);
+    return withWc([]);
   }
 }
 

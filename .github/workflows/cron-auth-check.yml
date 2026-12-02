@@ -1,0 +1,35 @@
+# Manual, read-only check that the GitHub Actions secret CRON_SECRET matches the
+# Production CRON_SECRET in Vercel — without starting an ingestion run.
+#
+# GET /api/debug/cron-status accepts only `Authorization: Bearer <CRON_SECRET>`
+# (route check) behind the debug gate (src/proxy.ts) and only reads KV.
+#   200 → secrets match   ·   401 → mismatch   ·   404 → CRON_SECRET not configured
+# Only the HTTP status is printed; the response body and the secret are never logged.
+name: cron-auth-check
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Authenticated read-only request
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "${CRON_SECRET}" ]; then echo "GitHub secret CRON_SECRET is empty"; exit 1; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.goalradar.org/api/debug/cron-status" || true)
+          echo "HTTP ${code}"
+          case "${code}" in
+            200) echo "MATCH: GitHub CRON_SECRET is accepted by Production" ;;
+            401) echo "MISMATCH: Production rejected the GitHub CRON_SECRET"; exit 1 ;;
+            404) echo "NOT CONFIGURED: Production has no CRON_SECRET (debug surface hidden)"; exit 1 ;;
+            *)   echo "INCONCLUSIVE: unexpected status"; exit 1 ;;
+          esac

@@ -53,6 +53,14 @@ export interface Match {
   score: Score;
   /** Live clock minute (IN_PLAY/PAUSED only). Present when primary provider is active. */
   minute?: number | null;
+  /**
+   * DEP-0 A4: provider that produced this record. Absent = football-data.org
+   * shape (its `lastUpdated` is the provider's own update time). For
+   * 'api-football', `lastUpdated` is the KICK-OFF time (that API exposes no
+   * update timestamp) and must never be used as a freshness signal — see
+   * providerUpdateMs() in data-status.ts.
+   */
+  provider?: 'football-data' | 'api-football';
 }
 
 export interface StandingEntry {

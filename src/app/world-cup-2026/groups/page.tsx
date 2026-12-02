@@ -12,14 +12,15 @@ import WCGroupTable from '@/components/WCGroupTable';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import { calculateQualificationStatus, type QualificationStatus } from '@/lib/wc-qualification';
+import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 3600; // align with STANDINGS TTL (1 hour)
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/groups`;
 
 export const metadata: Metadata = {
-  title: 'FIFA World Cup 2026 Group Standings – All 12 Groups | GoalRadar',
+  title: 'FIFA World Cup 2026 Group Standings – All 12 Groups',
   description:
     'Live FIFA World Cup 2026 group standings for all 12 groups A–L. Points tables, goals scored and qualification status updated in real time.',
   alternates: { canonical: PAGE_URL },

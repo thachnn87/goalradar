@@ -3,16 +3,17 @@ import type { Metadata } from 'next';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/tv-schedule`;
 const TITLE    = 'FIFA World Cup 2026 TV Schedule – Match Times, Channels & Kick-offs';
 const DESC     = 'Complete FIFA World Cup 2026 TV schedule. Find match kick-off times, TV channels by country, key dates, time zone conversions and how to never miss a World Cup match on TV.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'article', url: PAGE_URL },
@@ -160,7 +161,7 @@ export default function TVSchedulePage() {
         {/* Key Dates */}
         <SectionTitle id="key-dates">World Cup 2026 Key Dates & Tournament Stages</SectionTitle>
         <Prose>
-          <p>The FIFA World Cup 2026 is the largest men's football tournament in history, expanded to 48 teams for the first time. The expanded format creates a Round of 32 between the Group Stage and the traditional Round of 16, adding an extra knockout round compared to previous World Cups.</p>
+          <p>The FIFA World Cup 2026 is the largest men&apos;s football tournament in history, expanded to 48 teams for the first time. The expanded format creates a Round of 32 between the Group Stage and the traditional Round of 16, adding an extra knockout round compared to previous World Cups.</p>
         </Prose>
 
         <div className="overflow-x-auto my-6">
@@ -309,18 +310,18 @@ export default function TVSchedulePage() {
           <p>With 104 matches across 39 days, planning which games to watch is important. Here are some practical tips for making the most of the World Cup 2026 TV schedule:</p>
         </Prose>
         <ul className="list-disc list-inside text-gray-400 text-sm space-y-2 my-4 ml-2">
-          <li><strong className="text-white">Set calendar reminders:</strong> Add key matches — especially your national team's games — to your calendar with the correct kick-off time for your time zone.</li>
-          <li><strong className="text-white">Use GoalRadar's live schedule:</strong> Our <Link href="/schedule?competition=WC" className="text-yellow-400 hover:text-yellow-300 underline">World Cup fixtures page</Link> shows all match times in real time.</li>
+          <li><strong className="text-white">Set calendar reminders:</strong> Add key matches — especially your national team&apos;s games — to your calendar with the correct kick-off time for your time zone.</li>
+          <li><strong className="text-white">Use GoalRadar&apos;s live schedule:</strong> Our <Link href="/world-cup-2026-schedule" className="text-yellow-400 hover:text-yellow-300 underline">World Cup fixtures page</Link> shows all match times in real time.</li>
           <li><strong className="text-white">Check for scheduling conflicts:</strong> The Group Stage often has two simultaneous matches. Plan ahead to decide which to watch live and which to record.</li>
-          <li><strong className="text-white">Record for time zone clashes:</strong> If you're in Australia or Asia, many matches will air at inconvenient local times. Set recordings on your DVR or use catch-up services.</li>
+          <li><strong className="text-white">Record for time zone clashes:</strong> If you&apos;re in Australia or Asia, many matches will air at inconvenient local times. Set recordings on your DVR or use catch-up services.</li>
           <li><strong className="text-white">Subscribe to streaming services early:</strong> Sign up for your preferred streaming service before the tournament starts to avoid missing opening matches.</li>
-          <li><strong className="text-white">Download apps in advance:</strong> Install your broadcaster's streaming app — Fox Sports, BBC iPlayer, TSN, SBS On Demand — before the tournament.</li>
+          <li><strong className="text-white">Download apps in advance:</strong> Install your broadcaster&apos;s streaming app — Fox Sports, BBC iPlayer, TSN, SBS On Demand — before the tournament.</li>
         </ul>
 
         {/* ── AFFILIATE: streaming CTA ── */}
         <div className="bg-gradient-to-br from-yellow-950/30 to-gray-900 border border-yellow-800/30 rounded-2xl p-5 my-8">
           <p className="text-yellow-400 text-xs font-semibold uppercase tracking-wider mb-2">📺 Stream Every Match</p>
-          <p className="text-white font-bold text-base mb-1">Don't miss a World Cup 2026 kick-off</p>
+          <p className="text-white font-bold text-base mb-1">Don&apos;t miss a World Cup 2026 kick-off</p>
           <p className="text-gray-400 text-sm mb-4">Set up your streaming service before the tournament starts. Check availability in your region.</p>
           <div className="flex flex-wrap gap-3">
             <a href="https://www.fubo.tv" target="_blank" rel="noopener noreferrer sponsored" data-affiliate-tag="fubo-tvschedule"

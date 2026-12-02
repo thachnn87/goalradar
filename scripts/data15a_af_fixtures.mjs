@@ -2,7 +2,8 @@
  * DATA-15A: Fetch AF fixture IDs for the 3 validation matches.
  * Builds the same mapping key af-id-map.ts uses to confirm alignment.
  */
-const AF_KEY = 'd1394498437502cddbfde5f890475479';
+const AF_KEY = process.env.API_FOOTBALL_KEY ?? '';
+if (!process.env.API_FOOTBALL_KEY) { console.error('Set API_FOOTBALL_KEY in the environment.'); process.exit(1); }
 
 const TARGETS = [
   { fd: '537352', home: 'Ivory Coast', away: 'Ecuador',     espn: '760423' },

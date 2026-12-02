@@ -12,10 +12,11 @@ import {
   getWatchCountry,
 } from '@/lib/wc-watch-countries';
 import WCWatchCountryContent from '@/components/WCWatchCountryContent';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400; // Re-generate once per day — this content rarely changes
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Static params — pre-render all 6 country slugs at build time
@@ -39,7 +40,7 @@ export async function generateMetadata({
   const canonicalUrl = `${BASE_URL}/world-cup-2026/watch-live/${slug}`;
 
   return {
-    title: country.metaTitle,
+    title: pageTitle(country.metaTitle),
     description: country.metaDesc,
     alternates: { canonical: canonicalUrl },
     openGraph: {

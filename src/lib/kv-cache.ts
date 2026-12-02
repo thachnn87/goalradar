@@ -342,6 +342,37 @@ export async function readKVOnly<T>(key: string): Promise<T | null> {
   }
 }
 
+/**
+ * DEP-0.1 (F2): readKVOnly plus the served entry's tier and real fetch time.
+ * Same reads, same order, no extra KV command; `readKVOnly` is unchanged.
+ * Miss or KV error → null (never treated as a valid empty payload).
+ */
+export async function readKVOnlyWithMeta<T>(
+  key: string,
+): Promise<{ data: T; tier: 'main' | 'dr'; fetchedAt: number | null } | null> {
+  if (!KV_ENABLED) return null;
+  const time = (e: KVEntry<T>) =>
+    typeof e.fetchedAt === 'number' && Number.isFinite(e.fetchedAt) && e.fetchedAt > 0 ? e.fetchedAt : null;
+  try {
+    const entry = await kv.get<KVEntry<T>>(`goalradar:${key}`);
+    if (entry) {
+      _queueBypassed++;
+      recordDataSource('kv');
+      return { data: entry.data, tier: 'main', fetchedAt: time(entry) };
+    }
+    const dr = await kv.get<KVEntry<T>>(`goalradar:dr:${key}`);
+    if (dr) {
+      _disasters++;
+      recordDataSource('kv');
+      return { data: dr.data, tier: 'dr', fetchedAt: time(dr) };
+    }
+    return null;
+  } catch (err) {
+    console.error(`[KV] readKVOnlyWithMeta error ${key}:`, err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
 /** Manually invalidate a KV entry (e.g. after a write). */
 export async function kvInvalidate(key: string): Promise<void> {
   if (!KV_ENABLED) return;

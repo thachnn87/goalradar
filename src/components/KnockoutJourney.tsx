@@ -187,7 +187,7 @@ export default function KnockoutJourney({
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
       <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-5">
-        {teamName}'s World Cup Journey
+        {teamName}&apos;s World Cup Journey
       </h2>
       <div className="flex items-start gap-2 overflow-x-auto pb-1">
         {stages.map((stage, i) => (

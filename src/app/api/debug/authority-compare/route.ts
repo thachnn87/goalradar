@@ -49,8 +49,8 @@ interface KVEntry<T> {
 
 function isAuthorised(req: Request): boolean {
   const token = process.env.INTERNAL_TOKEN;
-  // If no token is configured, the endpoint is open (dev / test environments).
-  if (!token) return true;
+  // Batch 0 (2026-11-26): fail closed when no token is configured.
+  if (!token) return false;
   return req.headers.get('x-internal-token') === token;
 }
 

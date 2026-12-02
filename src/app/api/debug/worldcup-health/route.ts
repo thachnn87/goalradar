@@ -15,13 +15,14 @@
  *   4. data18d1-integrity-audit — per-snapshot goals/lineup/score consistency
  *   5. enrichment-health    — unenriched FINISHED scored matches
  *
- * Auth: CRON_SECRET (Bearer or ?secret=)
+ * Auth: CRON_SECRET (Authorization: Bearer header only)
  *
  * Usage:
- *   curl "https://www.goalradar.org/api/debug/worldcup-health?secret=$CRON_SECRET"
+ *   curl -H "Authorization: Bearer $CRON_SECRET" "https://www.goalradar.org/api/debug/worldcup-health"
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { fetchInternalProtected } from '@/lib/internal-fetch';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 60;
@@ -36,7 +37,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 // ---------------------------------------------------------------------------
@@ -64,10 +65,7 @@ async function callSubsystem(
 ): Promise<SubsystemResult> {
   const t0 = Date.now();
   try {
-    const res = await fetch(`${baseUrl}${path}?secret=${encodeURIComponent(secret)}`, {
-      headers: { 'Cache-Control': 'no-store' },
-      signal: AbortSignal.timeout(25_000),
-    });
+    const res = await fetchInternalProtected(baseUrl, path, secret, { timeoutMs: 25_000 });
 
     const durationMs = Date.now() - t0;
 

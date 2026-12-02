@@ -18,10 +18,11 @@
  * Access control: same DEBUG_TOKEN guard as /api/debug/providers.
  *
  * Example:
- *   GET /api/debug/provider-health?token=my-secret-token
+ *   GET /api/debug/provider-health  (Authorization: Bearer <DEBUG_TOKEN>)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { bearerToken } from '@/lib/endpoint-auth';
 import { FootballDataProvider }       from '@/lib/providers/football-data';
 import { ApiFootballProvider }        from '@/lib/providers/api-football';
 
@@ -37,7 +38,7 @@ function checkAuth(req: NextRequest): NextResponse | null {
   if (!isProd) return null; // dev — skip auth
 
   const debugToken = process.env.DEBUG_TOKEN;
-  const provided   = req.nextUrl.searchParams.get('token');
+  const provided   = bearerToken(req.headers.get('authorization'));
 
   if (!debugToken) {
     return NextResponse.json(
@@ -47,7 +48,7 @@ function checkAuth(req: NextRequest): NextResponse | null {
   }
   if (provided !== debugToken) {
     return NextResponse.json(
-      { error: 'Unauthorized — invalid or missing ?token= param' },
+      { error: 'Unauthorized — missing or invalid Authorization: Bearer token' },
       { status: 401 },
     );
   }

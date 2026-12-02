@@ -22,6 +22,7 @@ jest.mock('@/lib/providers/manager', () => ({
 jest.mock('@/lib/rate-safe', () => ({
   isRateSafeModeActive: jest.fn(() => false),
   logRateSafeSkip: jest.fn(),
+  getEndpointBlock: jest.fn(() => null), // Batch 1 endpoint isolation (no block)
 }));
 
 import { refreshEndpoint } from '@/lib/refresh';
@@ -123,8 +124,10 @@ describe('8. existing read fallback MAIN -> DR (readKVOnly, unchanged)', () => {
     process.env.KV_REST_API_URL   = 'http://test';
     process.env.KV_REST_API_TOKEN = 'test';
     jest.resetModules();
+    /* eslint-disable @typescript-eslint/no-require-imports -- jest.resetModules() needs fresh requires */
     const { readKVOnly } = require('@/lib/kv-cache');
     const { kv: freshKv } = require('@vercel/kv');
+    /* eslint-enable @typescript-eslint/no-require-imports */
     (freshKv.get as jest.Mock).mockReset()
       .mockResolvedValueOnce(null)                                             // MAIN miss
       .mockResolvedValueOnce({ data: validPayload, fetchedAt: 1, freshUntil: 0 }); // DR hit

@@ -143,6 +143,8 @@ export default function AdSlot({
         aria-label={label}
         role="complementary"
       >
+        {/* Batch 5: visible advertising disclosure. */}
+        <p className="mb-1 text-[10px] uppercase tracking-wider text-gr-subtle">{label}</p>
         <AdSlotClient
           publisherId={ADSENSE_ID}
           slotId={slotId}

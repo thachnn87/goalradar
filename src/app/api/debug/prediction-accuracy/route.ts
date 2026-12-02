@@ -15,7 +15,7 @@
  * Views: ?window=24h | 7d | 30d (default: 7d)
  *
  * Read-only except confidence-history archive writes triggered by calibration.
- * Auth: CRON_SECRET (Bearer or ?secret=)
+ * Auth: CRON_SECRET (Authorization: Bearer header only)
  */
 
 import { NextRequest, NextResponse }           from 'next/server';
@@ -44,7 +44,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 const WINDOWS: Record<string, number> = {

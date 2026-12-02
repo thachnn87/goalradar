@@ -29,6 +29,9 @@ export interface CronRunRecord {
   durationMs:    number;
   status:        CronRunStatus;
   triggerSource: CronTriggerSource;
+  // ORCH-001 (additive, optional): outcome derived from task results + run id.
+  outcome?:      'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
+  runId?:        string;
 }
 
 const RECORD_TTL_SEC = 10 * 24 * 3_600; // 864 000 s — 10 days
@@ -54,6 +57,7 @@ export async function recordCronRun(
   durationMs:    number,
   status:        CronRunStatus,
   triggerSource: CronTriggerSource,
+  detail?:       Pick<CronRunRecord, 'outcome' | 'runId'>,
 ): Promise<void> {
   const record: CronRunRecord = {
     job,
@@ -61,6 +65,8 @@ export async function recordCronRun(
     durationMs,
     status,
     triggerSource,
+    ...(detail?.outcome ? { outcome: detail.outcome } : {}),
+    ...(detail?.runId   ? { runId:   detail.runId }   : {}),
   };
   try {
     await kv.set(`goalradar:cron:${job}:last-run`, record, { ex: RECORD_TTL_SEC });

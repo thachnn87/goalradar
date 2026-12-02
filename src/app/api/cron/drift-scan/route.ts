@@ -13,7 +13,7 @@
  *   [DriftScan] SUMMARY total=<n> green=<n> yellow=<n> red=<n>
  *   [DriftScan] ALERT red=<n> — score drift detected, manual repair required
  *
- * Auth: CRON_SECRET (Bearer or ?secret=) or NODE_ENV=development
+ * Auth: CRON_SECRET (Authorization: Bearer header only) or NODE_ENV=development
  *
  * Wire in Vercel dashboard or external scheduler:
  *   Path:     /api/cron/drift-scan
@@ -26,6 +26,8 @@ import { readAuthorityCache }                from '@/lib/authority-cache';
 import type { CanonicalMatch }               from '@/lib/canonical-match';
 import type { MatchSnapshot }                from '@/lib/match-snapshot';
 import { recordCronRun, detectTriggerSource } from '@/lib/cron-recorder';
+import { cronEnvironmentGate } from '@/lib/env-guard';
+import { isAuthorizedFor } from '@/lib/endpoint-auth';
 
 export const dynamic     = 'force-dynamic';
 export const maxDuration = 60;
@@ -40,7 +42,8 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  // Query-string secrets only under the CRON_ALLOW_QUERY_SECRET opt-in (ADR-011).
+  return isAuthorizedFor(req, 'cron');
 }
 
 // ---------------------------------------------------------------------------
@@ -148,6 +151,16 @@ function detectDrift(
 export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Batch 6: Preview isolation — no scheduled work on a Preview deployment unless
+  // explicitly enabled, and never against a KV database not marked "preview".
+  const envGate = await cronEnvironmentGate();
+  if (!envGate.ok) {
+    return NextResponse.json(
+      { job: 'drift-scan', outcome: 'SKIPPED', reason: envGate.reason, timestamp: new Date().toISOString() },
+      { status: 200, headers: { 'x-goalradar-outcome': 'SKIPPED' } },
+    );
   }
 
   const _start        = Date.now();

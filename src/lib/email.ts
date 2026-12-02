@@ -5,11 +5,12 @@
  *
  * Required env vars:
  *   RESEND_API_KEY        — from resend.com dashboard
- *   NEXT_PUBLIC_SITE_URL  — https://goalradar.org  (no trailing slash)
+ *   NEXT_PUBLIC_SITE_URL  — https://www.goalradar.org  (no trailing slash)
  *   NEWSLETTER_FROM_EMAIL — e.g. newsletter@goalradar.org (verified domain)
  */
 
 import { Resend } from 'resend';
+import { SITE_ORIGIN } from '@/lib/site';
 
 // Lazy — instantiated on first use so build-time missing env vars don't crash.
 let _resend: Resend | null = null;
@@ -22,7 +23,7 @@ function getResend(): Resend {
   return _resend;
 }
 
-const SITE_URL   = process.env.NEXT_PUBLIC_SITE_URL  ?? 'https://goalradar.org';
+const SITE_URL   = process.env.NEXT_PUBLIC_SITE_URL  ?? SITE_ORIGIN;
 const FROM_EMAIL = process.env.NEWSLETTER_FROM_EMAIL ?? 'newsletter@goalradar.org';
 const FROM_NAME  = 'GoalRadar';
 

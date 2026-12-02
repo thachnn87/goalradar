@@ -32,10 +32,13 @@ import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
 import AdSlot from '@/components/AdSlot';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
+import { frozenMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN } from '@/lib/site';
 
 export const revalidate = 86400; // DATA-9: raised from 900 — predictions content is static, no live data
 
-const BASE_URL    = 'https://goalradar.org';
+const BASE_URL    = SITE_ORIGIN;
 const CANONICAL   = `${BASE_URL}/world-cup-2026-predictions`;
 const MAX_UPCOMING = 18; // prediction cards shown above the fold + scroll
 const MAX_RECENT   = 6;  // recent finished matches shown at bottom
@@ -45,7 +48,7 @@ const MAX_RECENT   = 6;  // recent finished matches shown at bottom
 // ---------------------------------------------------------------------------
 
 export const metadata: Metadata = {
-  title:       'World Cup 2026 Match Predictions — Score, Win Probability & H2H | GoalRadar',
+  title: 'World Cup 2026 Match Predictions — Score, Win Probability & H2H',
   description: 'Predict the score for every FIFA World Cup 2026 match. Win probability, head-to-head stats, form guides and AI-assisted score predictions for all 104 matches.',
   alternates:  { canonical: CANONICAL },
   openGraph: {
@@ -302,7 +305,8 @@ export default async function WC2026PredictionsPage() {
     // correct state; split into upcoming and finished here rather than reading two
     // separate window-limited feeds.
     const today = new Date().toISOString().split('T')[0];
-    const { matches } = await getWCAuthorityMatchesCached();
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    const { matches } = WC_2026_HISTORICAL_AVAILABLE ? { matches: frozenMatches() } : await getWCAuthorityMatchesCached();
 
     upcoming = matches
       .filter((m) => {

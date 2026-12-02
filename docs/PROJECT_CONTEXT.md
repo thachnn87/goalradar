@@ -2,8 +2,8 @@
 
 Status: Current
 Owner: Project maintainer
-Last updated: 2026-06-29
-Last Reviewed: 2026-06-29
+Last updated: 2026-11-25
+Last Reviewed: 2026-11-25
 Update Trigger: Update when stable product, architecture, data, SEO, revenue, or project-state knowledge changes. Do not use this file for live sprint state, temporary TODOs, or last-session handoff notes.
 Authority: Canonical stable project context.
 
@@ -24,22 +24,19 @@ The site is built as a public consumer product, not an internal dashboard. Admin
 
 ## 2. Business Goal
 
+Positioning (ADR-010, 2026-11-25): **GoalRadar — "The Football Companion". Your daily destination for football.** A year-round football platform; the completed FIFA World Cup 2026 is a historical archive (frozen `WC-2026@v1`).
+
 Primary goal:
 
-- Capture organic search traffic around FIFA World Cup 2026 and live football intent.
+- Capture sustainable, year-round organic search traffic and returning visitors for live scores, fixtures, results and league tables of the Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the UEFA Champions League.
 
 Secondary goals:
 
-- Monetize traffic through AdSense, affiliate offers, newsletter growth, and push notification re-engagement.
-- Build topical authority around World Cup 2026 with highly crawlable, internally linked, structured, evergreen and live-updating pages.
-- Keep match, fixture, result, standings, and bracket data available despite provider rate limits or outages.
+- Monetize traffic through AdSense, affiliate offers, newsletter growth, and push notification re-engagement without degrading trust or Core Web Vitals.
+- Preserve the SEO value of the World Cup 2026 archive.
+- Keep match, fixture, result, standings data available and honestly labelled despite provider rate limits or outages.
 
-Near-term business focus:
-
-- World Cup 2026 growth.
-- Search Console readiness.
-- AdSense compliance and ad inventory readiness.
-- High-reliability match data before and during tournament traffic spikes.
+Product, IA, design system and data display rules: `docs/product/` (start with `PRODUCT_STRATEGY.md`).
 
 ## 3. Current Architecture
 

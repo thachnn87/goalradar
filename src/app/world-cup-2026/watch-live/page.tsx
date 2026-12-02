@@ -6,6 +6,7 @@ import { getWCAuthorityMatchesCached } from '@/lib/api';
 import { classifyMatchState } from '@/lib/match-classify';
 // WC-LIVE-SSOT: single source of truth for live WC match state
 import { getCurrentLiveMatches } from '@/lib/wc-live-ssot';
+import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import type { Match } from '@/lib/types';
 import { matchPath } from '@/lib/url';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -14,17 +15,19 @@ import AffiliateBlock from '@/components/AffiliateBlock';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
+import { frozenMatches } from '@/lib/wc-frozen-view';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 // Refresh every 60 s so live fixtures stay accurate
-export const revalidate = 60;
+export const revalidate = 3600; // DEP-0.2B: WC-2026 archived — hourly: page prints the current date (was 60)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/watch-live`;
 const TITLE    = 'Watch World Cup 2026 Live – Streams, TV Channels & Today\'s Matches';
 const DESC     = 'Watch FIFA World Cup 2026 live online and on TV. Find today\'s matches, kick-off times and official broadcasters in the USA, UK, Canada, Australia, Thailand, Vietnam, Indonesia and China.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'article', url: PAGE_URL },
@@ -239,9 +242,12 @@ function FixtureRow({ match }: { match: Match }) {
 export default async function WatchLivePage() {
   // Fetch live + upcoming WC matches in parallel.
   // Both are prewarmed by /api/cron/prewarm-worldcup → KV hit, no API call.
+  // DEP-0.2B: WC-2026 is archived (frozen WC-2026@v1) — no match can be live, so the
+  // live feed (which calls the provider when its 30 s KV key has expired) is not read.
   const [liveRes, authorityRes] = await Promise.allSettled([
-    getCurrentLiveMatches(),
-    getWCAuthorityMatchesCached(),
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve([] as Match[]) : getCurrentLiveMatches(),
+    // Batch 4: archived → frozen WC-2026@v1 record only (no authority/KV read, no telemetry writes).
+    WC_2026_HISTORICAL_AVAILABLE ? Promise.resolve({ matches: frozenMatches() }) : getWCAuthorityMatchesCached(),
   ]);
 
   const liveMatches: Match[] =
@@ -398,7 +404,7 @@ export default async function WatchLivePage() {
               {upcoming.map((m) => <FixtureRow key={m.id} match={m} />)}
             </div>
             <Link
-              href="/schedule?competition=WC"
+              href="/world-cup-2026-schedule"
               className="text-xs text-yellow-500 hover:text-yellow-300 transition-colors"
             >
               View full World Cup schedule →
@@ -473,12 +479,12 @@ export default async function WatchLivePage() {
 
         <H3>🇮🇩 Indonesia</H3>
         <P>
-          Indonesian fans can watch World Cup 2026 on RCTI and SCTV, both free-to-air networks with nationwide coverage. For premium online streaming, Mola TV is Indonesia's leading sports streaming platform and has previously held rights to major international football, including European competitions. Check Mola TV and official Indonesian broadcaster announcements for confirmed World Cup rights ahead of the tournament.
+          Indonesian fans can watch World Cup 2026 on RCTI and SCTV, both free-to-air networks with nationwide coverage. For premium online streaming, Mola TV is Indonesia&apos;s leading sports streaming platform and has previously held rights to major international football, including European competitions. Check Mola TV and official Indonesian broadcaster announcements for confirmed World Cup rights ahead of the tournament.
         </P>
 
         <H3>🇨🇳 China</H3>
         <P>
-          In China, CCTV-5 (China Central Television Sports) is the primary broadcaster for major international football tournaments including the FIFA World Cup. Online streaming rights have previously been held by Migu Video (China Mobile's streaming platform), iQiyi, and Youku. These platforms offer mobile and web streaming with Chinese commentary. Confirm the latest rights agreements closer to the tournament start date.
+          In China, CCTV-5 (China Central Television Sports) is the primary broadcaster for major international football tournaments including the FIFA World Cup. Online streaming rights have previously been held by Migu Video (China Mobile&apos;s streaming platform), iQiyi, and Youku. These platforms offer mobile and web streaming with Chinese commentary. Confirm the latest rights agreements closer to the tournament start date.
         </P>
 
         {/* ── Legal note ───────────────────────────────────────────────────── */}

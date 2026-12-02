@@ -1,3 +1,4 @@
+import { SITE_ORIGIN } from '@/lib/site';
 /**
  * Sitemap index handler — reachable at /sitemap.xml via a rewrite in next.config.ts.
  *
@@ -19,7 +20,7 @@
  * Cache: CDN caches for 1 hour (matches sitemap.ts revalidate = 3600).
  */
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // Keep in sync with the ids returned by generateSitemaps() in src/app/sitemap.ts
 const SITEMAP_IDS = [0, 1, 2, 3, 4, 5];

@@ -48,13 +48,13 @@ import { kv }   from '@vercel/kv';
 import { recordDataSource, getDataSourceStats } from './data-source-tracker';
 import { recordSnapshotFetch }                  from './match-perf-tracker';
 import { getStaticGroupMatches } from '@/data/worldcup/loader';
-import { readKVLiveMatches } from './live-cache';
-import { AF_ENRICHMENT_ENABLED, enrichMatchWithAFEvents }   from './af-id-map';
-import { ESPN_ENRICHMENT_ENABLED, enrichMatchWithEspnEvents } from './espn-id-map';
+import { readKVLiveMatches, getCachedLiveMatches } from './live-cache';
+import { LEAGUES } from './leagues';
+import { NotFoundError } from './errors';
 
 import {
-  getMatchDetail,
-  // PERF-7A: use *Cached variants — read KV only, never trigger provider calls
+  // PERF-7A / Batch 1: *Cached variants only — read KV, never call a provider
+  getTodayMatchesCachedWithMeta,
   getHeadToHeadCached,
   getUpcomingMatchesCached,
   getRecentMatchesCached,
@@ -481,18 +481,51 @@ async function buildDetailFromAuthority(matchId: string): Promise<MatchDetail | 
   };
 }
 
+/**
+ * Batch 1 (ADR-012): match detail from the KV list feeds written by the
+ * orchestrator (live → today → league recent → league upcoming), so a page
+ * never needs a provider call. Feed records carry score/status/teams but no
+ * events: goals, bookings, substitutions, lineups and referees stay empty and
+ * the page shows only what exists. Returns null when the id is in no feed.
+ */
+async function buildDetailFromFeeds(matchId: string): Promise<MatchDetail | null> {
+  const id = Number(matchId);
+  if (!Number.isFinite(id)) return null;
+  const none: Match[] = [];
+  const [live, today, ...leagueLists] = await Promise.all([
+    getCachedLiveMatches().then((r) => r.matches).catch(() => none),
+    getTodayMatchesCachedWithMeta().then((r) => r.matches).catch(() => none),
+    ...LEAGUES.flatMap((l) => [
+      getRecentMatchesCached(l.code).then((r) => r.matches).catch(() => none),
+      getUpcomingMatchesCached(l.code).then((r) => r.matches).catch(() => none),
+    ]),
+  ]);
+  const found = [live, today, ...leagueLists].flat().find((m) => m.id === id);
+  if (!found) return null;
+  return {
+    ...found,
+    goals: [],
+    bookings: [],
+    substitutions: [],
+    lineups: null,
+    venue: (found as Partial<MatchDetail>).venue ?? null,
+    referees: [],
+  };
+}
+
 async function buildSnapshot(matchId: string): Promise<MatchSnapshot> {
   const t0 = Date.now();
 
-  // ── 1. Match detail: KV first, provider fallback, authority:v1 last ─────────
+  // ── 1. Match detail: KV detail, then KV feeds, then authority:v1 ───────────
+  // Batch 1: no provider call here — this runs inside page renders.
   let match: MatchDetail | null = await readMatchDetailFromKV(matchId);
   let detailSource: 'kv' | 'provider' | 'authority' = 'kv';
 
   if (!match) {
-    console.log(`[Snapshot] kv-detail-miss match:${matchId} — calling provider`);
-    detailSource = 'provider';
+    console.log(`[Snapshot] kv-detail-miss match:${matchId} — building from KV feeds`);
     try {
-      match = await getMatchDetail(matchId); // withCache → withKVCache → provider
+      match = await buildDetailFromFeeds(matchId);
+      if (!match) throw new NotFoundError();
       // Guard: FD API returns null homeTeam/awayTeam for upcoming knockout TBD
       // fixtures. Normalise to empty-string team objects so rendering never
       // crashes on null.name — the authority path below will overlay real labels.
@@ -520,45 +553,10 @@ async function buildSnapshot(matchId: string): Promise<MatchSnapshot> {
     }
   }
 
-  // DATA-11B / DATA-13: Enrich FINISHED WC matches with event data
-  // (goals, bookings, substitutions) which football-data.org free tier omits.
-  // Guard: FINISHED + WC competition + no goals already present.
-  // Provider order: api-football first (DATA-11B), ESPN fallback (DATA-13).
-  // Best-effort: any failure returns unenriched match; snapshot still writes.
-  const needsEnrichment =
-    match.status === 'FINISHED' &&
-    match.competition?.code === 'WC' &&
-    (match.goals?.length ?? 0) === 0;
-
-  // DATA-18WC.7B: save FD canonical score before enrichment can overwrite it
-  const fdScore = match.score
-    ? { ...match.score, fullTime: { ...match.score.fullTime }, halfTime: match.score.halfTime ? { ...match.score.halfTime } : match.score.halfTime }
-    : match.score;
-
-  if (needsEnrichment && AF_ENRICHMENT_ENABLED) {
-    match = await enrichMatchWithAFEvents(match);
-  }
-
-  // ESPN enrichment: runs when AF enrichment is disabled or produced no events.
-  if (needsEnrichment && ESPN_ENRICHMENT_ENABLED && (match.goals?.length ?? 0) === 0) {
-    match = await enrichMatchWithEspnEvents(match);
-  }
-
-  // DATA-18WC.7B: restore FD canonical score if enrichment overwrote it.
-  // Enrichment providers occasionally report wrong scores; FD is authoritative.
-  // Goals/events from enrichment are still retained for the scorers display.
-  if (
-    needsEnrichment && fdScore?.fullTime && match.score?.fullTime &&
-    (match.score.fullTime.home !== fdScore.fullTime.home ||
-     match.score.fullTime.away !== fdScore.fullTime.away)
-  ) {
-    console.warn(
-      `[Snapshot] ENRICH-SCORE-OVERRIDE match:${matchId}` +
-      ` | enriched=${match.score.fullTime.home}-${match.score.fullTime.away}` +
-      ` | restoring FD=${fdScore.fullTime.home}-${fdScore.fullTime.away}`,
-    );
-    match = { ...match, score: fdScore };
-  }
+  // Batch 4 (ADR-012): no event enrichment here. buildSnapshot runs inside page
+  // renders, and AF/ESPN enrichment calls external providers. Enriched events
+  // reach pages only through stored detail written by scheduled jobs (wc-seed
+  // enriches in the cron). Removed: DATA-11B AF / DATA-13 ESPN render-time path.
 
   // LIVE-2 / LIVE-2B: overlay score + status from live cache.
   // Condition guards on live.status (NOT match.status) so the overlay fires

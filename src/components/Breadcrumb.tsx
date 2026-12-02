@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 export interface BreadcrumbItem {
   label: string;

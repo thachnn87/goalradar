@@ -2,7 +2,8 @@
  * Fetch all FINISHED WC 2026 matches from football-data.org.
  * Used to find FD match IDs for Netherlands vs Japan and other recent matches.
  */
-const FD_KEY = 'c433a00ff0d444e6b7df081e8edafcb7';
+const FD_KEY = process.env.FOOTBALL_API_KEY ?? '';
+if (!process.env.FOOTBALL_API_KEY) { console.error('Set FOOTBALL_API_KEY in the environment.'); process.exit(1); }
 
 const res = await fetch('https://api.football-data.org/v4/competitions/WC/matches?season=2026&status=FINISHED', {
   headers: { 'X-Auth-Token': FD_KEY },

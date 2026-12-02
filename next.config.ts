@@ -1,6 +1,12 @@
 import type { NextConfig } from 'next';
+import { applyPreviewIsolation, verifyPreviewMarker } from './src/lib/preview-isolation';
 
-const nextConfig: NextConfig = {
+// B6.3: a Preview build (and its prerender workers, which inherit this
+// process environment) must never reach production KV, secrets or provider
+// keys. No-op outside VERCEL_ENV=preview.
+applyPreviewIsolation(process.env);
+
+export const nextConfig: NextConfig = {
   async redirects() {
     return [
       // ── World Cup 2026 canonical redirects ───────────────────────────────
@@ -116,6 +122,23 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
 
+      // ── PRODUCT-002 route migration (docs/product/INFORMATION_ARCHITECTURE.md) ──
+      // /schedule was replaced by /fixtures. Query strings (?competition=…)
+      // are forwarded automatically; /fixtures sends competition=WC on to the
+      // World Cup archive schedule in one further hop. The WC variant is
+      // matched first so /schedule?competition=WC stays a single hop.
+      {
+        source: '/schedule',
+        has: [{ type: 'query', key: 'competition', value: '(WC|wc|Wc|wC)' }],
+        destination: '/world-cup-2026-schedule',
+        permanent: true,
+      },
+      {
+        source: '/schedule',
+        destination: '/fixtures',
+        permanent: true,
+      },
+
       // ── Schedule aliases ─────────────────────────────────────────────────
       {
         source: '/wc2026-schedule',
@@ -192,9 +215,15 @@ const nextConfig: NextConfig = {
         value: 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
       },
     ];
+    // Batch 6: a Preview deployment is never indexable, independent of the
+    // platform default (VERCEL_ENV is set by Vercel at build time).
+    const previewNoindex = process.env.VERCEL_ENV === 'preview'
+      ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]
+      : [];
     return [
       { source: '/sitemap.xml',       headers: sitemapCache },
       { source: '/sitemap/:id*.xml',  headers: sitemapCache },
+      ...previewNoindex,
     ];
   },
 
@@ -217,4 +246,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// 2026-12-02: on a Preview build with a preview database, confirm the
+// goalradar:env = "preview" marker before prerendering touches KV; otherwise
+// the build runs with KV off. Resolved before any build worker starts.
+export default async function config(): Promise<NextConfig> {
+  const marker = await verifyPreviewMarker(process.env);
+  if (marker !== 'not-applicable') console.log('[PreviewIsolation] build KV marker: ' + marker);
+  return nextConfig;
+}

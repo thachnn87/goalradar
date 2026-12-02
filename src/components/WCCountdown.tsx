@@ -217,7 +217,7 @@ export default function WCCountdown({
             🏆 World Cup Hub
           </Link>
           <Link
-            href="/schedule?competition=WC"
+            href="/world-cup-2026-schedule"
             className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors border border-gray-700"
           >
             📅 WC Fixtures

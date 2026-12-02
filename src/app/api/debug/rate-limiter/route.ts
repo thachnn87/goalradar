@@ -23,11 +23,12 @@
  *   generatedAt: string,
  * }
  *
- * Auth: requires ?token=<DEBUG_TOKEN> in production.
+ * Auth: requires `Authorization: Bearer <DEBUG_TOKEN>` in production.
  *       Unrestricted in development.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { bearerToken } from '@/lib/endpoint-auth';
 import { footballDataLimiter }       from '@/lib/rate-limiter';
 import { providerManager }           from '@/lib/providers/manager';
 
@@ -38,7 +39,7 @@ const isProd = process.env.NODE_ENV === 'production';
 function checkAuth(req: NextRequest): NextResponse | null {
   if (!isProd) return null;
   const debugToken = process.env.DEBUG_TOKEN;
-  const provided   = req.nextUrl.searchParams.get('token');
+  const provided   = bearerToken(req.headers.get('authorization'));
   if (!debugToken) {
     return NextResponse.json(
       { error: 'DEBUG_TOKEN env var not set — endpoint disabled in production' },
@@ -47,7 +48,7 @@ function checkAuth(req: NextRequest): NextResponse | null {
   }
   if (provided !== debugToken) {
     return NextResponse.json(
-      { error: 'Unauthorized — invalid or missing ?token= param' },
+      { error: 'Unauthorized — missing or invalid Authorization: Bearer token' },
       { status: 401 },
     );
   }

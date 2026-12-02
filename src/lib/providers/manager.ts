@@ -30,7 +30,7 @@
 
 import { FootballDataProvider } from './football-data';
 import { ApiFootballProvider }  from './api-football';
-import { ApiUnavailableError }  from '@/lib/errors';
+import { ApiUnavailableError, SeasonUnverifiedError }  from '@/lib/errors';
 import type {
   MatchProvider,
   ProviderName,
@@ -63,9 +63,12 @@ const AF_KEY_CONFIGURED = typeof process.env.API_FOOTBALL_KEY === 'string' &&
  * Set ENABLE_API_FOOTBALL=false to reduce operational complexity and keep
  * api-football as an emergency-only provider.
  *
- * Default: "true" (enabled) — omitting the variable keeps existing behaviour.
+ * Batch 1 (ADR-012): default OFF — football-data.org is the only active
+ * provider for the MVP. api-football is queried with football-data ids for
+ * team/match lookups (different id namespaces → wrong records possible) and
+ * its league seasons are unverified. Opt in with ENABLE_API_FOOTBALL=true.
  */
-const API_FOOTBALL_ENABLED = process.env.ENABLE_API_FOOTBALL !== 'false';
+const API_FOOTBALL_ENABLED = process.env.ENABLE_API_FOOTBALL === 'true';
 
 // Startup log — emitted once when the module is first imported.
 console.log(formatLog(
@@ -74,7 +77,7 @@ console.log(formatLog(
 console.log(formatLog(
   `[PROVIDER] api-football: ${
     !API_FOOTBALL_ENABLED
-      ? 'DISABLED — ENABLE_API_FOOTBALL=false (emergency-only)'
+      ? 'disabled (opt-in: ENABLE_API_FOOTBALL=true)'
       : AF_KEY_CONFIGURED
         ? 'enabled (API_FOOTBALL_KEY set)'
         : 'disabled — API_FOOTBALL_KEY not set (failover unavailable)'
@@ -181,6 +184,7 @@ async function withFailover<T>(
 ): Promise<T> {
   // ── FORCE_PROVIDER override ───────────────────────────────────────────────
   if (FORCE_PROVIDER === 'api-football') {
+    if (!AF_KEY_CONFIGURED) throw new ApiUnavailableError('not_configured');
     stats['api-football'].requestCount++;
     console.log(formatLog(`[PROVIDER_CALL] provider=api-football | endpoint=${endpoint} | forced`));
     recordDataSource('api-football');
@@ -192,6 +196,15 @@ async function withFailover<T>(
       recordError('api-football', err);
       throw err;
     }
+  }
+
+  // ── 0. Fail closed when the primary key is missing (Batch 0) ────────────
+  // Previously the primary was called even without FOOTBALL_API_KEY, sending
+  // unauthenticated requests (e.g. during keyless builds/previews). No network
+  // call and no failover: callers fall back to KV / last-known data.
+  if (!FD_KEY_CONFIGURED) {
+    console.warn(formatLog(`[PROVIDER] football-data not configured — request skipped | endpoint=${endpoint}`));
+    throw new ApiUnavailableError('not_configured');
   }
 
   // ── 1. Try primary ────────────────────────────────────────────────────────
@@ -219,10 +232,10 @@ async function withFailover<T>(
     }
 
     // ── 2. Check feature flag before attempting failover ─────────────────
-    if (!API_FOOTBALL_ENABLED) {
+    if (!API_FOOTBALL_ENABLED || !AF_KEY_CONFIGURED) {
       const reason = primaryErr.reason ?? 'unknown';
       console.warn(formatLog(
-        `[PROVIDER] api-football disabled (ENABLE_API_FOOTBALL=false)` +
+        `[PROVIDER] api-football ${API_FOOTBALL_ENABLED ? 'not configured' : 'disabled (ENABLE_API_FOOTBALL=false)'}` +
         ` | skipping failover | reason=${reason} | endpoint=${endpoint}` +
         ` | KV disaster-recovery key is next fallback`,
       ));
@@ -259,6 +272,17 @@ async function withFailover<T>(
         `[FAILOVER] api-football also failed | endpoint: ${endpoint} | err: ${secondaryErr instanceof Error ? secondaryErr.message : String(secondaryErr)}`,
       ));
 
+      // DEP-0 A3: the secondary refused because it cannot prove it would query
+      // the current season. That is "no fallback available", not a new failure:
+      // surface the PRIMARY error so callers classify the real cause (timeout,
+      // 429, 5xx …) and keep their existing cached data.
+      if (secondaryErr instanceof SeasonUnverifiedError) {
+        console.warn(formatLog(
+          `[FAILOVER] api-football season not verified — fallback skipped, keeping primary error | endpoint: ${endpoint}`,
+        ));
+        throw primaryErr;
+      }
+
       // Both providers failed — throw the secondary error as the final result.
       throw secondaryErr;
     }
@@ -289,11 +313,11 @@ export const providerManager = {
     );
   },
 
-  getResults(competition: string) {
+  getResults(competition: string, window?: { dateFrom: string; dateTo: string }) {
     return withFailover(
       `getResults(${competition})`,
-      () => PRIMARY.getResults(competition),
-      () => SECONDARY.getResults(competition),
+      () => PRIMARY.getResults(competition, window),
+      () => SECONDARY.getResults(competition, window),
     );
   },
 
@@ -321,11 +345,11 @@ export const providerManager = {
     );
   },
 
-  getTodayMatches() {
+  getTodayMatches(date?: string) {
     return withFailover(
       'getTodayMatches()',
-      () => PRIMARY.getTodayMatches(),
-      () => SECONDARY.getTodayMatches(),
+      () => PRIMARY.getTodayMatches(date),
+      () => SECONDARY.getTodayMatches(date),
     );
   },
 

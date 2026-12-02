@@ -16,14 +16,15 @@ import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import { matchPath } from '@/lib/url';
+import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 900; // 15 min — matches other knockout pages
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 900)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const CANONICAL = `${BASE_URL}/world-cup-2026-bracket`;
 
 export const metadata: Metadata = {
-  title: 'World Cup 2026 Bracket — Knockout Stage, Semi-Finals & Final | GoalRadar',
+  title: 'World Cup 2026 Bracket — Knockout Stage, Semi-Finals & Final',
   description:
     'Full FIFA World Cup 2026 bracket and knockout stage draw. Round of 32, Round of 16, Quarter-Finals, Semi-Finals and Final at MetLife Stadium on 19 July 2026.',
   alternates: { canonical: CANONICAL },

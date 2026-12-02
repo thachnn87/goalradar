@@ -33,7 +33,9 @@ Current state:
 
 Readiness gaps:
 
-- Confirm production publisher ID and ad unit slot IDs.
+- Batch 5 (2026-11-26): AdSense now loads only after advertising consent (ADR-013); live slots carry a visible "Advertisement" label; `ads.txt` still holds a placeholder.
+- Serving ads in the EEA/UK/CH requires a Google-certified CMP — owner decision.
+- Confirm production publisher ID and ad unit slot IDs (named slots must map to numeric unit ids).
 - Confirm all ad placements comply with content, layout, and policy requirements.
 - Validate no accidental ad rendering on utility, admin, debug, or low-value pages.
 

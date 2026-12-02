@@ -10,12 +10,15 @@
  */
 
 import Link from 'next/link';
-import { frozenMatchById } from '@/lib/wc-frozen-view';
+import { frozenMatchById, frozenMatchDetail, frozenTeamHref } from '@/lib/wc-frozen-view';
 import Breadcrumb from '@/components/Breadcrumb';
+import Section from '@/components/ui/Section';
+import MatchHeader from '@/components/match/MatchHeader';
 import { matchPath } from '@/lib/url';
 import type { Metadata } from 'next';
+import { SITE_ORIGIN } from '@/lib/site';
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 const STAGE_LABEL: Record<string, string> = {
   GROUP_STAGE: 'Group Stage',
@@ -49,105 +52,89 @@ export function frozenMatchMetadata(id: number): Metadata {
 
 export default function FrozenMatchDetail({ id }: { id: number }) {
   const m = frozenMatchById(id)!; // caller guarantees presence via isFrozenMatch
+  const detail = frozenMatchDetail(id)!;
   const stage = STAGE_LABEL[m.stage] ?? m.stage;
-
+  const context = stage + (m.group ? ` · Group ${m.group}` : '');
   const hs = m.homeScore, as = m.awayScore;
-  const homeWon = m.winner === m.home.idTeam;
-  const awayWon = m.winner === m.away.idTeam;
   const pens = m.homePenalty != null && m.awayPenalty != null
     ? ` (pens ${m.homePenalty}–${m.awayPenalty})` : '';
+  const winner = m.winner === m.home.idTeam ? m.home.name : m.winner === m.away.idTeam ? m.away.name : null;
   const kickoff = new Date(m.dateUtc).toLocaleDateString('en-GB', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     hour: '2-digit', minute: '2-digit', timeZone: 'UTC',
   });
+  const teamUrl = (idTeam: string) => {
+    const href = frozenTeamHref(Number(idTeam));
+    return href ? { url: `${BASE_URL}${href}` } : {};
+  };
 
+  // Batch 4: eventStatus must be a schema.org EventStatusType (EventCompleted is
+  // not one); a finished event keeps EventScheduled. BreadcrumbList comes from the
+  // shared <Breadcrumb> component only (the manual copy here was a duplicate).
   const jsonLdEvent = {
     '@context': 'https://schema.org',
     '@type': 'SportsEvent',
     name: `${m.home.name} vs ${m.away.name}`,
     sport: 'Association football',
     startDate: m.dateUtc,
-    eventStatus: 'https://schema.org/EventCompleted',
+    eventStatus: 'https://schema.org/EventScheduled',
+    url: `${BASE_URL}${matchPath(Number(m.idMatch), m.home.name, m.away.name)}`,
     location: m.venue ? {
       '@type': 'Place', name: m.venue.name,
       address: { '@type': 'PostalAddress', addressLocality: m.venue.city, addressCountry: m.venue.country },
     } : undefined,
-    homeTeam: { '@type': 'SportsTeam', name: m.home.name },
-    awayTeam: { '@type': 'SportsTeam', name: m.away.name },
+    homeTeam: { '@type': 'SportsTeam', name: m.home.name, ...teamUrl(m.home.idTeam) },
+    awayTeam: { '@type': 'SportsTeam', name: m.away.name, ...teamUrl(m.away.idTeam) },
     superEvent: { '@type': 'SportsEvent', name: 'FIFA World Cup 2026', url: `${BASE_URL}/world-cup-2026` },
     organizer: { '@type': 'Organization', name: 'FIFA', url: 'https://www.fifa.com' },
-  };
-  const jsonLdBreadcrumb = {
-    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
-      { '@type': 'ListItem', position: 2, name: 'World Cup 2026', item: `${BASE_URL}/world-cup-2026` },
-      { '@type': 'ListItem', position: 3, name: `${m.home.name} vs ${m.away.name}`, item: `${BASE_URL}${matchPath(Number(m.idMatch), m.home.name, m.away.name)}` },
-    ],
   };
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdEvent) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdBreadcrumb) }} />
 
-      <div className="max-w-2xl mx-auto space-y-6 pb-12">
+      <div className="mx-auto max-w-3xl space-y-6 pb-10">
         <Breadcrumb items={[
           { label: 'Home', href: '/' },
           { label: 'World Cup 2026', href: '/world-cup-2026' },
           { label: `${m.home.name} vs ${m.away.name}` },
         ]} />
 
-        <div className="bg-gradient-to-br from-gray-900 to-gray-950 border border-gray-800 rounded-2xl p-6">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <span className="text-xs font-semibold uppercase tracking-widest text-amber-400">FIFA World Cup 2026</span>
-            <span className="text-gray-700">·</span>
-            <span className="text-xs text-gray-400">{stage}{m.group ? ` · Group ${m.group}` : ''}</span>
+        {/* Shared Match Centre hero (Batch 3) fed by the frozen record; team links
+            resolve to the WC archive team pages (FIFA id namespace). */}
+        <MatchHeader
+          match={detail}
+          stale={false}
+          teamHref={(t) => frozenTeamHref(t?.id)}
+          competitionHref="/world-cup-2026"
+          contextLabel={context}
+        />
+
+        <Section id="match-info" title="Match information">
+          <div className="gr-card p-4 space-y-3">
+            <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
+              <dt className="text-gr-subtle">Competition</dt><dd className="text-gr-text">FIFA World Cup 2026</dd>
+              <dt className="text-gr-subtle">Stage</dt><dd className="text-gr-text">{stage}{m.group ? ` — Group ${m.group}` : ''}</dd>
+              <dt className="text-gr-subtle">Kick-off</dt><dd className="text-gr-text"><time dateTime={m.dateUtc}>{kickoff} UTC</time></dd>
+              {m.venue && (<><dt className="text-gr-subtle">Venue</dt><dd className="text-gr-text">{m.venue.name}, {m.venue.city} ({m.venue.country})</dd></>)}
+              <dt className="text-gr-subtle">Result</dt><dd className="text-gr-text">{m.home.name} {hs}–{as} {m.away.name}{pens}</dd>
+              {winner && (<><dt className="text-gr-subtle">Winner</dt><dd className="font-semibold text-gr-text">{winner}</dd></>)}
+            </dl>
+            <p className="text-xs text-gr-subtle">
+              Archived FIFA World Cup 2026 record. Goal scorers, cards, line-ups and statistics are not part of this record.
+            </p>
           </div>
+        </Section>
 
-          <div className="grid grid-cols-3 items-center gap-4">
-            <div className="text-center">
-              <p className={`text-lg font-bold ${homeWon ? 'text-white' : 'text-gray-300'}`}>{m.home.name}</p>
-              {homeWon && <p className="text-amber-400 text-xs mt-1 font-semibold">Winner</p>}
-            </div>
-            <div className="text-center">
-              <p className="text-4xl font-black text-white tabular-nums">{hs}<span className="text-gray-600 mx-1">–</span>{as}</p>
-              <p className="text-gray-500 text-xs mt-1">FT{pens}</p>
-            </div>
-            <div className="text-center">
-              <p className={`text-lg font-bold ${awayWon ? 'text-white' : 'text-gray-300'}`}>{m.away.name}</p>
-              {awayWon && <p className="text-amber-400 text-xs mt-1 font-semibold">Winner</p>}
-            </div>
-          </div>
-        </div>
-
-        {/* Facts */}
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800/60">
-          <Row label="Competition" value="FIFA World Cup 2026" />
-          <Row label="Stage" value={stage + (m.group ? ` — Group ${m.group}` : '')} />
-          <Row label="Kick-off (UTC)" value={kickoff} />
-          {m.venue && <Row label="Venue" value={`${m.venue.name}, ${m.venue.city} (${m.venue.country})`} />}
-          <Row label="Result" value={`${m.home.name} ${hs}–${as} ${m.away.name}${pens}`} />
-        </div>
-
-        <div className="flex flex-wrap gap-3 text-sm">
+        <nav aria-label="More from the World Cup 2026" className="flex flex-wrap gap-2 text-sm">
           {m.group && (
-            <Link href={`/world-cup-2026/group-${m.group.toLowerCase()}`} className="text-yellow-500 hover:text-yellow-300 transition-colors">Group {m.group} →</Link>
+            <Link href={`/world-cup-2026/group-${m.group.toLowerCase()}`} className="gr-focus rounded-full border border-gr-border px-3 py-1 text-gr-muted hover:border-gr-border-strong hover:text-gr-text">Group {m.group}</Link>
           )}
-          <Link href="/world-cup-2026/bracket" className="text-yellow-500 hover:text-yellow-300 transition-colors">Knockout bracket →</Link>
-          <Link href="/world-cup-2026/results" className="text-yellow-500 hover:text-yellow-300 transition-colors">All results →</Link>
-          <Link href="/world-cup-2026" className="text-yellow-500 hover:text-yellow-300 transition-colors">World Cup 2026 hub →</Link>
-        </div>
+          <Link href="/world-cup-2026/bracket" className="gr-focus rounded-full border border-gr-border px-3 py-1 text-gr-muted hover:border-gr-border-strong hover:text-gr-text">Knockout bracket</Link>
+          <Link href="/world-cup-2026/results" className="gr-focus rounded-full border border-gr-border px-3 py-1 text-gr-muted hover:border-gr-border-strong hover:text-gr-text">All results</Link>
+          <Link href="/world-cup-2026" className="gr-focus rounded-full border border-gr-border px-3 py-1 text-gr-muted hover:border-gr-border-strong hover:text-gr-text">World Cup 2026 hub</Link>
+        </nav>
       </div>
     </>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <span className="text-xs text-gray-500 uppercase tracking-wider">{label}</span>
-      <span className="text-sm text-gray-200 text-right">{value}</span>
-    </div>
   );
 }

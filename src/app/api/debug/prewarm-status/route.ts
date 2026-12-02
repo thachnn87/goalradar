@@ -8,7 +8,8 @@
  * ────
  * Accessible without auth in development (NODE_ENV=development) or when
  * DEBUG_PREWARM=true is set.  In production both are off by default, so
- * CRON_SECRET is required (same header or ?secret= query param as the
+ * CRON_SECRET is required as `Authorization: Bearer` (query-string secrets are
+ * rejected, as for the
  * prewarm route itself).
  *
  * Example response

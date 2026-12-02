@@ -9,7 +9,7 @@
  *
  * Allowed match IDs: 537351, 537391, 537397 (the 3 test subjects from DATA-18C.1)
  *
- * Auth: CRON_SECRET (Bearer or ?secret=)
+ * Auth: CRON_SECRET (Authorization: Bearer header only)
  * READ-ONLY for 'export'. One primary KV key deleted for 'rebuild-test'.
  * DR snapshot is NEVER touched.
  */
@@ -38,7 +38,7 @@ function isAuthorized(req: NextRequest): boolean {
   if (!secret) return false;
   const auth = req.headers.get('authorization');
   if (auth === `Bearer ${secret}`) return true;
-  return new URL(req.url).searchParams.get('secret') === secret;
+  return false; // query-string secrets are rejected (ADR-011)
 }
 
 // ---------------------------------------------------------------------------

@@ -20,10 +20,11 @@ import { frozenTeamSlugs } from '@/lib/wc-frozen-view';
 import FrozenTeamProfile, { resolveFrozenTeamStatus } from '@/components/FrozenTeamProfile';
 import Breadcrumb from '@/components/Breadcrumb';
 import WCPageNav from '@/components/WCPageNav';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
-export const revalidate = 3600;
+export const revalidate = 86400; // DEP-0.2B: WC-2026 archived — content is the frozen WC-2026@v1 record (was 3600)
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Static params & metadata
@@ -53,7 +54,7 @@ export async function generateMetadata({
     const st = resolveFrozenTeamStatus(slug);
     if (st.kind === 'absent') {
       return {
-        title: `${st.name} & the FIFA World Cup 2026 | GoalRadar`,
+        title: `${st.name} & the FIFA World Cup 2026`,
         description: `${st.name} did not take part in the FIFA World Cup 2026. See the 48 nations that competed.`,
         alternates: { canonical: canonicalUrl },
       };
@@ -61,7 +62,7 @@ export async function generateMetadata({
     const title = `${st.name} at World Cup 2026 — Group, Results & Knockout Run | GoalRadar`;
     const description = `${st.name}'s FIFA World Cup 2026 campaign: group, every match result, final standing and knockout run.`;
     return {
-      title, description,
+      title: pageTitle(title), description,
       alternates: { canonical: canonicalUrl },
       openGraph: { title, description, type: 'website', url: canonicalUrl },
       twitter: { card: 'summary_large_image', title, description },
@@ -72,7 +73,7 @@ export async function generateMetadata({
   const team = getWCTeam(slug);
   if (!team) return {};
   return {
-    title: 'World Cup 2026 Team | GoalRadar',
+    title: 'World Cup 2026 Team',
     description: 'FIFA World Cup 2026 team information.',
     alternates: { canonical: canonicalUrl },
   };

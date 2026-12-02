@@ -17,6 +17,7 @@
  * no API calls, deterministic).
  */
 
+import { competitionPath } from '@/lib/leagues';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -39,11 +40,12 @@ import { extractMatchId, predictPath, matchPath, teamPath } from '@/lib/url';
 import Breadcrumb from '@/components/Breadcrumb';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import type { HeadToHead, Match, MatchDetail, Team } from '@/lib/types';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 // Revalidate every hour — predictions don't need real-time updates.
 export const revalidate = 3600;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -60,7 +62,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id: slug } = await params;
   const numericId = extractMatchId(slug);
-  if (!numericId) return { title: 'Match Prediction | GoalRadar' };
+  if (!numericId) return { title: 'Match Prediction' };
 
   try {
     const { match } = await getOrBuildMatchSnapshot(numericId);
@@ -76,7 +78,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     const canonical = `${BASE_URL}${predictPath(match.id, home, away)}`;
 
     return {
-      title,
+      title: pageTitle(title),
       description,
       alternates: { canonical },
       robots: { index: true, follow: true },
@@ -84,7 +86,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       twitter:   { card: 'summary_large_image', title, description },
     };
   } catch {
-    return { title: 'Match Prediction | GoalRadar' };
+    return { title: 'Match Prediction' };
   }
 }
 
@@ -262,7 +264,7 @@ function MatchInfoStrip({ match }: { match: MatchDetail }) {
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 text-center space-y-3">
       <Link
-        href={`/competition/${match.competition?.code}`}
+        href={competitionPath(match.competition?.code)}
         className="text-xs text-gray-500 hover:text-white transition-colors uppercase tracking-wider font-medium"
       >
         {match.competition?.name}
@@ -392,7 +394,7 @@ function PredictedScoreSection({
           {conf.label}
         </p>
         <p className="text-xs text-gray-600 max-w-sm mx-auto leading-relaxed">
-          Based on each team's recent goals scored and conceded over their last five matches,
+          Based on each team&apos;s recent goals scored and conceded over their last five matches,
           blended with historical head-to-head data where available.
         </p>
       </div>
@@ -694,7 +696,7 @@ function H2HSection({
               })}
             </div>
             <p className="text-[10px] text-gray-700 mt-2 text-center">
-              W/D/L shown from {homeName}'s perspective
+              W/D/L shown from {homeName}&apos;s perspective
             </p>
           </div>
         )}
@@ -830,7 +832,7 @@ function InternalLinks({ match }: { match: MatchDetail }) {
       icon:  '✈️',
     },
     ...(match.competition?.code
-      ? [{ href: `/competition/${match.competition.code}`, label: match.competition.name, icon: '🏆' }]
+      ? [{ href: competitionPath(match.competition.code), label: match.competition.name, icon: '🏆' }]
       : []),
     ...(isWC
       ? [
@@ -844,7 +846,7 @@ function InternalLinks({ match }: { match: MatchDetail }) {
         ]
       : [
           { href: '/standings', label: 'All Standings', icon: '📊' },
-          { href: '/schedule',  label: 'Schedule',      icon: '📅' },
+          { href: '/fixtures',  label: 'Schedule',      icon: '📅' },
           { href: '/live',      label: 'Live Scores',   icon: '🔴' },
         ]),
   ];
@@ -937,7 +939,7 @@ export default async function PredictionPage({ params }: Params) {
         { label: 'Home', href: '/' },
         {
           label: match.competition?.name ?? 'Football',
-          href:  match.competition?.code ? `/competition/${match.competition.code}` : '/standings',
+          href:  match.competition?.code ? competitionPath(match.competition.code) : '/standings',
         },
         { label: `${home} vs ${away} Prediction` },
       ];

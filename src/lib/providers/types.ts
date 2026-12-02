@@ -27,8 +27,11 @@ export interface MatchProvider {
   /** Upcoming scheduled/timed fixtures for a competition (by code). */
   getFixtures(competition: string): Promise<{ matches: Match[]; resultSet: { count: number } }>;
 
-  /** Recent completed matches for a competition (last 30 days). */
-  getResults(competition: string): Promise<{ matches: Match[] }>;
+  /**
+   * Recent completed matches for a competition (last 30 days).
+   * DEP-0.1 (F4): an explicit window pins the query to the cache key's dates.
+   */
+  getResults(competition: string, window?: { dateFrom: string; dateTo: string }): Promise<{ matches: Match[] }>;
 
   /** Group standings for a competition. */
   getStandings(competition: string): Promise<{
@@ -42,8 +45,11 @@ export interface MatchProvider {
   /** All matches for a competition across all statuses (used for bracket/knockout). */
   getAllMatches(competition: string): Promise<{ matches: Match[] }>;
 
-  /** Today's matches across all competitions. */
-  getTodayMatches(): Promise<{ matches: Match[] }>;
+  /**
+   * Today's matches across all competitions.
+   * DEP-0.1 (F4): an explicit UTC date (YYYY-MM-DD) pins the query to the cache key's date.
+   */
+  getTodayMatches(date?: string): Promise<{ matches: Match[] }>;
 
   /** Last 10 finished matches for a team (by provider-native team ID). */
   getTeamMatches(id: string): Promise<{ matches: Match[] }>;

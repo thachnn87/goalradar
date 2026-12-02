@@ -33,6 +33,7 @@ import type { MatchSnapshot } from './match-snapshot';
 import { buildCanonicalMatch, type CanonicalMatch, type LiveEntry } from './canonical-match';
 import { espnLookupKvKey, espnMissSuppressed, type LookupMiss } from './espn-id-map';
 import { STATE_RANK } from './match-state-overlay';
+import { WC_2026_HISTORICAL_AVAILABLE } from './wc-frozen';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -310,9 +311,15 @@ async function coldRebuild(builtAt: string): Promise<CanonicalMatch[]> {
       // entry for the upcoming key.
       const { getWCLiveMatches } = await import('./api');
 
+      // DEP-0.1 (F1): while WC-2026 is served from the frozen dataset, the
+      // FINISHED feed (104 matches since DEP-0 corrected its dispatch) is not
+      // read, so a rebuild does not batch-read 104 snapshots every cron run.
+      // Archived results come from the frozen dataset, not this cache.
       const [upcomingResult, resultsResult, liveResult] = await Promise.allSettled([
         readKVOnly<{ matches: Match[] }>('/competitions/WC/matches?status=SCHEDULED,TIMED'),
-        readKVOnly<{ matches: Match[] }>('/competitions/WC/matches?status=FINISHED'),
+        WC_2026_HISTORICAL_AVAILABLE
+          ? Promise.resolve({ matches: [] as Match[] })
+          : readKVOnly<{ matches: Match[] }>('/competitions/WC/matches?status=FINISHED'),
         getWCLiveMatches(),
       ]);
 

@@ -4,16 +4,17 @@ import Breadcrumb from '@/components/Breadcrumb';
 import AffiliateBlock from '@/components/AffiliateBlock';
 import WCPageNav from '@/components/WCPageNav';
 import WCRelatedLinks from '@/components/WCRelatedLinks';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400;
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 const PAGE_URL = `${BASE_URL}/world-cup-2026/streaming-guide`;
 const TITLE    = 'FIFA World Cup 2026 Streaming Guide – Best Ways to Stream Every Match';
 const DESC     = 'The complete FIFA World Cup 2026 streaming guide. Find the best streaming platforms, apps and services to watch every match live online. Free and paid options for every country.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: pageTitle(TITLE),
   description: DESC,
   alternates: { canonical: PAGE_URL },
   openGraph: { title: TITLE, description: DESC, type: 'article', url: PAGE_URL },
@@ -175,7 +176,7 @@ export default function StreamingGuidePage() {
         {/* All Platforms */}
         <SectionTitle id="all-platforms">All World Cup 2026 Streaming Platforms</SectionTitle>
         <Prose>
-          <p>The table below covers all major official streaming platforms with confirmed or expected World Cup 2026 rights, grouped by region. Prices are indicative and subject to change — check each provider's website for current offers, including free trials.</p>
+          <p>The table below covers all major official streaming platforms with confirmed or expected World Cup 2026 rights, grouped by region. Prices are indicative and subject to change — check each provider&apos;s website for current offers, including free trials.</p>
         </Prose>
 
         <div className="space-y-3 my-6">
@@ -236,7 +237,7 @@ export default function StreamingGuidePage() {
         <SectionH3>English Language</SectionH3>
         <Prose>
           <p><strong className="text-white">Fubo TV</strong> is the most comprehensive streaming option for US viewers, carrying Fox, FS1, FS2, and Telemundo channels in one package. It offers a 7-day free trial, making it possible to watch the opening days at no cost. Hulu + Live TV and YouTube TV also carry Fox channels.</p>
-          <p><strong className="text-white">Peacock</strong> (NBC's streaming service) carries selected World Cup matches and is available as a standalone subscription from $5.99/month. The Fox Sports app also allows streaming if you authenticate with a cable or streaming TV login.</p>
+          <p><strong className="text-white">Peacock</strong> (NBC&apos;s streaming service) carries selected World Cup matches and is available as a standalone subscription from $5.99/month. The Fox Sports app also allows streaming if you authenticate with a cable or streaming TV login.</p>
         </Prose>
 
         <SectionH3>Spanish Language</SectionH3>
@@ -271,7 +272,7 @@ export default function StreamingGuidePage() {
         {/* Vietnam Streaming */}
         <SectionTitle id="vietnam">Streaming World Cup 2026 in Vietnam</SectionTitle>
         <Prose>
-          <p><strong className="text-white">FPT Play</strong> is the primary online streaming platform for World Cup 2026 in Vietnam, available via the FPT Play app on iOS, Android, and Smart TV, as well as the FPT Play website. FPT Play provides free access and is well-established as Vietnam's leading sports streaming platform, having covered previous major football tournaments.</p>
+          <p><strong className="text-white">FPT Play</strong> is the primary online streaming platform for World Cup 2026 in Vietnam, available via the FPT Play app on iOS, Android, and Smart TV, as well as the FPT Play website. FPT Play provides free access and is well-established as Vietnam&apos;s leading sports streaming platform, having covered previous major football tournaments.</p>
           <p><strong className="text-white">VTV (Vietnam Television)</strong> is the national broadcaster and may air selected World Cup matches free to air. For satellite and cable subscribers, <strong className="text-white">K+ (K Plus)</strong> provides dedicated sports coverage and typically carries international football tournaments. Check the K+ app for streaming access.</p>
         </Prose>
 
@@ -279,14 +280,14 @@ export default function StreamingGuidePage() {
         <SectionTitle id="indonesia">Streaming World Cup 2026 in Indonesia</SectionTitle>
         <Prose>
           <p>Indonesian football fans have two main options for watching World Cup 2026. <strong className="text-white">RCTI and SCTV</strong> are nationwide free-to-air broadcasters that typically secure rights to major international tournaments including the FIFA World Cup. Their streaming apps (RCTI+ and Vidio) provide online access alongside the over-the-air broadcasts.</p>
-          <p><strong className="text-white">Mola TV</strong> is Indonesia's dedicated sports streaming platform, offering comprehensive football coverage through a subscription service accessible via mobile app, Smart TV, and web browser. Mola TV has previously held streaming rights for top European leagues and international competitions in Indonesia. Confirm the latest rights details on the Mola TV website ahead of the tournament.</p>
+          <p><strong className="text-white">Mola TV</strong> is Indonesia&apos;s dedicated sports streaming platform, offering comprehensive football coverage through a subscription service accessible via mobile app, Smart TV, and web browser. Mola TV has previously held streaming rights for top European leagues and international competitions in Indonesia. Confirm the latest rights details on the Mola TV website ahead of the tournament.</p>
         </Prose>
 
         {/* China Streaming */}
         <SectionTitle id="china">Streaming World Cup 2026 in China</SectionTitle>
         <Prose>
           <p>In China, <strong className="text-white">CCTV-5</strong> (China Central Television Sports) is the primary broadcaster for the FIFA World Cup 2026, as it has been for previous tournaments. CCTV-5 is available free to air and also streams via the CCTV app. This is the most reliable free option for Chinese viewers.</p>
-          <p>For online streaming, <strong className="text-white">Migu Video</strong> (China Mobile's sports platform) has previously held digital streaming rights for major football competitions in China. <strong className="text-white">iQiyi</strong> and <strong className="text-white">Youku</strong> are also established platforms that have carried international football rights. Confirm the official digital rights announcement from FIFA and Chinese broadcasters closer to the tournament start on 11 June 2026.</p>
+          <p>For online streaming, <strong className="text-white">Migu Video</strong> (China Mobile&apos;s sports platform) has previously held digital streaming rights for major football competitions in China. <strong className="text-white">iQiyi</strong> and <strong className="text-white">Youku</strong> are also established platforms that have carried international football rights. Confirm the official digital rights announcement from FIFA and Chinese broadcasters closer to the tournament start on 11 June 2026.</p>
         </Prose>
 
         {/* Devices */}
@@ -354,7 +355,7 @@ export default function StreamingGuidePage() {
         </Prose>
         <ul className="list-disc list-inside text-gray-400 text-sm space-y-2 my-4 ml-2">
           <li><strong className="text-white">Use case 1 — Travelling abroad:</strong> Connect to a VPN server in your home country to access your regular streaming service (e.g. BBC iPlayer when travelling outside the UK).</li>
-          <li><strong className="text-white">Use case 2 — Access free services:</strong> Use a UK VPN server to access BBC iPlayer or ITVX if you are located outside the UK. Note: this may violate the service's terms.</li>
+          <li><strong className="text-white">Use case 2 — Access free services:</strong> Use a UK VPN server to access BBC iPlayer or ITVX if you are located outside the UK. Note: this may violate the service&apos;s terms.</li>
           <li><strong className="text-white">Choose a fast VPN:</strong> Live sports streaming requires fast, stable connections. Look for VPNs with 10 Gbps servers and low latency.</li>
           <li><strong className="text-white">Avoid free VPNs:</strong> Free VPN services often throttle speeds and may log your data. Use a reputable paid service for live match streaming.</li>
         </ul>

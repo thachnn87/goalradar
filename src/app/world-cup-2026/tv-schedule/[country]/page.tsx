@@ -12,10 +12,11 @@ import { WC_TV_COUNTRY_SLUGS, getTVCountry } from '@/lib/wc-tv-countries';
 import type { TVChannel, TVKickoff } from '@/lib/wc-tv-countries';
 import AdSlot from '@/components/AdSlot';
 import Breadcrumb from '@/components/Breadcrumb';
+import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
 export const revalidate = 86400; // daily — TV schedules don't change frequently
 
-const BASE_URL = 'https://goalradar.org';
+const BASE_URL = SITE_ORIGIN;
 
 // ---------------------------------------------------------------------------
 // Static params & metadata
@@ -36,7 +37,7 @@ export async function generateMetadata({
 
   const canonicalUrl = `${BASE_URL}/world-cup-2026/tv-schedule/${slug}`;
   return {
-    title: country.metaTitle,
+    title: pageTitle(country.metaTitle),
     description: country.metaDesc,
     alternates: { canonical: canonicalUrl },
     openGraph: { title: country.metaTitle, description: country.metaDesc, type: 'website', url: canonicalUrl },
@@ -349,7 +350,7 @@ export default async function TVScheduleCountryPage({
               { href: `/world-cup-2026/watch-live/${watchLiveSlug}`, label: `📡 Watch Live (${country.name})` },
               { href: '/world-cup-2026/watch-live',        label: '🌍 Watch Live (All)' },
               { href: '/world-cup-2026/streaming-guide',   label: '📡 Streaming Guide' },
-              { href: '/schedule?competition=WC',           label: '📅 WC Fixtures' },
+              { href: '/world-cup-2026-schedule',           label: '📅 WC Fixtures' },
             ].map(({ href, label }) => (
               <Link key={href + label} href={href}
                 className="bg-gray-900 hover:bg-gray-800 border border-gray-800 rounded-xl p-3 text-sm text-gray-300 hover:text-white transition-colors text-center">

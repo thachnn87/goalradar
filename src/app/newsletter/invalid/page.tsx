@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Invalid Confirmation Link | GoalRadar',
+  title: 'Invalid Confirmation Link',
   description: 'This confirmation link is invalid or has expired.',
   robots: { index: false },
 };

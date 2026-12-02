@@ -247,3 +247,97 @@ export function logRateSafeSkip(label: string): void {
   const expiresIn = Math.max(0, Math.round((_state.expiresAt - Date.now()) / 1000));
   console.warn(`[RATE_SAFE] SKIP ${label} | reason=${_state.reason} | expiresIn=${expiresIn}s`);
 }
+
+// ---------------------------------------------------------------------------
+// Batch 1 (2026-11-26): endpoint-level failure isolation
+// ---------------------------------------------------------------------------
+//
+// A 403 from football-data.org is usually endpoint-specific (a competition or
+// resource outside the plan, e.g. WC standings), not an account-wide block.
+// Before Batch 1 it opened the GLOBAL latch above for 1 h and every other
+// refresh (league standings, today) was skipped. Now a 403 or an exhausted
+// timeout blocks only that endpoint family; the global latch is reserved for
+// 429 (the rate limit is per API key, so it really is account-wide).
+// A blocked endpoint is never retried until its block expires.
+
+export type EndpointBlockReason = 'forbidden' | 'timeout';
+
+export interface EndpointBlock {
+  reason:    EndpointBlockReason;
+  expiresAt: number; // epoch ms
+}
+
+/** Single KV key holding every active block (read once per orchestrator run). */
+export const ENDPOINT_BLOCKS_KV_KEY = 'goalradar:rate-safe:endpoints';
+
+const _blocks = new Map<string, EndpointBlock>();
+
+/**
+ * Stable family for an endpoint: path plus sorted query, with date values
+ * dropped (a day change must not evade a block).
+ *   /competitions/PL/matches?dateFrom=2026-10-27&dateTo=2026-11-26
+ *     → /competitions/PL/matches?dateFrom&dateTo
+ */
+export function endpointFamily(endpoint: string): string {
+  const q = endpoint.indexOf('?');
+  if (q < 0) return endpoint;
+  const params = new URLSearchParams(endpoint.slice(q + 1));
+  const parts = [...new Set(params.keys())].sort()
+    .map((k) => (k === 'dateFrom' || k === 'dateTo' ? k : `${k}=${params.get(k)}`));
+  return `${endpoint.slice(0, q)}?${parts.join('&')}`;
+}
+
+function activeBlocks(now = Date.now()): Array<[string, EndpointBlock]> {
+  for (const [k, b] of _blocks) if (b.expiresAt <= now) _blocks.delete(k);
+  return [..._blocks.entries()];
+}
+
+/** Block one endpoint family for `ms`. Persisted to KV (fire-and-forget). */
+export function blockEndpoint(endpoint: string, reason: EndpointBlockReason, ms: number): void {
+  const now = Date.now();
+  const family = endpointFamily(endpoint);
+  _blocks.set(family, { reason, expiresAt: now + ms });
+  console.warn(`[RATE_SAFE] ENDPOINT BLOCKED | ${family} | reason=${reason} | for ${Math.round(ms / 1000)}s`);
+  if (KV_ENABLED) {
+    const entries = activeBlocks(now);
+    const ttlSec = Math.max(1, Math.ceil((Math.max(...entries.map(([, b]) => b.expiresAt)) - now) / 1000));
+    kv.set(ENDPOINT_BLOCKS_KV_KEY, Object.fromEntries(entries), { ex: ttlSec }).catch((err) =>
+      console.error('[RATE_SAFE] KV endpoint-block write failed:', err instanceof Error ? err.message : String(err)),
+    );
+  }
+}
+
+/** Active block for this endpoint's family, or null. */
+export function getEndpointBlock(endpoint: string): EndpointBlock | null {
+  const family = endpointFamily(endpoint);
+  const b = _blocks.get(family);
+  if (!b) return null;
+  if (b.expiresAt <= Date.now()) {
+    _blocks.delete(family);
+    return null;
+  }
+  return b;
+}
+
+/** Merge blocks recorded by other instances. Returns the number of active blocks. */
+export async function readEndpointBlocksFromKV(): Promise<number> {
+  if (!KV_ENABLED) return activeBlocks().length;
+  try {
+    const stored = await kv.get<Record<string, EndpointBlock>>(ENDPOINT_BLOCKS_KV_KEY);
+    const now = Date.now();
+    for (const [family, b] of Object.entries(stored ?? {})) {
+      if (b && typeof b.expiresAt === 'number' && b.expiresAt > now) {
+        const local = _blocks.get(family);
+        if (!local || local.expiresAt < b.expiresAt) _blocks.set(family, b);
+      }
+    }
+  } catch (err) {
+    console.error('[RATE_SAFE] KV endpoint-block read failed:', err instanceof Error ? err.message : String(err));
+  }
+  return activeBlocks().length;
+}
+
+/** Test / operator helper: clear all in-process endpoint blocks. */
+export function clearEndpointBlocks(): void {
+  _blocks.clear();
+}

@@ -11,15 +11,19 @@
 
 import { kv }                from '@vercel/kv';
 import { providerManager }  from './providers/manager';
-import { ApiUnavailableError } from './errors';
-import { isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
+import { ApiUnavailableError, NotFoundError, SeasonUnverifiedError } from './errors';
+import { getEndpointBlock, isRateSafeModeActive, logRateSafeSkip } from './rate-safe';
+import { configuredSecrets, isAuthorizedFor } from './endpoint-auth';
+import {
+  classifyEndpoint, resultsWindow, isValidMatchList, onlyFinished,
+  shouldRejectEmpty, drTtlSec, standingsSeasonVerdict, LIVE_FEED_KV_TTL_SEC, LIVE_FEED_FRESH_MAX_MS,
+} from './match-feed-policy';
 
 const KV_PREFIX  = 'goalradar:';
 
-// INC-STANDINGS-AVAILABILITY-002: 7-day last-known-good disaster-recovery
-// retention for standings — matches the live DR key (refreshLiveMatches) and
-// kv-cache.ts DISASTER_TTL_SECONDS. readKVOnly() already falls back MAIN -> DR.
-const STANDINGS_DR_TTL_SEC = 7 * 24 * 3_600;
+// INC-STANDINGS-AVAILABILITY-002 / DEP-0: last-known-good DR retention per feed
+// kind lives in match-feed-policy.ts drTtlSec() (standings 7 d, date-scoped
+// match feeds 26 h). readKVOnly() already falls back MAIN -> DR.
 
 /**
  * True when a provider standings payload has at least one non-empty TOTAL table
@@ -46,6 +50,10 @@ export interface PrewarmTaskResult {
   status:    'ok' | 'fail' | 'skip';
   elapsedMs: number;
   error?:    string;
+  // ORCH-001 (additive, optional — older readers ignore them)
+  taskStatus?: 'OK' | 'SKIPPED' | 'FAILED' | 'DEGRADED';
+  critical?:   boolean;
+  reason?:     string;
 }
 
 /** Full record of one prewarm run, stored in KV for the status endpoint. */
@@ -66,6 +74,9 @@ export interface PrewarmRecord {
   seedErrors?:       string[];
   seedDurationMs?:   number;
   priorityMatches?:  number;
+  // ORCH-001 (additive, optional)
+  runId?:    string;
+  outcome?:  'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
 }
 
 /** KV key where the last prewarm run result is stored. TTL: 7 days. */
@@ -102,61 +113,119 @@ interface KVEntry<T> {
   freshUntil: number;
 }
 
+/**
+ * ORCH-001: stable, machine-readable reason for a non-'ok' RefreshResult.
+ * Provider reasons are derived from ApiUnavailableError.reason, which the
+ * football-data adapter sets per HTTP outcome (403 → disabled, 429 → rate_limit,
+ * abort → timeout, 5xx/other 4xx → http, network → unknown).
+ */
+export type RefreshReason =
+  | 'fresh'                    // skipped: KV entry younger than minIntervalSec
+  | 'rate_safe'                // skipped: global rate-safe circuit open (429 — per-key rate limit)
+  | 'endpoint_blocked'         // skipped: this endpoint returned 403 / timed out recently (Batch 1 isolation)
+  | 'provider_forbidden'       // HTTP 403 (account/key disabled)
+  | 'provider_rate_limited'    // HTTP 429
+  | 'provider_timeout'         // request aborted after timeout
+  | 'provider_http_error'      // 5xx / other 4xx
+  | 'provider_unavailable'     // network / unknown provider failure
+  | 'provider_not_found'       // HTTP 404
+  | 'invalid_payload'          // payload failed validation — not written (MAIN/DR kept)
+  | 'suspicious_empty'         // DEP-0: empty answer for a date window that already held matches — not written
+  | 'season_regression'        // DEP-0: standings from an older season than cached — not written
+  | 'season_unverified'        // DEP-0: season cannot be verified (provider or payload) — not written
+  | 'window_mismatch'          // DEP-0: key's date window differs from the provider query window
+  | 'kv_write_failed'          // provider OK but MAIN KV write failed
+  | 'exception';               // anything else (e.g. no provider mapping)
+
 export interface RefreshResult {
   endpoint:    string;
   status:      'ok' | 'error' | 'skipped';
   fetchedAt:   string;
   freshUntil:  string;
   error?:      string;
+  reason?:     RefreshReason;
+}
+
+/** Map a provider-layer error to a stable RefreshReason. Pure. */
+export function classifyProviderError(err: unknown): RefreshReason {
+  if (err instanceof NotFoundError) return 'provider_not_found';
+  if (err instanceof SeasonUnverifiedError) return 'season_unverified';
+  if (err instanceof WindowMismatchError) return 'window_mismatch';
+  if (err instanceof ApiUnavailableError) {
+    switch (err.reason) {
+      case 'disabled':   return 'provider_forbidden';
+      case 'rate_limit': return 'provider_rate_limited';
+      case 'timeout':    return 'provider_timeout';
+      case 'http':       return 'provider_http_error';
+      default:           return 'provider_unavailable';
+    }
+  }
+  return 'exception';
 }
 
 // ---------------------------------------------------------------------------
 // Endpoint → ProviderManager method dispatch
 // ---------------------------------------------------------------------------
 
+/** DEP-0 A2: the cache key's date window does not match the provider query window. */
+export class WindowMismatchError extends Error {
+  constructor(endpoint: string) {
+    super(`[Refresh] date window of ${endpoint} does not match the provider query window`);
+    this.name = 'WindowMismatchError';
+  }
+}
+
 /**
- * Maps a football-data.org endpoint path to the correct providerManager
- * method so the refresh layer benefits from the same failover as page routes.
+ * Maps a football-data.org-shaped cache key to the providerManager method that
+ * returns exactly the data that key promises (DEP-0 A2), so the refresh layer
+ * gets the same failover as page routes.
  *
- * Matched patterns (longest-match order):
- *   /competitions/{code}/matches?status=SCHEDULED,TIMED  → getFixtures(code)
- *   /competitions/{code}/matches?status=FINISHED          → getResults(code)  ← best-effort
- *   /competitions/{code}/matches                          → getAllMatches(code)
- *   /competitions/{code}/standings                        → getStandings(code)
- *   /matches?status=IN_PLAY,PAUSED                        → getLiveMatches()
- *   /matches?dateFrom=…&dateTo=…                          → getTodayMatches()
- *   (fallback)                                            → throws Error
+ *   /competitions/{C}/standings                         → getStandings(C)
+ *   /competitions/{C}/matches?status=SCHEDULED,TIMED    → getFixtures(C)
+ *   /competitions/{C}/matches?status=FINISHED           → getAllMatches(C), FINISHED only
+ *   /competitions/{C}/matches?dateFrom=F&dateTo=T       → getResults(C), FINISHED only;
+ *                                                         F/T must equal the provider window
+ *   /competitions/{C}/matches                           → getAllMatches(C)
+ *   /matches?status=IN_PLAY,PAUSED                      → getLiveMatches()
+ *   /matches?dateFrom=D&dateTo=D                        → getTodayMatches(D); D must be today (UTC)
+ *
+ * DEP-0.1 (F4): `nowMs` is the caller's single clock reading (the orchestrator
+ * derives the key from the same instant), and the key's own dates are passed
+ * to the provider, so the fetched date always equals the cache key's date —
+ * a payload for one UTC day can never be written under another day's key.
+ *   /teams/{id}                                         → getTeam(id)
+ *   (anything else)                                     → throws
+ *
+ * Before DEP-0 the date-window key fell through to getAllMatches (whole season
+ * stored under a "last 30 days" key) and status=FINISHED went to getResults
+ * (a 30-day window of every status stored under a "finished" key).
  */
-async function dispatchToProvider(endpoint: string): Promise<unknown> {
-  // Standings
-  const standingsM = endpoint.match(/^\/competitions\/([^/]+)\/standings/);
-  if (standingsM) return providerManager.getStandings(standingsM[1]);
-
-  // Fixtures (scheduled/timed)
-  if (endpoint.includes('/matches') && endpoint.includes('SCHEDULED,TIMED')) {
-    const m = endpoint.match(/^\/competitions\/([^/]+)\/matches/);
-    if (m) return providerManager.getFixtures(m[1]);
+async function dispatchToProvider(endpoint: string, nowMs = Date.now()): Promise<unknown> {
+  const feed = classifyEndpoint(endpoint);
+  const c = feed.competition ?? '';
+  switch (feed.kind) {
+    case 'standings': return providerManager.getStandings(c);
+    case 'upcoming':  return providerManager.getFixtures(c);
+    case 'finished': {
+      const data = await providerManager.getAllMatches(c);
+      return isValidMatchList(data) ? onlyFinished(data) : data;
+    }
+    case 'recent': {
+      const w = resultsWindow(nowMs);
+      if (feed.dateFrom !== w.dateFrom || feed.dateTo !== w.dateTo) throw new WindowMismatchError(endpoint);
+      const data = await providerManager.getResults(c, { dateFrom: w.dateFrom, dateTo: w.dateTo });
+      return isValidMatchList(data) ? onlyFinished(data) : data;
+    }
+    case 'all':       return providerManager.getAllMatches(c);
+    case 'today': {
+      if (feed.dateFrom !== new Date(nowMs).toISOString().slice(0, 10)) throw new WindowMismatchError(endpoint);
+      return providerManager.getTodayMatches(feed.dateFrom);
+    }
+    default: break;
   }
-
-  // Finished results
-  if (endpoint.includes('/matches') && endpoint.includes('FINISHED')) {
-    const m = endpoint.match(/^\/competitions\/([^/]+)\/matches/);
-    if (m) return providerManager.getResults(m[1]);
-  }
-
-  // All competition matches (bracket / knockout)
-  const allMatchesM = endpoint.match(/^\/competitions\/([^/]+)\/matches(\?.*)?$/);
-  if (allMatchesM) return providerManager.getAllMatches(allMatchesM[1]);
 
   // Live matches
-  if (endpoint.includes('/matches') && endpoint.includes('IN_PLAY')) {
-    return providerManager.getLiveMatches();
-  }
-
-  // Today's matches
-  if (endpoint.includes('/matches') && endpoint.includes('dateFrom')) {
-    return providerManager.getTodayMatches();
-  }
+  if (/^\/matches\?status=IN_PLAY/.test(endpoint)) return providerManager.getLiveMatches();
 
   // Team detail
   const teamM = endpoint.match(/^\/teams\/(\d+)$/);
@@ -187,15 +256,20 @@ export async function refreshEndpoint(
   endpoint: string,
   freshSec: number,
   staleSec: number,
-  options?: { minIntervalSec?: number; caller?: string },
+  options?: {
+    minIntervalSec?: number;
+    caller?: string;
+    /** DEP-0.1 (F4): the instant the caller derived a date-scoped key from (default: now). */
+    nowMs?: number;
+  },
 ): Promise<RefreshResult> {
   const start  = Date.now();
   const caller = options?.caller ?? 'cron';
   const minIntervalSec = options?.minIntervalSec;
 
   // ── Rate-safe mode guard ────────────────────────────────────────────────
-  // If football-data.org returned 429/403/timeout in this process (or another
-  // instance set the KV flag), skip the provider call entirely.
+  // Global latch: football-data.org returned 429 (the rate limit is per API
+  // key) in this process or another instance. Skip the provider call.
   if (isRateSafeModeActive()) {
     logRateSafeSkip(endpoint);
     return {
@@ -204,6 +278,23 @@ export async function refreshEndpoint(
       fetchedAt: new Date(start).toISOString(),
       freshUntil: '',
       error:     'rate-safe mode active',
+      reason:    'rate_safe',
+    };
+  }
+
+  // ── Batch 1: endpoint-level isolation ───────────────────────────────────
+  // This endpoint returned 403 / exhausted its timeout recently. Skip only it;
+  // every other endpoint in the run still refreshes. MAIN/DR stay intact.
+  const block = getEndpointBlock(endpoint);
+  if (block) {
+    console.warn(`[Refresh] SKIP-BLOCKED ${endpoint} | reason=${block.reason} | caller=${caller}`);
+    return {
+      endpoint,
+      status:    'skipped',
+      fetchedAt: new Date(start).toISOString(),
+      freshUntil: '',
+      error:     `endpoint blocked (${block.reason})`,
+      reason:    'endpoint_blocked',
     };
   }
 
@@ -227,6 +318,7 @@ export async function refreshEndpoint(
             status:     'skipped',
             fetchedAt:  new Date(existing.fetchedAt).toISOString(),
             freshUntil: new Date(existing.freshUntil).toISOString(),
+            reason:     'fresh',
           };
         }
       }
@@ -241,42 +333,75 @@ export async function refreshEndpoint(
   try {
     // Route through ProviderManager so failover to api-football is active
     // when football-data.org is down. Endpoint → method mapping mirrors api.ts.
-    data = await dispatchToProvider(endpoint);
+    data = await dispatchToProvider(endpoint, options?.nowMs ?? Date.now());
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] FAIL  ${endpoint} | caller=${caller}: ${msg}${err instanceof ApiUnavailableError ? ' [both providers failed]' : ''}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg };
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg, reason: classifyProviderError(err) };
   }
+
+  const feed        = classifyEndpoint(endpoint);
+  const isStandings = feed.kind === 'standings';
+  const isMatchList = feed.kind === 'today' || feed.kind === 'recent' || feed.kind === 'finished'
+    || feed.kind === 'upcoming' || feed.kind === 'all';
+  const reject = (reason: RefreshReason, error: string): RefreshResult => {
+    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | ${reason}: ${error} — MAIN/DR left intact | caller=${caller}`);
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error, reason };
+  };
 
   // INC-STANDINGS-AVAILABILITY-002: never persist a malformed/empty standings
   // payload. Leave the existing MAIN and DR last-known-good intact rather than
-  // overwriting them with garbage. Standings endpoints only; every other endpoint
-  // keeps its existing write behavior unchanged.
-  const isStandings = endpoint.endsWith('/standings');
-  if (isStandings && !standingsPayloadIsGood(data)) {
-    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | invalid/empty standings payload — MAIN/DR left intact | caller=${caller}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: 'invalid standings payload' };
+  // overwriting them with garbage.
+  if (isStandings && !standingsPayloadIsGood(data)) return reject('invalid_payload', 'invalid standings payload');
+  // DEP-0 A1/A2: the same protection for match-list feeds (provider error bodies,
+  // partial objects and non-array payloads are never written).
+  if (isMatchList && !isValidMatchList(data)) return reject('invalid_payload', 'invalid match-list payload');
+
+  // DEP-0: guards that need the currently cached MAIN + DR values. Read only
+  // when a guard can apply (standings; empty date-scoped match lists).
+  const needsExisting = isStandings
+    || ((feed.kind === 'today' || feed.kind === 'recent') && (data as { matches: unknown[] }).matches.length === 0);
+  if (needsExisting && KV_ENABLED) {
+    let existing: unknown[];
+    try {
+      const [main, dr] = await Promise.all([
+        kv.get<KVEntry<unknown>>(`${KV_PREFIX}${endpoint}`),
+        kv.get<KVEntry<unknown>>(`${KV_PREFIX}dr:${endpoint}`),
+      ]);
+      existing = [main?.data, dr?.data].filter((v) => v != null);
+    } catch (err) {
+      // Cannot see what is cached → cannot prove the write is safe → fail closed.
+      return reject(isStandings ? 'season_unverified' : 'suspicious_empty',
+        `existing entry unreadable: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (isStandings) {
+      const verdict = standingsSeasonVerdict(data, existing);
+      if (verdict !== 'ok') return reject(verdict, 'standings season older than, or not comparable with, cached data');
+    } else if (shouldRejectEmpty(feed.kind, data as { matches: unknown[] }, existing as Array<{ matches?: unknown[] }>)) {
+      return reject('suspicious_empty', 'empty answer for a date window that already holds matches');
+    }
   }
 
   const now        = Date.now();
   const freshUntil = now + freshSec * 1000;
   const entry: KVEntry<unknown> = { data, fetchedAt: now, freshUntil };
+  const drTtl      = drTtlSec(feed.kind);
 
   try {
     await kv.set(`${KV_PREFIX}${endpoint}`, entry, { ex: staleSec });
-    // INC-STANDINGS-AVAILABILITY-002: persist a 7-day last-known-good DR copy for
-    // standings (mirrors refreshLiveMatches). readKVOnly() falls back MAIN -> DR,
-    // so an expired MAIN during a provider/scheduler/rate-safe refresh gap no
-    // longer blanks a previously-healthy standings page. Fire-and-forget: a DR
-    // write failure must never fail the task or roll back the MAIN write.
-    if (isStandings) {
-      kv.set(`${KV_PREFIX}dr:${endpoint}`, entry, { ex: STANDINGS_DR_TTL_SEC })
+    // INC-STANDINGS-AVAILABILITY-002 (standings, 7 d) + DEP-0 A1 (today / recent
+    // date-scoped feeds, 26 h): persist a last-known-good DR copy. readKVOnly()
+    // falls back MAIN -> DR, so a refresh gap never blanks a healthy page. Only
+    // payloads that passed every guard above reach this point. Fire-and-forget:
+    // a DR write failure must never fail the task or roll back the MAIN write.
+    if (drTtl !== null) {
+      kv.set(`${KV_PREFIX}dr:${endpoint}`, entry, { ex: drTtl })
         .catch((err) => console.error(`[Refresh] DR-WRITE-FAIL ${endpoint}: ${err instanceof Error ? err.message : String(err)}`));
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] KV-WRITE-FAIL ${endpoint}: ${msg}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(now).toISOString(), freshUntil: '', error: msg };
+    return { endpoint, status: 'error', fetchedAt: new Date(now).toISOString(), freshUntil: '', error: msg, reason: 'kv_write_failed' };
   }
 
   const elapsed = Date.now() - start;
@@ -307,26 +432,45 @@ export async function refreshLiveMatches(): Promise<RefreshResult> {
   const start    = Date.now();
   const endpoint = '/matches?status=IN_PLAY,PAUSED';
 
-  // Live matches bypass rate-safe mode — a 429 on the WC fixture endpoints
-  // does not mean /matches?status=IN_PLAY,PAUSED is also throttled, and live
-  // state is the most user-visible data on the site.
+  // Batch 1: a blocked live endpoint (403 / timeout) is skipped, never retried.
+  const block = getEndpointBlock(endpoint);
+  if (block) {
+    return { endpoint, status: 'skipped', fetchedAt: new Date(start).toISOString(), freshUntil: '',
+      error: `endpoint blocked (${block.reason})`, reason: 'endpoint_blocked' };
+  }
+
+  // The refresh layer does not pre-check the global 429 latch here; the
+  // provider adapter rejects without a request while it is open.
   let result: Awaited<ReturnType<typeof providerManager.getLiveMatches>>;
   try {
     result = await providerManager.getLiveMatches();
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Refresh] FAIL  ${endpoint}: ${msg}${err instanceof ApiUnavailableError ? ' [both providers failed]' : ''}`);
-    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg };
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '', error: msg, reason: classifyProviderError(err) };
   }
 
   const now   = Date.now();
   const entry = { matches: result.matches, fetchedAt: now };
 
+  if (!isValidMatchList(result)) {
+    console.warn(`[Refresh] SKIP-WRITE ${endpoint} | invalid_payload — live keys left intact`);
+    return { endpoint, status: 'error', fetchedAt: new Date(start).toISOString(), freshUntil: '',
+      error: 'invalid live payload', reason: 'invalid_payload' };
+  }
+
   if (KV_ENABLED) {
-    // Mirror the exact KVEntry format and TTLs used by live-cache.ts
-    kv.set('goalradar:live:matches', entry, { ex: 30 }).catch((err) =>
-      console.error('[Refresh] KV live write failed:', err instanceof Error ? err.message : String(err)),
-    );
+    // Batch 1: the orchestrator is the ONLY writer of the live key (pages read
+    // KV only). TTL spans the scheduler cadence many times over; readers judge
+    // freshness from fetchedAt (LIVE_FEED_FRESH_MAX_MS). Was 30 s, which left
+    // the key missing for ~97 % of a 15-min cadence.
+    try {
+      await kv.set('goalradar:live:matches', entry, { ex: LIVE_FEED_KV_TTL_SEC });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[Refresh] KV live write failed:', msg);
+      return { endpoint, status: 'error', fetchedAt: new Date(now).toISOString(), freshUntil: '', error: msg, reason: 'kv_write_failed' };
+    }
     // Disaster-recovery key: 7-day TTL, fire-and-forget
     kv.set('goalradar:dr:live:matches', entry, { ex: 7 * 24 * 3_600 }).catch(() => {});
   }
@@ -338,7 +482,7 @@ export async function refreshLiveMatches(): Promise<RefreshResult> {
     endpoint,
     status:     'ok',
     fetchedAt:  new Date(now).toISOString(),
-    freshUntil: new Date(now + 30_000).toISOString(),
+    freshUntil: new Date(now + LIVE_FEED_FRESH_MAX_MS).toISOString(),
   };
 }
 
@@ -397,51 +541,31 @@ export async function extractTeamIdsFromStandings(): Promise<number[]> {
  * would allow rate-limit exhaustion attacks.
  */
 export function isAuthorizedCronRequest(authHeader: string | null): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
+  if (configuredSecrets('cron').length === 0) {
     console.error('[Auth] CRON_SECRET is not set — cron endpoint denied.');
     return false;
   }
-  return authHeader === `Bearer ${secret}`;
+  // Header only — the query opt-in is not honoured on this path.
+  return isAuthorizedFor({ headers: { get: () => authHeader }, url: 'http://localhost/' }, 'cron', {
+    env: { ...process.env, CRON_ALLOW_QUERY_SECRET: undefined },
+  });
 }
 
 /**
- * Flexible auth check for externally-triggered endpoints.
+ * Auth check for externally-triggered cron endpoints (Batch 0, 2026-11-26).
  *
- * Accepts the CRON_SECRET via EITHER:
- *   1. Authorization: Bearer <secret>  header  — EasyCron, GitHub Actions, curl
- *   2. ?secret=<secret>                query param — UptimeRobot (free plan cannot
- *                                                    set custom headers; URL param
- *                                                    is the only option)
- *
- * The query-param path is intentional and not a security downgrade: the
- * transport is HTTPS so the secret is not exposed in plaintext, and the
- * endpoint only triggers read operations against football-data.org.
- *
- * Usage: replace isAuthorizedCronRequest on any route that external
- * schedulers need to call without header support.
+ * Accepts `Authorization: Bearer <CRON_SECRET>`. The legacy `?secret=` query
+ * parameter (UptimeRobot free plan) is accepted ONLY when the transitional
+ * opt-in `CRON_ALLOW_QUERY_SECRET=true` is set: query secrets leak into access
+ * logs and browser history. Fails closed when CRON_SECRET is unset.
  */
 export function isAuthorizedExternalRequest(req: {
   headers: { get(name: string): string | null };
   url: string;
 }): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
+  if (configuredSecrets('cron').length === 0) {
     console.error('[Auth] CRON_SECRET is not set — external endpoint denied.');
     return false;
   }
-
-  // 1. Header check (preferred)
-  if (req.headers.get('authorization') === `Bearer ${secret}`) return true;
-
-  // 2. Query param check (UptimeRobot free plan, simple curl)
-  try {
-    const url    = new URL(req.url);
-    const qParam = url.searchParams.get('secret');
-    if (qParam === secret) return true;
-  } catch {
-    // Malformed URL — deny
-  }
-
-  return false;
+  return isAuthorizedFor(req, 'cron');
 }
