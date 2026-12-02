@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Preview execution readiness (second pass)
+
+- `preview-isolation.ts`: `verifyPreviewMarker()` — on Preview, KV is switched off unless the database answers `goalradar:env = preview`; called from `instrumentation.ts` and `next.config.ts` (default export now an async config function; `nextConfig` also exported).
+- `seed-preview-kv.mjs`: refuses a database without the marker.
+- Tests: 7 marker tests (`preview-host-isolation`), 2 seeding tests against a local stand-in; 679 → 688.
+- Docs: setup guide rewritten as gates A–E (tested Ignored Build Step commands, safe Preview project creation, legacy deployment finding); readiness with 16 cloud acceptance tests; inventory and execution report updated.
+
 ## 2026-12-02 — Preview infrastructure readiness
 
 - `preview-isolation.ts`: `SLACK_WEBHOOK_URL` is stripped on Preview (only `PREVIEW_SLACK_WEBHOOK_URL`).

@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-11-30
+Last Reviewed: 2026-12-02
 Update Trigger: Update after the next execution phase (Preview validation or cut-over).
 Authority: Summary of the recovery phase. Details: `DATA-PIPELINE-RECOVERY-AUDIT.md`, `FOOTBALL-PROVIDER-DECISION.md`, `PREVIEW-ISOLATION-READINESS.md`, `PRODUCTION-RECOVERY-CUTOVER.md`.
 
@@ -66,3 +66,20 @@ Known harness-only issue: in about half of harness builds a few prerendered leag
 7. CP4 Upstash rotation in a maintenance window; delete the legacy Preview deployment.
 
 **Next recommended step:** owner does steps 1–2 (≈ 30 min, no cost on free tiers), then tells the agent to verify the scopes and the Preview database.
+
+## Addendum — Preview execution readiness (2026-12-02, second pass)
+
+Nothing was pushed, created, re-scoped, deleted or deployed. Vercel was read only. One dropdown was opened to read its options and closed without saving.
+
+| Area | Result |
+|---|---|
+| State | Re-verified: HEAD `7ad6c67` before this pass; 15 variables with unchanged scopes; System Environment Variables exposed; Production branch `main` (domains `www.goalradar.org`, `goalradar-v2.vercel.app`); Standard Protection; four workflows `disabled_inactivity`; branch not on GitHub. |
+| Ignored Build Step | Vercel does not document the commands its presets generate, so the guide uses Custom commands tested in bash, sh and dash. `goalradar-v2` always builds Production and fails open; `goalradar-preview` builds only when `VERCEL_ENV=preview`. |
+| Legacy Preview `4UGLFw7…` | Ready; behind Vercel sign-in (302); 2 `vercel.app` URLs, no custom domain; production values and pre-isolation code. Recommended: delete after Gate A. Not done. |
+| Preview project creation | Importing deploys `main` as Production, and under Standard Protection the production `vercel.app` domain is public (observed on `goalradar-v2`). Gate C makes the first build fail (`exit 1`), then sets All Deployments protection (offered on Hobby) and a preview-only skip command before any real build. |
+| Marker | Gap found: `goalradar:env = preview` was checked only by cron. Now checked before any KV use on Preview (build + runtime), and by the seed script. 9 new tests. |
+| Provider | Retries: 403 never; 429 waits Retry-After then 1 retry; 5xx/timeout 1 retry; all through the 7 s limiter. A 403 or timeout blocks only its endpoint; only a 429 trips the global latch. A run lock prevents overlapping runs. The 30 requests per cold run were measured on **fixture data in the local harness**. Real-provider counts are still to be measured at the first controlled run. |
+| Canonical | The branch uses `SITE_ORIGIN = https://www.goalradar.org` for metadata, sitemap and robots. No bare-domain URL apart from mailto addresses and comments. |
+| Verification | 688/688 tests (50 suites); tsc 0; ESLint 0 errors / 83 warnings; keyless build 385/385. |
+
+Next: owner Gate A (guide). Isolation is **not** cloud-verified.

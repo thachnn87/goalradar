@@ -65,3 +65,16 @@ Monthly (30 days): 15 min ≈ **33,000**; 60 min ≈ 24,000.
 ## 6. Scheduler status
 
 Nothing enabled. Recommended at cut-over: external HTTP scheduler every 15 min (primary), `vercel.json` daily 04:15 UTC (floor, Production only — not a replacement), GitHub `orchestrator-cron` (backup; auto-disables after 60 days without a commit on `main`).
+
+## Pre-run checklist for the first real provider run (2026-12-02)
+
+The run happens only after cut-over approval; no scheduler is enabled before then. The 30 requests per cold run are **[M] on fixture data, local harness**, not real-provider figures.
+
+| Check | Status | Source |
+|---|---|---|
+| Request budget | Free plan: 10 requests/min [documented]; daily or monthly cap [?]. The owner reads the plan page in the football-data.org account; the agent never uses the token. | §3 |
+| Rate-limit behaviour | One process-wide limiter, at least 7 s between calls [C][M: minimum gap 6,999 ms] | `rate-limiter.ts` |
+| Retry policy | 403 never retried; 429 waits Retry-After (default 60 s) then 1 retry; 5xx, timeout or network error: 1 retry after 1 s; 404 none. Every retry goes through the limiter and stops at the run deadline. [C] | `providers/football-data.ts`; `b1-ingest-isolation` tests |
+| No duplicate requests | Each task targets a distinct endpoint family [C, tested]. The run lock (TTL 360 s) prevents overlapping runs. Skip-if-fresh guards avoid re-fetching young entries. To confirm in the first real run's provider request log [pending]. | `b1-ingest-isolation`, `cron-run-lock.ts` |
+| One failure does not stop others | A 403 or exhausted timeout blocks only its endpoint; only a 429 trips the global latch, which is account-wide by design. League standings run first. [C, tested] | `rate-safe.ts`; `b1-ingest-isolation` |
+| Measurement at the first real run | Record the request count, minimum gap, peak per minute, outcome and `criticalNotRefreshed` from the run JSON (no values) | pending |

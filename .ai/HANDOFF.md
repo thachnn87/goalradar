@@ -2,11 +2,17 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-11-30
+Last Reviewed: 2026-12-02
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Preview infrastructure readiness (2026-12-02) — waiting on owner guide steps 1–6
+## Preview execution readiness (2026-12-02, second pass) — waiting on owner Gate A
+
+Read `docs/reports/goalradar-rebaseline/PREVIEW-INFRASTRUCTURE-SETUP-GUIDE.md` (gates A–E; supersedes steps 1–6 below) and `PREVIEW-ISOLATION-READINESS.md` §4 (16 cloud acceptance tests). Use the tested **Custom** Ignored Build Step commands in the guide, not the presets (preset commands are not documented). Create `goalradar-preview` only via the Gate C sequence (import with Build Command `exit 1`, then All Deployments protection + preview-only skip command). The Preview database must carry `goalradar:env = preview`: since this pass the app checks it before any KV use on Preview (`verifyPreviewMarker`), and the seed script refuses an unmarked database. After each owner gate: verify read-only, then wait. Push only on an explicit "push approved". Legacy Preview `4UGLFw7…`: recommend deletion after Gate A; not authorised for the agent.
+
+---
+
+## Preview infrastructure readiness (2026-12-02) — superseded by the second pass above
 
 Read `docs/reports/goalradar-rebaseline/PREVIEW-INFRASTRUCTURE-SETUP-GUIDE.md`. Owner first sets `goalradar-v2` Ignored Build Step to "Only build production" and re-scopes 14 variables to Production only (no redeploy), then creates `goalradar-preview-kv` (marker `goalradar:env=preview`) and `goalradar-preview` with four `PREVIEW_*` variables. Agent then verifies names/scopes, prepares the fixture `kv.json` for seeding, and — only on an explicit push approval — pushes the branch and runs guide §8. Do not claim isolation until §8 passes.
 
