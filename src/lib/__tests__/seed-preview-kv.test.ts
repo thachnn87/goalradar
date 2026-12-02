@@ -161,7 +161,7 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
         const batch = req.url?.endsWith('/pipeline');
         const cmds: unknown[][] = batch ? parsed : [parsed];
         commands.push(...cmds);
-        const reply = cmds.map((c) => ({ result: c[0] === 'GET' && c[1] === 'goalradar:env' ? marker : c[0] === 'DBSIZE' ? dbsize : 'OK' }));
+        const reply = cmds.map((c) => ({ result: c[0] === 'GET' && c[1] === 'goalradar:env' ? marker : c[0] === 'DBSIZE' ? dbsize : c[0] === 'TTL' ? 3600 : 'OK' }));
         res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify(batch ? reply : reply[0]));
       });
@@ -235,7 +235,8 @@ describe('seed-preview-kv against a local stand-in database (127.0.0.1 only)', (
       const sets = commands.filter((c) => c[0] === 'SET').map((c) => c[1]);
       expect(sets.sort()).toEqual(['goalradar:/competitions/PL/standings', 'goalradar:/matches?status=IN_PLAY,PAUSED']);
       // only GET marker, DBSIZE and SETs — never DEL/FLUSHDB/KEYS
-      expect(new Set(commands.map((c) => c[0]))).toEqual(new Set(['GET', 'DBSIZE', 'SET']));
+      expect(new Set(commands.map((c) => c[0]))).toEqual(new Set(['GET', 'DBSIZE', 'SET', 'TTL']));
+      expect(r.out).toContain('verify: marker preview; keys in database 1; written keys with TTL 2/2; missing 0; without expiry 0');
       expect(r.out).not.toContain('preview-sentinel-token');
     });
   });

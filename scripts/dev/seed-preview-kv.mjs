@@ -154,6 +154,25 @@ async function main() {
     if (!Array.isArray(results) || results.some((x) => !x || x.error !== undefined)) { console.error('write failed: the database reported an error for at least one key'); process.exit(1); }
   }
   console.log(`wrote ${entries.length} fixture keys to the allowlisted Preview database`);
+
+  // Read-back (no writes): marker still "preview", every written key present with a TTL.
+  const verifyBody = [['GET', 'goalradar:env'], ['DBSIZE'], ...entries.map((e) => ['TTL', e.key])];
+  const vr = await fetch(`${t.url}/pipeline`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${t.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(verifyBody),
+    signal: AbortSignal.timeout(10000),
+  });
+  const vres = vr.ok ? await vr.json().catch(() => null) : null;
+  if (!Array.isArray(vres) || vres.length !== verifyBody.length) { console.error('verify failed: could not read back the written keys'); process.exit(1); }
+  const markerAfter = vres[0]?.result;
+  const sizeAfter = vres[1]?.result;
+  const ttls = vres.slice(2).map((x) => x?.result);
+  const withTtl = ttls.filter((n) => typeof n === 'number' && n > 0).length;
+  const missing = ttls.filter((n) => n === -2).length;
+  const noExpiry = ttls.filter((n) => n === -1).length;
+  console.log(`verify: marker ${markerAfter === 'preview' ? 'preview' : 'NOT preview'}; keys in database ${sizeAfter}; written keys with TTL ${withTtl}/${entries.length}; missing ${missing}; without expiry ${noExpiry}; max TTL ${Math.max(0, ...ttls.filter((n) => typeof n === 'number'))}s`);
+  if (markerAfter !== 'preview' || withTtl !== entries.length) process.exit(1);
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/dev/seed-preview-kv.mjs')) {
