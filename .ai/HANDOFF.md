@@ -6,7 +6,7 @@ Last Reviewed: 2026-12-02
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
-## Gate A execution (2026-12-02) — pre-flight done; A1 waiting on owner; A2a/A2b STOPPED
+## Gate A execution (2026-12-02) — A1 DONE (Custom command saved, verified); A2a/A2b STOPPED
 
 Read `docs/reports/goalradar-rebaseline/GATE-A-EXECUTION-RECORD.md`.
 
@@ -16,7 +16,7 @@ Before-state is recorded, and it matches the baseline:
 - `origin` has 8 branches, not only `main`.
 
 Next steps:
-- **A1:** the owner saves the Custom command. The agent then verifies read-only: command text, no new deployment, Production id unchanged, home renders.
+- **A1 DONE** (owner-authorised, saved by the agent): command verified after reload, no deployment triggered, Production `2zXUdCnFA…` unchanged. Cloud proof comes at the first Preview push (expect CANCELED) and the next push to `main`.
 - **A2a is stopped.** All 9 are type Secret, with an empty Value box in Edit; a blank save is undocumented and could empty Production secrets at the next build. Re-scope them only when values are re-entered (CP5, CP6, cut-over).
 - **A2b is stopped.** The Upstash "Update Project Connection" prefix field is blank against live `KV_*` names. Never save it; never disconnect.
 - Do not start Gate B until the owner says so.

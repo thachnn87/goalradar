@@ -1,6 +1,6 @@
 # Gate A Execution Record — `goalradar-v2` build isolation and variable scopes
 
-Status: Current. **Pre-flight done. A1 ready for the owner. A2a and A2b STOPPED (Production risk, see §3–§4). Nothing has been changed in Vercel.**
+Status: Current. **A1 DONE and verified (2026-12-02, owner-authorised, saved by the agent). A2a and A2b STOPPED (Production risk, see §3–§4). No other Vercel setting changed.**
 Owner: Project maintainer
 Last Reviewed: 2026-12-02
 Update Trigger: Update when the owner saves A1, after each read-only verification, and if A2a/A2b are unblocked.
@@ -75,7 +75,18 @@ Owner steps:
 
 Rollback: Behavior → Automatic → Save.
 
-After-state: *pending owner*.
+After-state: **A1 PASS (2026-12-02).** The owner authorised the change ("OWNER-AUTHORIZED A1 EXECUTION"), and the agent saved it in the owner's signed-in Chrome.
+
+Steps:
+1. Pre-flight: project `goalradar-v2`; Production branch `main`; Behavior Automatic; 5 deployments, all Ready, none building; Production `2zXUdCnFA…` Ready.
+2. Set Behavior to **Custom**. The Command field came pre-filled with `echo "Hello World"`; that text was replaced.
+3. Before saving, a script compared the field with the approved string: exact match, 206 of 206 characters, no `maxlength`. Only the Ignored Build Step section was pending; the Node.js select still showed 24.x and its Save stayed disabled.
+4. Pressed that section's **Save**. Vercel showed the toast "Ignored build step updated".
+5. Reloaded the page: Behavior is Custom, the command matches exactly (206 characters), Node.js is still 24.x.
+
+Vercel then shows a warning icon, "Ignored Build Step Production Overrides". It is informational: the current Production deployment was built with Automatic, and the project value takes effect on the next deployment. This is expected; no action was taken.
+
+Rollback was not needed.
 
 ## 3. A2a — the 9 variables: STOPPED
 
@@ -136,16 +147,21 @@ Development scope: `vercel env pull` (Development) can still download these 5 va
 
 ## 5. Production safety checks (repeat after A1)
 
-| Check | Before | After A1 |
+| Check | Before | After A1 (2026-12-02) |
 |---|---|---|
-| Production deployment id / status | `2zXUdCnFA…` Ready | pending |
-| `www.goalradar.org` | 200 | pending |
-| `goalradar-v2.vercel.app` | 200 | pending |
-| Production variables | 15 present; none deleted | pending |
-| `goalradar-kv` connection | connected, Production + Preview + Development | pending |
-| New deployment triggered | none | pending |
+| Production deployment id / status | `2zXUdCnFA…` Ready | `2zXUdCnFA…` Ready, still current Production |
+| Production branch | `main` | `main` |
+| Deployments list | 5, newest = `2zXUdCnFA…` | same 5; **no new deployment** |
+| `www.goalradar.org` | 200 | 200. The home page renders (35,310 bytes, normal title; canonical unchanged from `main`). `/competition/PL` 200. |
+| `goalradar-v2.vercel.app` | 200 | 200, same page |
+| `goalradar.org` (apex) | 308 → www | 308 → `https://www.goalradar.org/` |
+| Variables | 15, scopes as §3 | identical names and scopes; none deleted |
+| `goalradar-kv` connection | Production, Preview, Development; 5 `KV_*`/`REDIS_URL` names | identical |
+| GitHub workflows | 4 Disabled | 4 Disabled |
 
-Status 200 and Ready are not proof that the site works. After A1 the agent also checks that the home page renders and the same deployment is serving, by deployment id from Vercel.
+What was not checked:
+- No data freshness, interactive flows or server functions beyond these two page fetches.
+- The Ignored Build Step itself is only proven in the cloud at the next Preview push (Gate E, expect `CANCELED`) and the next push to `main` (expect a build).
 
 ## 6. Other observations (no action)
 

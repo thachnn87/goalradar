@@ -13,7 +13,7 @@ Prepared by an AI agent (Claude Code). Legend: [V] verified read-only, [L] teste
 | Item | Now | Required (gate) |
 |---|---|---|
 | Projects | `goalradar-v2` only (Hobby) | + `goalradar-preview` (C) |
-| `goalradar-v2` Ignored Build Step | Automatic | Custom command, tested (A1) |
+| `goalradar-v2` Ignored Build Step | **Custom command saved 2026-12-02 (A1 done)** | Custom command, tested (A1) |
 | `goalradar-v2` protection | Vercel Authentication, Standard. Preview URLs return 302 to sign-in; `goalradar-v2.vercel.app` (a production domain) returns 200. | unchanged |
 | Variables | 14 of 15 reach Preview; the 5 KV variables reach All Environments | Production only (A2). **A2a/A2b stopped 2026-12-02**: blank-value Secret edits and the Upstash prefix field are undocumented and could break the next Production build. Held until rotation / cut-over; safe because of A1 + ADR-014 (`GATE-A-EXECUTION-RECORD.md`). |
 | Upstash | `goalradar-kv` only | + `goalradar-preview-kv` with marker (B) |
@@ -75,5 +75,5 @@ Evidence is recorded per row: deployment id, URL, HTTP status/header, log line (
 ## 5. Status
 
 - Code: ready.
-- Infrastructure: Gate A pre-flight done. A1 (Ignored Build Step) is waiting for the owner; A2a and A2b are stopped and held (see risks 4 and 4a).
+- Infrastructure: A1 (Ignored Build Step) done and verified 2026-12-02; A2a and A2b are stopped and held (see risks 4 and 4a).
 - **Isolation is not complete until all 16 rows pass on the real `goalradar-preview` + `goalradar-preview-kv`.**

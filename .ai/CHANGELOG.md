@@ -8,6 +8,12 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-02 — Gate A: A1 executed
+
+- Vercel `goalradar-v2` Ignored Build Step set to Custom with the approved command. The owner authorised it and the agent saved it.
+- Verified after a reload: exact command; no deployment triggered; Production `2zXUdCnFA…` unchanged; variables, the Upstash connection and workflows unchanged.
+- Evidence: `GATE-A-EXECUTION-RECORD.md`.
+
 ## 2026-12-02 — Gate A pre-flight
 
 - New `GATE-A-EXECUTION-RECORD.md`:

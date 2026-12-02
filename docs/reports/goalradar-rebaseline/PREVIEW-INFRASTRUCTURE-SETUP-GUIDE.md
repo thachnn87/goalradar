@@ -1,6 +1,6 @@
 # Preview Infrastructure Setup Guide
 
-Status: Current. **Gate A: A1 ready for the owner; A2a and A2b STOPPED after the pre-flight (Production risk; see `GATE-A-EXECUTION-RECORD.md`). Nothing has been executed.**
+Status: Current. **Gate A: A1 DONE (Custom command saved and verified 2026-12-02); A2a and A2b STOPPED after the pre-flight (Production risk; see `GATE-A-EXECUTION-RECORD.md`). Nothing has been executed.**
 Owner: Project maintainer
 Last Reviewed: 2026-12-02 (second pass: verified command, safe project creation, marker gate)
 Update Trigger: Update after each gate is executed or when the Vercel/Upstash UI changes.
