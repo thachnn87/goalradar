@@ -55,27 +55,44 @@ export const PREVIEW_HOST_SHA256 = new Set([
 // keys. A much larger database is not the Preview database (defence in depth).
 export const MAX_PREEXISTING_KEYS = 1000;
 
-const sha256Hex = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+export const sha256Hex = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 const isLoopback = (hostname) => hostname === '127.0.0.1' || hostname === '[::1]' || hostname === 'localhost';
 
-export function checkTarget(env, confirm) {
+/** Deterministic hostname: WHATWG URL already lower-cases and punycodes; strip one trailing dot. */
+export const normalizeHostname = (hostname) => String(hostname).toLowerCase().replace(/\.$/, '');
+
+/** The fingerprint covers the normalized hostname only — never scheme, port, path or query. */
+export function isAllowlistedHost(hostname, allowlist = PREVIEW_HOST_SHA256) {
+  return allowlist.has(sha256Hex(normalizeHostname(hostname)));
+}
+
+export function checkTarget(env, confirm, allowlist = PREVIEW_HOST_SHA256) {
   const url = env.PREVIEW_KV_REST_API_URL;
   const token = env.PREVIEW_KV_REST_API_TOKEN;
   if (!url || !token) return { ok: false, reason: 'PREVIEW_KV_REST_API_URL and PREVIEW_KV_REST_API_TOKEN must be set' };
   let parsed;
   try { parsed = new URL(url); } catch { return { ok: false, reason: 'PREVIEW_KV_REST_API_URL is not a URL' }; }
-  const host = parsed.host;
+  if (parsed.username || parsed.password) return { ok: false, reason: 'the Preview database URL must not embed credentials' };
+  if ((parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) return { ok: false, reason: 'the Preview database URL must be a bare origin (no path, query or fragment)' };
+  const hostname = normalizeHostname(parsed.hostname);
   if (env.KV_REST_API_URL) {
-    try { if (new URL(env.KV_REST_API_URL).host === host) return { ok: false, reason: 'target equals KV_REST_API_URL (production variable name) — refusing' }; } catch { /* ignore */ }
+    try { if (normalizeHostname(new URL(env.KV_REST_API_URL).hostname) === hostname) return { ok: false, reason: 'target equals KV_REST_API_URL (production variable name) — refusing' }; } catch { /* ignore */ }
   }
   // Tests run against a 127.0.0.1 stand-in; loopback can never be an Upstash database.
   const loopbackTest = env.GOALRADAR_SEED_LOOPBACK_TEST === '1' && isLoopback(parsed.hostname) && parsed.protocol === 'http:';
-  if (!loopbackTest) {
+  let origin;
+  if (loopbackTest) {
+    origin = `http://${parsed.host}`;
+  } else {
     if (parsed.protocol !== 'https:') return { ok: false, reason: 'the Preview database URL must use https' };
-    if (!PREVIEW_HOST_SHA256.has(sha256Hex(host))) return { ok: false, reason: 'target is not the allowlisted Preview database (goalradar-preview-kv) — refusing' };
+    if (parsed.port && parsed.port !== '443') return { ok: false, reason: 'the Preview database URL must use the default https port' };
+    if (!isAllowlistedHost(hostname, allowlist)) return { ok: false, reason: 'target is not the allowlisted Preview database (goalradar-preview-kv) — refusing' };
+    origin = `https://${hostname}`;
   }
-  if (confirm !== host) return { ok: false, reason: '--confirm-host must equal the Preview database host' };
-  return { ok: true, url, token, host };
+  const expectedConfirm = loopbackTest ? parsed.host : hostname;
+  if (normalizeHostname(confirm ?? '') !== expectedConfirm) return { ok: false, reason: '--confirm-host must equal the Preview database host' };
+  // Requests always go to the normalized origin; nothing from the raw URL is reused.
+  return { ok: true, url: origin, token, host: expectedConfirm };
 }
 
 async function main() {
@@ -133,10 +150,12 @@ async function main() {
       body: JSON.stringify(body),
     });
     if (!res.ok) { console.error(`write failed: HTTP ${res.status}`); process.exit(1); }
+    const results = await res.json().catch(() => null);
+    if (!Array.isArray(results) || results.some((x) => !x || x.error !== undefined)) { console.error('write failed: the database reported an error for at least one key'); process.exit(1); }
   }
   console.log(`wrote ${entries.length} fixture keys to the allowlisted Preview database`);
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/dev/seed-preview-kv.mjs')) {
-  main().catch((err) => { console.error(err instanceof Error ? err.message : String(err)); process.exit(1); });
+  main().catch(() => { console.error('failed: unexpected error — nothing more written (details suppressed to keep credentials out of logs)'); process.exit(1); });
 }

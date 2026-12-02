@@ -99,6 +99,41 @@ describe('seed-preview-kv', () => {
     expect(r.stderr).toContain('must use https');
   });
 
+  test('allowlist comparison uses the normalized hostname only (scheme/port/path/query cannot affect it)', () => {
+    const probe = `
+      import { checkTarget, sha256Hex, isAllowlistedHost } from ${JSON.stringify('file:///' + SCRIPT.replace(/\\/g, '/'))};
+      const allow = new Set([sha256Hex('example-db-1.upstash.io')]);
+      const env = (url) => ({ PREVIEW_KV_REST_API_URL: url, PREVIEW_KV_REST_API_TOKEN: 't' });
+      const r = (url, confirm = 'example-db-1.upstash.io') => { const x = checkTarget(env(url), confirm, allow); return x.ok ? 'ok:' + x.url : 'no:' + x.reason; };
+      console.log(JSON.stringify({
+        caseTrailingDot: isAllowlistedHost('Example-DB-1.UPSTASH.io.', allow),
+        plain: r('https://example-db-1.upstash.io'),
+        upper: r('https://EXAMPLE-DB-1.upstash.io/'),
+        port443: r('https://example-db-1.upstash.io:443'),
+        port8443: r('https://example-db-1.upstash.io:8443'),
+        path: r('https://example-db-1.upstash.io/pipeline'),
+        query: r('https://example-db-1.upstash.io/?x=1'),
+        userinfo: r('https://u:p@example-db-1.upstash.io'),
+        http: r('http://example-db-1.upstash.io'),
+        otherHost: r('https://prod-db-2.upstash.io', 'prod-db-2.upstash.io'),
+        lookalike: r('https://example-db-1.upstash.io.evil.test', 'example-db-1.upstash.io.evil.test'),
+      }));`;
+    const out = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { encoding: 'utf8' });
+    expect(out.status).toBe(0);
+    const res = JSON.parse(out.stdout);
+    expect(res.caseTrailingDot).toBe(true);
+    expect(res.plain).toBe('ok:https://example-db-1.upstash.io');
+    expect(res.upper).toBe('ok:https://example-db-1.upstash.io');
+    expect(res.port443).toBe('ok:https://example-db-1.upstash.io');
+    expect(res.port8443).toMatch(/^no:.*default https port/);
+    expect(res.path).toMatch(/^no:.*bare origin/);
+    expect(res.query).toMatch(/^no:.*bare origin/);
+    expect(res.userinfo).toMatch(/^no:.*embed credentials/);
+    expect(res.http).toMatch(/^no:.*must use https/);
+    expect(res.otherHost).toMatch(/^no:.*not the allowlisted/);
+    expect(res.lookalike).toMatch(/^no:.*not the allowlisted/);
+  });
+
   test('the allowlist holds exactly one pinned host hash (no plain hostname in the source)', () => {
     const src = fs.readFileSync(SCRIPT, 'utf8');
     const block = src.match(/PREVIEW_HOST_SHA256 = new Set\(\[([\s\S]*?)\]\)/);
