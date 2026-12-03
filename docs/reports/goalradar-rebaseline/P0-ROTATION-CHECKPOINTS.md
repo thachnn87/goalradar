@@ -117,6 +117,12 @@ Steps: pick a low-traffic time → (coexistence path or reset) → update variab
 6. Deployments → Redeploy Production (approval).
 7. Rollback: fix the caller; never restore an old value.
 
+**2026-12-03 addition — QStash schedule (paused).** The paused QStash schedule that calls the orchestrator carries an `Authorization: Bearer …` header built from `CRON_SECRET`. It was entered in the QStash form during the earlier incident, so the current value is treated as potentially exposed.
+- In the same sitting as steps 2–3, update that schedule's header to the new value (owner, Upstash QStash console), and **keep it paused**. QStash stays paused until its separate 401 issue is resolved (owner decision).
+- Do not paste the value anywhere else. Do not resume the schedule as part of the rotation.
+- After the redeploy, the GitHub orchestrator workflow and the Vercel daily cron (04:15 UTC) pick up the new value automatically. The Vercel cron uses the platform-injected header.
+- **Rotation itself remains an owner decision** (not executed by the agent).
+
 **Evidence → CP log:** Vercel times (3 variables), GitHub secret "Last updated" today, redeploy time.  **STOP — then CP8 validation.**
 
 ## CP7 — Environment scopes (exact changes)

@@ -167,3 +167,13 @@ Decision: GoalRadar uses football-data.org only. API-Football is retired at the 
 Rationale: GitHub auto-disabled all scheduled workflows on 2026-11-07/08 (60 days without a commit on `main`) and delivered the 15-minute schedule only every ~6 h; no public page or required pipeline on the branch reads API-Football. Evidence: `docs/reports/goalradar-rebaseline/DATA-PIPELINE-RECOVERY-AUDIT.md`, `FOOTBALL-PROVIDER-DECISION.md`.
 Consequences: CP3 becomes "retire"; the owner creates the external scheduler job at cut-over; Fixtures/Results feed failures now fail the workflow outcome gate.
 Supersedes: the api-football failover role in ADR-006/OPERATIONS "Provider Dependencies"; extends ADR-012
+
+## ADR-017: Per-Request Pages Are Shared at the Edge; Query Strings Are a Closed, Canonical Set
+
+ID: ADR-017
+Status: Accepted (2026-12-03)
+Date: 2026-12-03
+Decision: Pages rendered per request read no cookies or headers and are identical for every visitor. They are cached at the Vercel edge with `Vercel-CDN-Cache-Control` from `next.config.ts` (`/fixtures`, `/results`, `/live`, `/standings`: 120 s; `/match/:id`, `/teams/:slug`: 300 s; sitemaps: 3600 s; each with bounded stale-while-revalidate). The browser `Cache-Control` is left as Next sets it. Match-day query strings are a closed set: unknown keys, repeated, empty or mis-cased values and non-canonical key order are collapsed with a single 308 before any data read. Out-of-range or invalid values, including competition codes outside `MATCH_DAY_COMPETITION_CODES`, return 404. In-app links emit the canonical order.
+Rationale: INC-2026-12-03 exhausted the Upstash Free quota. Crawlers generated unbounded on-demand renders, and the KV client fetch is `no-store`, so `revalidate` never made match or team pages static. Next metadata routes overwrite `Cache-Control` on Vercel. `Vercel-CDN-Cache-Control` is the edge-only header that survives both; MISS → HIT was verified in Production on 2026-12-03 (deployment `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ`).
+Consequences: Data shown can be up to max-age + stale-while-revalidate old. Freshness labels come from the data's own `fetchedAt`. A new query parameter must be added to the page allow-list and `PARAM_ORDER`. A new competition must be added to `MATCH_DAY_COMPETITION_CODES`. Evidence: `docs/reports/goalradar-rebaseline/WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md`.
+Extends: ADR-012, ADR-015

@@ -8,6 +8,20 @@ Authority: Planning backlog only. Lower authority than `.ai/CURRENT_SPRINT.md` a
 
 ## P0
 
+- **Production data restore (INC-2026-12-03).** BLOCKED until `goalradar-kv` is unsuspended (Upstash Free; reset timing undocumented; no free unsuspend path). Execute `docs/reports/goalradar-rebaseline/KV-CONTROLLED-RECOVERY-RUNBOOK.md` when it is.
+- **GitHub scheduled events:** re-enabled 2026-12-03 14:27 UTC. No `schedule` event at the 15:17 UTC slot (report §0.1). Observe passively for 24 h. If still none, the owner chooses between a cron-comment commit on `main` and GitHub Support. Never add a duplicate schedule.
+- **Owner decision on the Upstash Free reset:** ask support@upstash.com for the reset anchor and whether a suspended Free database resumes automatically.
+- **Owner decision on rotation:** treat `CRON_SECRET` as potentially exposed (QStash form incident) and plan a coordinated rotation across Vercel, the GitHub secret and the paused QStash schedule.
+
+## P1 (incident follow-ups)
+
+- **Cold match-page render took 14.4 s** on 2026-12-03 14:42 UTC while KV is suspended (KV client timeouts). Re-measure after KV recovery, and bound the KV request timeout if it persists.
+- **Percent-encoded query values** (`%50%4C` = `PL`) are separate edge cache keys. The set is bounded, and the pages are noindex and robots-disallowed.
+- **`http://goalradar.org`** takes 2 hops to www (Vercel domain configuration).
+- The 404 page under `/fixtures` carries the `/fixtures` title.
+
+## P0 (documentation)
+
 - Review historical reports that still use "canonical", "source of truth", or "final verdict" language.
 - Promote still-current historical findings into authoritative docs.
 - Verify cron/cache/KV readiness before high-traffic events. See `docs/deployment/OPERATIONS.md`.

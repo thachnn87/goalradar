@@ -256,3 +256,15 @@ Full evidence: `WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md`.
 - **Gates:** lint, tsc, 752/752 tests, build, WC hash and secret scan all pass. **The infrastructure gate is BLOCKED** (KV suspended), so Production was not deployed.
 - **WP5:** NOT VERIFIED — NO SCHEDULED EVENT OBSERVED. There was no `schedule` run at or after the 13:17 UTC slot (watched until 13:51), and none repo-wide since 2026-11-08. The workflow is `active`.
 - **Recovery runbook:** `KV-CONTROLLED-RECOVERY-RUNBOOK.md`. The `ws` advisory is tracked in `SEC-ADVISORY-WS-GHSA-37g9-w4hg-h9qr.md`.
+
+### 8.8 Production release and post-deploy verification (2026-12-03, 14:32–15:55 UTC)
+
+Full evidence: `WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md` §0.
+
+- **Release (VERIFIED):** `main` `a6f143c` (bounded cache keys, edge cache for match/team/sitemaps, `ws` 8.23.1) is live as deployment `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ`. The rollback target is `2BbHF4B2AvpFrPErspm9MEQMsp73` (`d6b28dd`), still Ready.
+- **CDN (VERIFIED):** `/match/*`, `/teams/*` and the sitemaps go MISS → HIT in Production. The WP3 matrix (90 cases) in Production is identical to local.
+- **Availability (VERIFIED, 14:50 UTC):** every public route returns 200 with honest unavailable or empty states. `/world-cup-2026` serves real frozen data. The sitemap has 317 URLs.
+- **Caches self-recover (VERIFIED in code):** no purge is needed after KV returns. Procedure: runbook §13.
+- **Upstash (VERIFIED, console ~15:00 UTC):** still suspended at 664K / 500K commands, 28 GB / 10 GB, 7 MB stored. The counters are unchanged, no reset date is shown, and the only offered path is a paid upgrade (not taken).
+- **WP5:** NOT VERIFIED — NO SCHEDULE EVENT OBSERVED for the 15:17 UTC slot (watched until 15:55 UTC). The workflow is `active` and registered from `main`.
+- **Data:** still BLOCKED. The verdict stays **PARTIALLY RECOVERED — DATA RESTORE BLOCKED**.

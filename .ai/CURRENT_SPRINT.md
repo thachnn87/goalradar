@@ -2,7 +2,7 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-11-30
+Last Reviewed: 2026-12-03
 Update Trigger: Update when the active sprint objective, tasks, blockers, next action, or review date changes.
 Authority: Live sprint state only. Lower authority than `docs/architecture/DECISIONS.md`.
 

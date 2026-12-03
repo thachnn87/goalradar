@@ -3,7 +3,7 @@
 Status: Current. Verdict **PARTIALLY RECOVERED — DATA RESTORE BLOCKED**.
 Owner: Project maintainer
 Last Reviewed: 2026-12-03
-Update Trigger: Update on Production deploy of `fix/bounded-cache-keys`, on KV reset, and on the first scheduled GitHub run.
+Update Trigger: Update on KV reset, on the first scheduled GitHub run, and after data restore. (Production deploy of the branch: done, §0.)
 Authority: Evidence record for WP2 (CDN), WP3 (URLs/SEO), WP5 (scheduled orchestration), sitemap integrity and release gates. Incident: `INC-2026-12-03-KV-QUOTA-EXHAUSTION.md` §8.7.
 
 Evidence classes used: **VERIFIED** (observed in this session, method stated), **REPORTED** (from an earlier record, not re-observed), **NOT VERIFIED**, **BLOCKED**, **FAILED**.
@@ -14,6 +14,76 @@ Evidence classes used: **VERIFIED** (observed in this session, method stated), *
   - `goalradar-preview-git-fix-bounded-ca-9675d4-…vercel.app` (branch alias, `180fb2a`)
   - `goalradar-preview-bvjmbb0hu-…` (`77b40dc`)
 - **Local** is `next start` of the branch build with KV unset. Redirects and 404s happen before any data read, so they behave the same without KV.
+
+---
+
+## 0. Addendum — Production release `a6f143c` (2026-12-03, 14:32–15:00 UTC)
+
+This addendum supersedes the "NOT deployed" statements in §A, §C, §G and §H. Sections below it are kept as the pre-release record.
+
+**Release (VERIFIED, Vercel dashboard):**
+- `main` merged `fix/bounded-cache-keys` (`a02b4b6`) and `chore/ws-ghsa-37g9` (`a6f143c`), pushed 14:32:12 UTC (`d6b28dd..a6f143c`).
+- Deployment `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ`: Ready, Production, Current, `www.goalradar.org`, source `main` `a6f143c`.
+- Rollback `2BbHF4B2AvpFrPErspm9MEQMsp73` (`d6b28dd`): still Ready in Production history (re-checked ~15:00).
+- Gates on the merged tree: lint 0, tsc 0, jest 752/752, build 0, WC hash `c9498255…54aab`, `npm audit` 0, secret scan 0. `ci.yml` does not run on `main` by design; both parents passed CI.
+
+**WP2 in Production (VERIFIED, `curl -sI`, 14:42–14:43 UTC):**
+
+| Route | 1st | 2nd | 3rd |
+|---|---|---|---|
+| `/match/560668…` | MISS 14.4 s | HIT 0.127 s | HIT |
+| `/teams/57-arsenal-fc` | MISS 0.39 s | HIT | HIT |
+| `/sitemap/0`, `/2`, `/4`, `/5` | MISS | HIT (0.12–0.15 s) | HIT |
+| `/sitemap.xml` | PRERENDER | HIT | — |
+
+Browser `Cache-Control` is unchanged; the edge-only `Vercel-CDN-Cache-Control` takes effect. The §B/§H defect ("MISS on every request") is **fixed in Production**. The 14.4 s cold match render is attributed to KV client timeouts while suspended (BACKLOG P1).
+
+**WP3 in Production (VERIFIED):** the 90-case URL matrix (corrects the earlier "96") gives results **identical** to the local build: 44 cases 0 hops, 46 cases 1 hop, 0 loops. DateNav bounds, noindex and canonicals confirmed.
+
+**Smoke test (VERIFIED, 14:50 UTC):**
+
+| Route | Cache | Age | Time | Data state |
+|---|---|---|---|---|
+| `/`, `/fixtures`, `/results`, `/live`, `/standings`, `/league/premier-league/standings`, `/match/560668…`, `/teams/57-arsenal-fc` | STALE | 279–455 s | 0.12–0.52 s | unavailable (honest notices, 0 match rows) |
+| `/teams/86-real-madrid-cf` | MISS | 0 | — | unavailable |
+| `/world-cup-2026` | PRERENDER | — | — | real (frozen dataset: 41 match links, 60 rows) |
+| sitemaps | HIT | — | — | 317 URLs (12/8/163/30/104/0) |
+
+All routes return 200 with honest empty or unavailable states. No fabricated data.
+
+**Empty responses at the edge (VERIFIED in code):** every layer expires on its own (match-day 120 s, match/team 300 s, sitemaps 3,600 s, ISR 120–600 s, each plus one SWR serve; in-process memos and breaker 60 s). There is no `unstable_cache` or `use cache`. The KV sitemap cache is written only for non-empty lists. **No purge is needed after KV recovery.** Procedure: `KV-CONTROLLED-RECOVERY-RUNBOOK.md` §13.
+
+**Upstash (VERIFIED, console via Vercel SSO, ~15:00 UTC):** still "Database is suspended due to monthly bandwidth limit". 664K / 500K commands, 28 GB / 10 GB bandwidth, 7 MB storage. The counters are unchanged since the suspension. The console shows no reset date, and the only path it offers is a paid upgrade (not taken).
+
+**WP5:** see §0.1.
+
+### 0.1 WP5 — 15:17 UTC slot (observed 14:51–15:55 UTC)
+
+**Classification: NOT VERIFIED — NO SCHEDULE EVENT OBSERVED.** No downstream failure is inferred.
+
+| Question | Answer | Label |
+|---|---|---|
+| 1. `schedule` event created? | No. `GET /actions/workflows/orchestrator-cron.yml/runs` at 15:55:38 UTC: the newest run is still `46918978494` (`workflow_dispatch`, 2026-12-02 15:47:54 UTC). Repo-wide `event=schedule`: the newest is `42475828067` (`drift-scan-cron`, 2026-11-08 11:27:33 UTC) | VERIFIED (absence) |
+| 2. Expected workflow triggered? | No | VERIFIED (absence) |
+| 3. Started and completed? | Not applicable, no run | NOT VERIFIED |
+| 4. Authentication succeeded? | Not applicable, no run | NOT VERIFIED |
+| 5. Lock acquired or skipped? | Not applicable. With KV suspended, the expected result would be `503 lock_unavailable` (fail-closed) | NOT VERIFIED |
+| 6. Ingestion executed? | No | NOT VERIFIED |
+| 7. Provider requests succeeded? | None made | NOT VERIFIED |
+| 8. Data persisted? | No (KV suspended) | BLOCKED |
+
+**Registration facts (VERIFIED, GitHub REST API, 15:55 UTC):**
+- Repo public, not archived, not disabled; default branch `main`.
+- `orchestrator-cron.yml` state `active`, `updated_at` 2026-12-03T14:27:24Z (UI disable and re-enable).
+- The file on `main` has blob `90141e2…`, identical to `a6f143c`. The trigger is `schedule: cron '17 * * * *'` plus `workflow_dispatch`. The hourly cron has been on `main` since `d6b28dd` (12:12 UTC).
+- The last push to `main` was at 14:32:13Z, after the re-enable.
+- The commit authors of the last cron edits (`2c93101`, `b1cd43d`) and of `a6f143c` resolve to the GitHub account `thachnn87`.
+- githubstatus.com reported all systems operational, with Actions and Webhooks green. The last incident (11:29–11:57 UTC) ended before the re-enable. Push-triggered CI ran normally all day.
+- The other scheduled workflows (`drift-scan-cron`, `health-archive-cron`, `repair-enrichment-cron`) are still `disabled_inactivity` (not re-enabled, by design: one schedule only).
+
+**Not done (by rule):** no `workflow_dispatch` to "test" the schedule (it would hit `503 lock_unavailable` and spend KV commands for no evidence), no duplicate schedule, no QStash. The Vercel daily cron (04:15 UTC) remains the floor.
+
+**Next (FREE):** observe the 16:17 and 17:17 slots passively. If there are still none after 24 h, the owner option is a one-line cron-comment commit on `main`, which forces GitHub to re-parse the schedule, or contacting GitHub Support. Both are owner decisions.
 
 ---
 

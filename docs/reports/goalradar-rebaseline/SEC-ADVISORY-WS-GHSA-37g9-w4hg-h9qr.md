@@ -1,6 +1,6 @@
-# Security advisory: `ws` GHSA-37g9-w4hg-h9qr (open, separate remediation)
+# Security advisory: `ws` GHSA-37g9-w4hg-h9qr (remediated and deployed)
 
-Status: Open. Not waived. Not fixed on `fix/bounded-cache-keys` (unrelated change, kept out of that branch).
+Status: Remediated. `ws` 8.23.1 is deployed to Production in `a6f143c` (deployment `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ`), 2026-12-03.
 Owner: Project maintainer
 Last Reviewed: 2026-12-03
 Update Trigger: Update when the remediation branch is merged and deployed, or if the advisory changes.
@@ -41,3 +41,19 @@ Authority: Finding and remediation plan for the `ws` advisory reported by `npm a
 ## Interim
 
 Accept the risk until the remediation deploys, with this record as the tracking item. It is listed as an open gate item in the release verification report.
+
+## Resolution (2026-12-03)
+
+| Check | Result | Label |
+|---|---|---|
+| Fix commit | `8b010a3` on `chore/ws-ghsa-37g9` (lockfile only: `ws` 8.21.0 → 8.23.1) | VERIFIED |
+| Branch CI `verify` | success on `8b010a3` | VERIFIED |
+| Merged into `main` | `a6f143c` (merge), pushed 14:32:12 UTC | VERIFIED |
+| `git show a6f143c:package-lock.json` | `node_modules/ws` version 8.23.1 | VERIFIED |
+| `npm audit` on `a6f143c` | 0 vulnerabilities | VERIFIED |
+| Gates on `a6f143c` | lint 0, tsc 0, jest 752/752, build 0, WC hash unchanged | VERIFIED (local) |
+| CI on `a6f143c` itself | not run: `ci.yml` ignores pushes to `main` by design; both parents passed CI | NOT VERIFIED (by design) |
+| Production | deployment `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ`, Ready, Current, source `main` `a6f143c` | VERIFIED |
+| Rollback | `2BbHF4B2AvpFrPErspm9MEQMsp73` (`d6b28dd`) still Ready in Production history | VERIFIED |
+
+Lesson: `npm audit fix --omit=dev` pruned dev dependencies from `node_modules` and broke lint/tsc/build locally; run `npm ci` after any audit fix.

@@ -8,7 +8,15 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
-## 2026-12-03 — Bounded cache keys + edge cache for detail pages and sitemaps (branch fix/bounded-cache-keys, not deployed)
+## 2026-12-03 — Production release a6f143c (deployment 6WPAzFYU8pPRwuUR2PGkkwQXPnkZ)
+
+- Merged `fix/bounded-cache-keys` (`a02b4b6`) and `chore/ws-ghsa-37g9` (`8b010a3`: `ws` 8.21.0 → 8.23.1, GHSA-37g9-w4hg-h9qr, lockfile only).
+- Gates: lint 0, tsc 0, jest 752/752, build, `npm audit --omit=dev` 0, WC hash unchanged.
+- Production: edge MISS → HIT verified for `/match`, `/teams` and the sitemap children; the 90-case URL matrix is identical to local.
+- ADR-017.
+- GitHub `orchestrator-cron` disabled and re-enabled at 14:27 UTC to re-register the schedule.
+
+## 2026-12-03 — Bounded cache keys + edge cache for detail pages and sitemaps (branch fix/bounded-cache-keys)
 
 - Match-day pages 308 non-canonical queries: unknown or repeated keys, empty values, case and key order.
 - Closed competition set: unknown codes return 404 before any data read.

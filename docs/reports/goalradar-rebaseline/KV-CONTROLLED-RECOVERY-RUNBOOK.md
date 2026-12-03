@@ -36,7 +36,8 @@ Authority: Step order and stop rules for restoring Production data after INC-202
 
 ## Step 0 — Preconditions (all must hold; otherwise stop)
 
-- Production is `2BbHF4B2AvpFrPErspm9MEQMsp73`, or `fix/bounded-cache-keys` if the owner has deployed it. Note the rollback ID.
+- Production is `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ` (`main` `a6f143c`, deployed 2026-12-03), or a later docs-only `main` deployment. The code rollback target is `2BbHF4B2AvpFrPErspm9MEQMsp73` (`d6b28dd`). Confirm both in Vercel → Deployments.
+- `npm run check:wc-frozen` passes (`c9498255…`, 104 matches).
 - No deploy is in progress. QStash is paused. The scheduler worktree is not pushed.
 
 ## 1. Confirm KV connectivity and command availability
@@ -98,7 +99,7 @@ Authority: Step order and stop rules for restoring Production data after INC-202
 - No manual sitemap writes and no fabricated URLs.
 - Children 4 and 5 regenerate from the stored feeds and standings on every render.
   - The KV copies `goalradar:sitemap:{matches,teams}` (`SITEMAP_CACHE_TTL_SEC` = 24 h, `src/app/sitemap.ts:76`) are only the fallback when that read fails.
-  - Edge cache, if the branch is deployed: 1 h plus 24 h stale-while-revalidate. The first fetch after recovery may still serve the reduced list once.
+  - Edge cache (deployed in `a6f143c`): 1 h plus 24 h stale-while-revalidate. The first fetch after recovery may still serve the reduced list once.
 - **Expected after full recovery:** about 2,708 entries in child 4 and 111 in child 5 (Dec 2 baseline, REPORTED). Accept the real count and record any difference with its reason.
 
 ## 9. Verify counts, timestamps and freshness
@@ -130,8 +131,75 @@ Expect 200 with real data and no "temporarily unavailable" states.
 - Then record the counters and escalate to the owner. No paid upgrade.
 - Reduce load only with free measures already available: the CDN cache (branch deploy), crawler controls, and a longer cadence.
 
+## 12a. Rollback and abort conditions
+
+- **Data rollback does not exist and is not needed.** Ingestion only overwrites keys with fresher provider data, and every write is guarded by the payload guards (empty or regressed standings are refused). Never flush or delete keys to "undo" a run.
+- **Code rollback:** only if a page regression appears that is unrelated to data. In Vercel, promote `2BbHF4B2AvpFrPErspm9MEQMsp73` (instant rollback). Note that it lacks the bounded-cache-key and CDN fixes, which raises KV reads, so it is a last resort.
+- **Abort immediately** (no retry, record evidence, escalate to the owner) if any of the following happen:
+  - the console shows suspended again, or any KV command returns a quota error;
+  - `503 lock_unavailable` with KV reachable (possible stale lock: wait for the TTL, never delete it);
+  - football-data.org returns 403 for a competition that was previously available, or 429 more than once in a run;
+  - the WC hash changes;
+  - consumption crosses a step 12 threshold.
+
+## 12b. Data that ingestion can and cannot rebuild
+
+| Data | Rebuildable from football-data.org Free | Notes |
+|---|---|---|
+| Standings (PL, PD, BL1, SA, FL1, CL) | Yes | 6 calls per run |
+| Upcoming fixtures | Yes | provider upcoming window |
+| Results | **Last 30 days only** | `resultsWindow`; older results are not restored and are not claimed |
+| Today feed and live state | Yes, from the next run | live minute-by-minute history during the outage is not recoverable |
+| Team profiles (league clubs) | Yes, at 25 per run | ≈ 5 hourly runs for 111 teams |
+| National-team profiles | No | 403 on Free (REPORTED) |
+| Match detail pages | Yes | built from stored feeds, no provider call |
+| Sitemap children 4 and 5 | Yes | regenerated from the stored feeds |
+| WC-2026 (104 matches) | Not needed | frozen in the repository; KV-free |
+| DR copies `goalradar:dr:*` | Re-written by ingestion | the pre-outage copies may have expired (7-day TTL from 2026-12-02) |
+| Derived history: prediction verification, health archive, telemetry, revalidation records, enrichment (`goalradar:espn:*`, `goalradar:af:*`) | **No** | exists only in the suspended KV (no Upstash backup: Backups shows "No data", INC §8.1). If the database returns intact, it is preserved. If not, it is lost and must not be fabricated |
+
+## 13. Post-KV-recovery cache revalidation (no purge)
+
+While KV is suspended, the edge and ISR caches hold honest "unavailable" or empty renders. Every cache layer expires on its own, so **no purge is needed or allowed**. Run this after step 5 has succeeded (KV holds real data again).
+
+| Layer | Where it is set | Window after KV recovery |
+|---|---|---|
+| Edge, `/fixtures`, `/results`, `/live`, `/standings` | `next.config.ts` `matchDayCdn` | max-age 120 s + SWR 600 s |
+| Edge, `/match/:id`, `/teams/:slug` | `next.config.ts` `detailCdn` | max-age 300 s + SWR 600 s |
+| Edge, `/sitemap.xml` and `/sitemap/:file` | `next.config.ts` `sitemapCache` | max-age 3,600 s + SWR 86,400 s |
+| ISR pages (`/`, league pages) | per-route `revalidate` | 120–600 s |
+| In-process memos and KV circuit breaker | `kv-cache.ts` | 60 s |
+| KV sitemap cache `goalradar:sitemap:{matches,teams}` | `sitemap.ts` | written only when non-empty, so empty lists were never cached |
+
+Under SWR, the first request after expiry serves the stale copy once and triggers a background refresh; the next one gets fresh content.
+
+**Procedure** (read-only `curl -sI` plus a body check; never send `Authorization`):
+
+1. Wait at least 5 minutes after step 5 completes.
+2. Request each URL **twice**, about 10 s apart: `/`, `/fixtures`, `/results`, `/live`, `/standings`, `/league/premier-league/standings`, one known `/match/{id}`, and one `/teams/{id}-{slug}`.
+3. On the second request, expect `x-vercel-cache` HIT, STALE or REVALIDATED with a small `age`, and a body without "temporarily unavailable" / "could not load" / "not available right now". For any page still showing unavailable, repeat once after its max-age.
+4. Sitemaps: after up to 1 h (+1 request), re-count `/sitemap/4` and `/sitemap/5`. Expect child 4 above 104 and child 5 above 0. Record the totals against the 3,032 baseline (REPORTED).
+5. In Search Console (owner), resubmit `/sitemap.xml` only when the count has recovered.
+6. **Do not** purge the CDN, redeploy to clear caches, or add cache-busting query strings. Non-canonical query strings 308 to the canonical URL anyway.
+
+Expected extra KV load from steps 2–4 is a few dozen reads, which is negligible against the 8K/day budget.
+
 ## After recovery
 
 - Update INC §8 and the verification report. Re-count the sitemap.
 - Re-run WP5 (first scheduled event) and the historical results check.
 - **Verdict:** move to RECOVERED only when steps 5–10 pass and consumption is within budget for 24 h.
+
+## Coverage of the required restoration items
+
+| Required item | Section |
+|---|---|
+| 1. Pre-ingestion checks | Step 0, §1, §2 |
+| 2. Provider quota and rate limits | §4 |
+| 3. Lock and concurrency | §3, §5 |
+| 4. Restoration order | §5 (competitions: standings, upcoming, results) → §6 (fixtures and results) → §7 (teams, match details) → §8 (sitemap) |
+| 5. Persistence verification | §9 |
+| 6. CDN and ISR revalidation | §13 |
+| 7. Public endpoint smoke tests | §10 |
+| 8. Completeness and freshness | §9, §12b |
+| 9. Rollback and stop conditions | §12, §12a |

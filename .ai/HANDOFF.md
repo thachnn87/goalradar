@@ -2,9 +2,23 @@
 
 Status: Current
 Owner: Project maintainer
-Last Reviewed: 2026-12-02
+Last Reviewed: 2026-12-03
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
+
+## 2026-12-03 16:00 UTC — Production `a6f143c` LIVE; data restore BLOCKED (KV suspended); WP5 NOT VERIFIED
+
+Verdict: **PARTIALLY RECOVERED — DATA RESTORE BLOCKED.** Read `docs/reports/goalradar-rebaseline/WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md` §0.
+
+- **Production:** `6WPAzFYU8pPRwuUR2PGkkwQXPnkZ` (`main` `a6f143c`). Rollback: promote `2BbHF4B2AvpFrPErspm9MEQMsp73` (`d6b28dd`).
+- **Verified in Production:** edge cache for match/team/sitemaps, and URL normalisation (90-case matrix). The `ws` advisory is closed (8.23.1, audit 0).
+- **`goalradar-kv` is suspended** (664K / 500K commands, 28 / 10 GB). There is no free unsuspend path in the console and no reset date. Do not upgrade, flush or recreate it.
+  - Owner: ask support@upstash.com about the reset anchor and automatic resume.
+  - When it is reachable, follow `KV-CONTROLLED-RECOVERY-RUNBOOK.md`: §0–§12b, then §13 for the cache refresh (no purge).
+- **WP5:** no `schedule` event for 15:17 UTC (watched until 15:55). The workflow is `active` (re-enabled 14:27 UTC). Watch the later slots passively. Do not `workflow_dispatch` while KV is suspended; it only returns 503.
+  - If nothing fires within 24 h, owner options are a one-line cron-comment commit or GitHub Support.
+- **Unchanged:** QStash paused; Vercel daily 04:15 UTC cron is the floor; WC hash `c9498255…` (104 matches).
+- **`CRON_SECRET` rotation:** owner decision. CP5 in `P0-ROTATION-CHECKPOINTS.md` now includes the paused QStash header.
 
 ## 2026-12-03 release verification — branch `fix/bounded-cache-keys` READY (code gates pass), NOT deployed (KV suspended)
 
