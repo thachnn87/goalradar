@@ -125,7 +125,30 @@ function oldest(times: Array<number | null>): number | null {
  * whatever SCHEDULED/TIMED horizon the provider returned. Both depend on the
  * KV keys being populated (see DEP-2 in DATA_DISPLAY_CONTRACT.md).
  */
+/**
+ * 2026-12-03 (INC KV read amplification): /fixtures and /results render on
+ * demand for every query-string variant. The pool is identical for all of them
+ * within a day, so it is memoised in-process for a short TTL — repeated renders
+ * (crawlers walking date/filter links) cost no KV commands.
+ */
+export const MATCH_POOL_TTL_MS = 60_000;
+let _poolMemo: { day: string; exp: number; pool: Promise<MatchPool> } | null = null;
+
+/** Exposed for tests. */
+export function _resetMatchPoolMemo(): void { _poolMemo = null; }
+
 export async function getMatchPool(now = new Date()): Promise<MatchPool> {
+  const day = isoDay(now);
+  const nowMs = now.getTime();
+  if (_poolMemo && _poolMemo.day === day && _poolMemo.exp > nowMs) return _poolMemo.pool;
+  const pool = loadMatchPool(now);
+  _poolMemo = { day, exp: nowMs + MATCH_POOL_TTL_MS, pool };
+  // Never pin a failed load.
+  pool.catch(() => { if (_poolMemo?.pool === pool) _poolMemo = null; });
+  return pool;
+}
+
+async function loadMatchPool(now: Date): Promise<MatchPool> {
   const today = isoDay(now);
   const [todayFeed, leagueFeeds] = await Promise.all([
     getTodayFeedWithState(now),

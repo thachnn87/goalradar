@@ -25,7 +25,7 @@ export default function DateNav({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link href={link(prev)} className={`${chip} bg-gr-surface text-gr-muted border-gr-border hover:text-gr-text`} aria-label={`Previous day, ${dayLabel(prev, today)}`}>
+      <Link rel="nofollow" href={link(prev)} className={`${chip} bg-gr-surface text-gr-muted border-gr-border hover:text-gr-text`} aria-label={`Previous day, ${dayLabel(prev, today)}`}>
         <span aria-hidden="true">‹</span>
       </Link>
       <ul className="flex gap-1.5">
@@ -34,6 +34,7 @@ export default function DateNav({
           return (
             <li key={d}>
               <Link
+                rel="nofollow"
                 href={link(d)}
                 aria-current={active ? 'date' : undefined}
                 className={`${chip} ${active ? 'bg-gr-accent text-gr-accent-fg border-gr-accent' : 'bg-gr-surface text-gr-muted border-gr-border hover:text-gr-text'}`}
@@ -44,7 +45,7 @@ export default function DateNav({
           );
         })}
       </ul>
-      <Link href={link(next)} className={`${chip} bg-gr-surface text-gr-muted border-gr-border hover:text-gr-text`} aria-label={`Next day, ${dayLabel(next, today)}`}>
+      <Link rel="nofollow" href={link(next)} className={`${chip} bg-gr-surface text-gr-muted border-gr-border hover:text-gr-text`} aria-label={`Next day, ${dayLabel(next, today)}`}>
         <span aria-hidden="true">›</span>
       </Link>
       <form action={base} method="get" className="flex items-center gap-1.5">

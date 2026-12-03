@@ -11,7 +11,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -116,6 +116,33 @@ if (step === 'crawl') {
   } finally { srv.p.kill(); }
   const during = providerLines().slice(before);
   console.log(JSON.stringify({ step, pages, providerCallsDuringCrawl: during.length, providerPaths: during.map((d) => `${d.status} ${d.path}`).slice(0, 10), serverErrors: redact(srv.log()).split('\n').filter((l) => /⨯|Error:|TypeError|unhandled/i.test(l)).slice(0, 10) }, null, 2));
+  process.exit(0);
+}
+if (step === 'meter') {
+  // 2026-12-03: KV read budget per request — commands and response bytes, cold then warm.
+  const METER = resolve(workDir, 'kv-meter.log');
+  writeFileSync(METER, '');
+  env.HARNESS_KV_METER = METER;
+  const read = () => readFileSync(METER, 'utf8').trim().split('\n').filter(Boolean).map((l) => l.split(' '));
+  const srv = await startServer();
+  const day = (o) => new Date(Date.now() + o * 86_400_000).toISOString().slice(0, 10);
+  const urls = (nArg ? nArg.split(',') : ['/', '/live', '/fixtures', `/fixtures?date=${day(1)}`, `/fixtures?date=${day(-1)}`, `/fixtures?date=${day(400)}`,
+    '/fixtures?competition=PL', '/fixtures?status=finished', '/results', `/results?date=${day(-2)}`, '/standings', '/leagues',
+    '/league/premier-league', '/league/premier-league/standings', '/league/premier-league/fixtures', '/league/premier-league/results',
+    '/match/8000080', '/teams/990000', '/world-cup-2026', '/world-cup-2026/fixtures', '/sitemap.xml']);
+  const rows = [];
+  try {
+    for (const u of urls) {
+      for (const pass of ['cold', 'warm']) {
+        const before = read().length;
+        const r = await fetch(BASE + u, { redirect: 'manual' });
+        await r.text();
+        const lines = read().slice(before);
+        rows.push({ url: u, pass, status: r.status, kvRequests: lines.length, kvCommands: lines.reduce((s, l) => s + Number(l[0]), 0), kvBytes: lines.reduce((s, l) => s + Number(l[1]), 0), ops: [...new Set(lines.map((l) => l[2]))].join('|').slice(0, 80) });
+      }
+    }
+  } finally { srv.p.kill(); }
+  console.log(JSON.stringify({ step, rows }, null, 2));
   process.exit(0);
 }
 console.error('unknown step'); process.exit(2);

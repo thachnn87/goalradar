@@ -20,6 +20,7 @@
 import { kv } from '@vercel/kv';
 import type { Match } from './types';
 import type { MatchSnapshot } from './match-snapshot';
+import { kvBreakerOpen, tripKvBreaker } from './kv-breaker';
 
 const KV_ENABLED =
   typeof process.env.KV_REST_API_URL === 'string' &&
@@ -72,27 +73,74 @@ export function mergeSnapshotState(listMatch: Match, snapMatch: Match | undefine
  * Forward transitions only (a snapshot can never demote FINISHED → upcoming).
  * Best-effort: any KV failure returns the input unchanged.
  */
-export async function overlayMatchStates(matches: Match[]): Promise<Match[]> {
+// ---------------------------------------------------------------------------
+// 2026-12-03 (INC KV read amplification): the overlay ran a full mget of up to
+// 120 match SNAPSHOTS (large payloads) on every list render, uncached — 12–13
+// mgets per /fixtures or /results request. Crawler-driven renders exhausted the
+// Upstash Free quota (664K commands / 28 GB on 2026-12-02).
+//
+// A snapshot can only ever move a match FORWARD (scheduled → live → finished),
+// so only matches that could be in play right now are candidates. Everything
+// else (finished matches, future kick-offs) is returned unchanged with no KV
+// read. Snapshot states are cached in-process for a short TTL.
+// ---------------------------------------------------------------------------
+
+/** Kick-off window in which a listed match can have advanced: [now − 4 h, now + 15 min]. */
+export const OVERLAY_LOOKBACK_MS = 4 * 3_600_000;
+export const OVERLAY_LOOKAHEAD_MS = 15 * 60_000;
+/** In-process cache for snapshot match state (incl. "no snapshot"). */
+export const OVERLAY_CACHE_TTL_MS = 30_000;
+
+const _overlayCache = new Map<number, { match: Match | null; exp: number }>();
+
+/** Exposed for tests. */
+export function _resetOverlayCache(): void { _overlayCache.clear(); }
+
+/** True when a snapshot could still change this match's displayed state. */
+export function isOverlayCandidate(m: Match, nowMs: number = Date.now()): boolean {
+  if (m.status === 'IN_PLAY' || m.status === 'PAUSED') return true;
+  if ((STATE_RANK[m.status] ?? 0) >= STATE_RANK.FINISHED) return false;
+  const kickoff = Date.parse(m.utcDate);
+  if (!Number.isFinite(kickoff)) return false;
+  return kickoff >= nowMs - OVERLAY_LOOKBACK_MS && kickoff <= nowMs + OVERLAY_LOOKAHEAD_MS;
+}
+
+export async function overlayMatchStates(matches: Match[], nowMs: number = Date.now()): Promise<Match[]> {
   if (!KV_ENABLED || matches.length === 0) return matches;
 
   const subject = matches.slice(0, MAX_OVERLAY);
+  const candidates = subject.filter((m) => isOverlayCandidate(m, nowMs));
+  if (candidates.length === 0) return matches; // nothing can have advanced — no KV read
+  if (kvBreakerOpen(nowMs)) return matches;    // KV failing — don't add load
+
   try {
-    const snaps = await kv.mget<(MatchSnapshot | null)[]>(
-      ...subject.map((m) => `goalradar:match:${m.id}`),
-    );
+    const missing = [...new Set(candidates.map((m) => m.id))].filter((id) => {
+      const c = _overlayCache.get(id);
+      return !c || c.exp <= nowMs;
+    });
+    if (missing.length > 0) {
+      const snaps = await kv.mget<(MatchSnapshot | null)[]>(
+        ...missing.map((id) => `goalradar:match:${id}`),
+      );
+      missing.forEach((id, i) => {
+        _overlayCache.set(id, { match: snaps[i]?.match ?? null, exp: nowMs + OVERLAY_CACHE_TTL_MS });
+      });
+    }
 
     let overlaid = 0;
-    const merged = subject.map((m, i) => {
-      const out = mergeSnapshotState(m, snaps[i]?.match);
+    const merged = subject.map((m) => {
+      if (!isOverlayCandidate(m, nowMs)) return m;
+      const out = mergeSnapshotState(m, _overlayCache.get(m.id)?.match);
       if (out.status !== m.status) overlaid++;
       return out;
     });
 
     if (overlaid > 0) {
-      console.log(`[StateOverlay] advanced ${overlaid}/${subject.length} matches from snapshots`);
+      console.log(`[StateOverlay] advanced ${overlaid}/${candidates.length} matches from snapshots`);
     }
     return matches.length > MAX_OVERLAY ? [...merged, ...matches.slice(MAX_OVERLAY)] : merged;
-  } catch {
+  } catch (err) {
+    tripKvBreaker(err, nowMs);
     return matches; // overlay is best-effort — never break the page
   }
 }

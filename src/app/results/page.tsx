@@ -4,11 +4,11 @@
  * ?date= narrows to one day; ?competition= filters. Page-safe data only.
  */
 import type { Metadata } from 'next';
-import { permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 
 import { getMatchPool } from '@/lib/football-view';
 import { isoDay, matchDay, parseDayParam, shiftDay, dayLabel, longDayLabel } from '@/lib/football-day';
-import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams } from '@/lib/filters';
 import { resolveMatchListState } from '@/lib/data-status';
 import Breadcrumb from '@/components/Breadcrumb';
 import Section, { PageHeader } from '@/components/ui/Section';
@@ -33,7 +33,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
     title: pageTitle(TITLE),
     description: DESCRIPTION,
     alternates: { canonical: `${SITE_ORIGIN}/results` },
-    robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
+    robots: hasAnyParam(sp) ? { index: false, follow: false } : undefined,
     openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/results` },
   };
 }
@@ -48,6 +48,8 @@ export default async function ResultsPage({ searchParams }: { searchParams: SP }
   const now = new Date();
   const nowMs = now.getTime();
   const today = isoDay(now);
+  // 2026-12-03: bounded params — reject before any data load (no KV reads).
+  if (invalidMatchDayParams(sp, today)) notFound();
   const date = parseDayParam(sp.date, today);
 
   const pool = await getMatchPool(now);

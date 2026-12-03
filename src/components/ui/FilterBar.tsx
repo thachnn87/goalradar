@@ -23,6 +23,7 @@ export default function FilterBar({
           return (
             <li key={o.value}>
               <Link
+                rel="nofollow"
                 href={o.href}
                 aria-current={active ? 'page' : undefined}
                 className={`gr-focus inline-block whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium border transition-colors ${

@@ -24,7 +24,7 @@ import StandingsSwitcher from '@/components/ui/StandingsSwitcher';
 import StandingsTable from '@/components/StandingsTable';
 import { SITE_ORIGIN } from '@/lib/site';
 
-export const revalidate = 60;
+export const revalidate = 120; // 2026-12-03: data changes only on ingest (≥ 15 min); halves KV reads (INC KV read amplification)
 
 const BASE_URL = SITE_ORIGIN;
 const TITLE = 'GoalRadar — Live Scores, Fixtures, Results & League Tables';

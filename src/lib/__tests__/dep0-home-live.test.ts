@@ -9,10 +9,11 @@ jest.mock('@/lib/providers/manager', () => { throw new Error('home-live must not
 
 import { kv } from '@vercel/kv';
 import {
-  resolveHomeLive, readHomeLiveInputs, getHomeLive, type HomeLiveInputs,
+  resolveHomeLive, readHomeLiveInputs, getHomeLive, type HomeLiveInputs, _resetHomeLiveMemo,
   LIVE_MAIN_MAX_AGE_MS, TODAY_DELAYED_MAX_MS, TODAY_STALE_MAX_MS, LIVE_DR_MAX_AGE_MS,
 } from '@/lib/home-live';
 import type { Match, MatchStatus } from '@/lib/types';
+import { _resetKvBreaker } from '@/lib/kv-breaker';
 
 const NOW = Date.parse('2026-11-25T16:00:00Z');
 const m = (id: number, status: MatchStatus, lastUpdated = '2026-11-25T15:50:00Z') =>
@@ -24,6 +25,8 @@ const mget = kv.mget as jest.Mock;
 
 beforeEach(() => {
   mget.mockReset();
+  _resetHomeLiveMemo(); // 2026-12-03: in-process memo — isolate tests
+  _resetKvBreaker();
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   process.env.KV_REST_API_URL = 'https://fake-kv.test';
   process.env.KV_REST_API_TOKEN = 'fake-token';
@@ -106,5 +109,19 @@ describe('readHomeLiveInputs', () => {
     mget.mockClear();
     expect((await getHomeLive(new Date(NOW))).status).toBe('UNAVAILABLE');
     expect(mget).not.toHaveBeenCalled();
+  });
+});
+
+describe('readHomeLiveInputs — 2026-12-03 in-process memo (INC KV read amplification)', () => {
+  test('second read within the TTL issues no MGET; a new day or expiry re-reads', async () => {
+    const { HOME_LIVE_CACHE_TTL_MS } = await import('@/lib/home-live');
+    mget.mockResolvedValue([live([m(1, 'IN_PLAY')], 5000), null, null, null]);
+    await readHomeLiveInputs('2026-11-25', NOW);
+    await readHomeLiveInputs('2026-11-25', NOW + 1_000);
+    expect(mget).toHaveBeenCalledTimes(1);
+    await readHomeLiveInputs('2026-11-26', NOW + 2_000);
+    expect(mget).toHaveBeenCalledTimes(2);
+    await readHomeLiveInputs('2026-11-26', NOW + 2_000 + HOME_LIVE_CACHE_TTL_MS);
+    expect(mget).toHaveBeenCalledTimes(3);
   });
 });

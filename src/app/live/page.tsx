@@ -29,7 +29,7 @@ import StateMessage from '@/components/ui/StateMessage';
 import TodayFeedNotice from '@/components/ui/TodayFeedNotice';
 import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
-export const revalidate = 30;
+export const revalidate = 60; // 2026-12-03: data changes only on ingest; provider scores are delayed (INC KV read amplification)
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
@@ -43,7 +43,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
     title: pageTitle(TITLE),
     description: DESCRIPTION,
     alternates: { canonical: `${SITE_ORIGIN}/live` },
-    robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
+    robots: hasAnyParam(sp) ? { index: false, follow: false } : undefined,
     openGraph: { title: `${TITLE} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/live` },
   };
 }
