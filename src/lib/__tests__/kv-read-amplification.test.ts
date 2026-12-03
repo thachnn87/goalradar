@@ -133,7 +133,8 @@ describe('shared CDN cache for on-demand match-day pages (INC-2026-12-03)', () =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { nextConfig } = require('../../../next.config');
     const rules: { source: string; headers: { key: string; value: string }[] }[] = await nextConfig.headers();
-    const cdn = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control'));
+    const cdn = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control')
+      && ['/fixtures', '/results', '/live', '/standings'].includes(r.source));
     expect(cdn.map((r) => r.source).sort()).toEqual(['/fixtures', '/live', '/results', '/standings']);
     for (const r of cdn) {
       const v = r.headers.find((h) => h.key === 'Vercel-CDN-Cache-Control')!.value;
@@ -142,5 +143,58 @@ describe('shared CDN cache for on-demand match-day pages (INC-2026-12-03)', () =
     }
     // never on the browser Cache-Control of these pages
     expect(cdn.every((r) => !r.headers.some((h) => h.key === 'Cache-Control'))).toBe(true);
+  });
+
+  test('match and team detail pages get a 300 s edge cache (WP2), nothing else new', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { nextConfig } = require('../../../next.config');
+    const rules: { source: string; headers: { key: string; value: string }[] }[] = await nextConfig.headers();
+    const all = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control')).map((r) => r.source).sort();
+    expect(all).toEqual(['/fixtures', '/live', '/match/:id', '/results', '/sitemap.xml', '/sitemap/:file', '/sitemap/:id*.xml', '/standings', '/teams/:slug']);
+    for (const src of ['/match/:id', '/teams/:slug']) {
+      const r = rules.find((x) => x.source === src)!;
+      expect(r.headers.find((h) => h.key === 'Vercel-CDN-Cache-Control')!.value).toBe('max-age=300, stale-while-revalidate=600');
+      expect(r.headers.some((h) => h.key === 'Cache-Control')).toBe(false);
+    }
+  });
+});
+
+describe('bounded cache keys — unknown query keys collapse to the clean URL (308)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { nonCanonicalQuery } = require('@/lib/filters');
+  const F = ['date', 'competition', 'status', 'team'];
+  test.each([
+    [{}, null],
+    [{ date: '2026-12-04', competition: 'PL' }, null],
+    [{ utm_source: 'x' }, ''],
+    [{ fbclid: 'abc', competition: 'PL' }, '?competition=PL'],
+    [{ cdn: 't1', date: '2026-12-04', status: 'finished' }, '?date=2026-12-04&status=finished'],
+    [{ competition: ['PL', 'PD'] }, '?competition=PL'],
+    // WP3: case, ordering and empty values are canonicalised too
+    [{ competition: 'pl' }, '?competition=PL'],
+    [{ competition: 'ALL' }, '?competition=all'],
+    [{ competition: 'PL', date: '2026-12-04' }, '?date=2026-12-04&competition=PL'],
+    [{ date: '2026-12-04', team: '' }, '?date=2026-12-04'],
+    [{ competition: '' }, ''],
+    [{ competition: 'zz' }, null], // invalid → page 404s directly, no recase hop
+  ])('%j → %s', (sp, expected) => {
+    expect(nonCanonicalQuery(sp, F)).toBe(expected);
+  });
+
+  test('competition codes are a closed set (unknown 2–5 char codes → invalid)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { invalidMatchDayParams } = require('@/lib/filters');
+    expect(invalidMatchDayParams({ competition: 'ZZ' }, '2026-12-03')).toBe(true);
+    expect(invalidMatchDayParams({ competition: 'BL1' }, '2026-12-03')).toBe(false);
+    expect(invalidMatchDayParams({ competition: 'WC' }, '2026-12-03')).toBe(false);
+  });
+
+  test('withParams emits keys in the canonical order, so in-app links never 308', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { withParams } = require('@/components/ui/FilterBar');
+    const href: string = withParams('/fixtures', { competition: 'PL', status: 'live', team: 'Arsenal', date: '2026-12-04' });
+    expect(href).toBe('/fixtures?date=2026-12-04&competition=PL&status=live&team=Arsenal');
+    const sp = Object.fromEntries(new URL(href, 'http://x').searchParams);
+    expect(nonCanonicalQuery(sp, F)).toBeNull();
   });
 });

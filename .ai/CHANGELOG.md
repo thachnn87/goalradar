@@ -8,6 +8,16 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-03 — Bounded cache keys + edge cache for detail pages and sitemaps (branch fix/bounded-cache-keys, not deployed)
+
+- Match-day pages 308 non-canonical queries: unknown or repeated keys, empty values, case and key order.
+- Closed competition set: unknown codes return 404 before any data read.
+- `/standings` redirects in a single hop.
+- DateNav bounded at ±30 days.
+- `Vercel-CDN-Cache-Control` for `/match/:id`, `/teams/:slug` (300 s) and the sitemaps (3600 s). In Production these were MISS on every request.
+- Tests 752/752.
+- Report: `WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md`.
+
 ## 2026-12-03 — INC KV quota exhaustion fix (e0e659b)
 
 - The overlay reads snapshots only for in-play candidates, with a 30 s cache.

@@ -238,3 +238,21 @@ Never overwrite trusted completed results from football-data.org.
 | Production | **`2BbHF4B2AvpFrPErspm9MEQMsp73`**: `/fixtures`, `/results`, `/standings`, `?status=finished` MISS → HIT (age 1–2 s); browser `Cache-Control` unchanged (`private, no-store`); out-of-window date 404; apex 308 → www; robots.txt live |
 | Rollback | promote `G8HccoDwjhDxh41k7zwxcXsFAHCy` (`e0e659b`); bundle `goalradar-0344e50-2026-12-03.bundle` (verified) |
 | Scheduler | GitHub `orchestrator-cron` now `17 * * * *`. While KV is suspended each run ends `503 lock_unavailable` (fail-closed, no provider calls) and the job fails visibly. QStash stays paused (401). Vercel daily cron stays at 04:15 UTC |
+
+### 8.7 Release verification round (WP2/WP3/WP5, branch `fix/bounded-cache-keys`)
+
+Full evidence: `WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md`.
+
+- **CDN (VERIFIED, Production):**
+  - The four match-day routes cycle MISS → HIT → STALE (age > 120 s) → HIT after a background refill, then MISS once idle for more than 720 s.
+  - **Defect:** `/match/*`, `/teams/*` and the sitemaps were MISS on every request. The match and team routes are dynamic because the Upstash client fetch is `no-store`; the sitemap `Cache-Control` is replaced on Vercel.
+  - **Fix on branch:** `Vercel-CDN-Cache-Control` (300 s and 3600 s). Production effect NOT VERIFIED until deployed.
+- **URLs (VERIFIED, local build plus isolated Preview):**
+  - Unknown keys, duplicates, empty values, case variants and non-canonical key order redirect with one 308.
+  - Unknown competition codes (now a closed set), out-of-window or impossible dates and invalid status or team values return 404 before any data read.
+  - `/standings` resolves in one hop. No loops.
+  - DateNav arrows and the date picker are bounded at ±30 days.
+- **SEO (VERIFIED):** robots `?` disallows, sitemap URLs have no query string and no apex host, variant pages carry noindex with a canonical to the bare path, and apex → www is one 308. The sitemap shrank to 317 URLs while KV is suspended (BLOCKED on data).
+- **Gates:** lint, tsc, 752/752 tests, build, WC hash and secret scan all pass. **The infrastructure gate is BLOCKED** (KV suspended), so Production was not deployed.
+- **WP5:** NOT VERIFIED — NO SCHEDULED EVENT OBSERVED. There was no `schedule` run at or after the 13:17 UTC slot (watched until 13:51), and none repo-wide since 2026-11-08. The workflow is `active`.
+- **Recovery runbook:** `KV-CONTROLLED-RECOVERY-RUNBOOK.md`. The `ws` advisory is tracked in `SEC-ADVISORY-WS-GHSA-37g9-w4hg-h9qr.md`.

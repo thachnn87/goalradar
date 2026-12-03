@@ -13,7 +13,7 @@ import {
   isoDay, matchDay, parseDayParam, longDayLabel, dayLabel,
   parseStatusFilter, applyStatusFilter, applyTeamFilter, STATUS_FILTERS, shiftDay,
 } from '@/lib/football-day';
-import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams } from '@/lib/filters';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams, nonCanonicalQuery } from '@/lib/filters';
 import { resolveMatchListState } from '@/lib/data-status';
 import { lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -55,6 +55,8 @@ export default async function FixturesPage({ searchParams }: { searchParams: SP 
   const nowMs = now.getTime();
   const today = isoDay(now);
   // 2026-12-03: bounded params — reject before any data load (no KV reads).
+  const clean = nonCanonicalQuery(sp, ['date', 'competition', 'status', 'team']);
+  if (clean !== null) permanentRedirect(`/fixtures${clean}`);
   if (invalidMatchDayParams(sp, today)) notFound();
   const date = parseDayParam(sp.date, today) ?? today;
   const status = parseStatusFilter(sp.status);

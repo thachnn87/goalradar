@@ -209,11 +209,17 @@ export const nextConfig: NextConfig = {
     // not regenerate the full sitemap pipeline on every fetch.  The child
     // sitemaps (/sitemap/{id}.xml) are Next.js metadata routes with
     // force-dynamic, which would otherwise be served with no-store.
+    // WP2 (2026-12-03): Production still answered every sitemap fetch with
+    // `public, max-age=0, must-revalidate` and x-vercel-cache MISS — the
+    // Cache-Control below never reached the response (the metadata route sets
+    // its own). Vercel-CDN-Cache-Control is consumed by the edge only and is
+    // not overwritten, as on the match-day pages.
     const sitemapCache = [
       {
         key:   'Cache-Control',
         value: 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
       },
+      { key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600, stale-while-revalidate=86400' },
     ];
     // Batch 6: a Preview deployment is never indexable, independent of the
     // platform default (VERCEL_ENV is set by Vercel at build time).
@@ -232,9 +238,20 @@ export const nextConfig: NextConfig = {
     const matchDayCdn = [
       { key: 'Vercel-CDN-Cache-Control', value: 'max-age=120, stale-while-revalidate=600' },
     ];
+    // WP2 (2026-12-03): /match/[id] and /teams/[slug] export revalidate = 300 but
+    // are rendered per request (Production: x-vercel-cache MISS on every hit,
+    // Cache-Control private/no-store; absent from the prerender manifest) because
+    // the KV client's fetch is no-store. Neither page reads cookies or headers,
+    // so the edge may share each URL for the same 300 s the page intends.
+    const detailCdn = [
+      { key: 'Vercel-CDN-Cache-Control', value: 'max-age=300, stale-while-revalidate=600' },
+    ];
     return [
       { source: '/sitemap.xml',       headers: sitemapCache },
+      { source: '/match/:id',         headers: detailCdn },
+      { source: '/teams/:slug',       headers: detailCdn },
       { source: '/sitemap/:id*.xml',  headers: sitemapCache },
+      { source: '/sitemap/:file',     headers: sitemapCache },
       { source: '/fixtures',          headers: matchDayCdn },
       { source: '/results',           headers: matchDayCdn },
       { source: '/live',              headers: matchDayCdn },

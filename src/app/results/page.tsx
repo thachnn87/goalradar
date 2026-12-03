@@ -8,7 +8,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 
 import { getMatchPool } from '@/lib/football-view';
 import { isoDay, matchDay, parseDayParam, shiftDay, dayLabel, longDayLabel } from '@/lib/football-day';
-import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams } from '@/lib/filters';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams, nonCanonicalQuery } from '@/lib/filters';
 import { resolveMatchListState } from '@/lib/data-status';
 import Breadcrumb from '@/components/Breadcrumb';
 import Section, { PageHeader } from '@/components/ui/Section';
@@ -49,6 +49,8 @@ export default async function ResultsPage({ searchParams }: { searchParams: SP }
   const nowMs = now.getTime();
   const today = isoDay(now);
   // 2026-12-03: bounded params — reject before any data load (no KV reads).
+  const clean = nonCanonicalQuery(sp, ['date', 'competition']);
+  if (clean !== null) permanentRedirect(`/results${clean}`);
   if (invalidMatchDayParams(sp, today)) notFound();
   const date = parseDayParam(sp.date, today);
 

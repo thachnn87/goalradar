@@ -34,12 +34,17 @@ export default async function StandingsPage({
 }: {
   searchParams: Promise<{ competition?: string | string[] }>;
 }) {
-  const { competition } = await searchParams;
+  const sp = (await searchParams) as Record<string, string | string[] | undefined>;
+  // 2026-12-03 (bounded cache keys): the page renders only bare /standings, so any
+  // query collapses in ONE 308 — straight to the league table for a recognised
+  // ?competition= (first value wins), otherwise to /standings.
+  const competition = sp.competition;
   const code = Array.isArray(competition) ? competition[0] : competition;
   if (code) {
     const dest = legacyCompetitionDestination(code, 'standings');
-    if (dest) permanentRedirect(dest);
+    permanentRedirect(dest ?? '/standings');
   }
+  if (Object.values(sp).some((v) => v !== undefined)) permanentRedirect('/standings');
 
   const views = await Promise.all(LEAGUES.map((l) => getLeagueView(l.slug)));
 

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PARAM_ORDER } from '@/lib/filters';
 
 export interface FilterOption { value: string; label: string; href: string }
 
@@ -45,7 +46,11 @@ export default function FilterBar({
 /** Build a URL with updated search params (drops empty / default values). */
 export function withParams(base: string, params: Record<string, string | undefined>): string {
   const sp = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v) sp.set(k, v);
+  // Keys in the canonical order the pages enforce (filters.nonCanonicalQuery),
+  // so in-app links never cost a 308.
+  const rank = (k: string) => { const i = PARAM_ORDER.indexOf(k); return i < 0 ? PARAM_ORDER.length : i; };
+  const entries = Object.entries(params).sort((a, b) => rank(a[0]) - rank(b[0]));
+  for (const [k, v] of entries) if (v) sp.set(k, v);
   const q = sp.toString();
   return q ? `${base}?${q}` : base;
 }
