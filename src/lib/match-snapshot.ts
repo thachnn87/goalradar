@@ -45,6 +45,7 @@
 
 import { cache } from 'react';
 import { kv }   from '@vercel/kv';
+import { kvBreakerOpen, tripKvBreaker } from './kv-breaker';
 import { recordDataSource, getDataSourceStats } from './data-source-tracker';
 import { recordSnapshotFetch }                  from './match-perf-tracker';
 import { getStaticGroupMatches } from '@/data/worldcup/loader';
@@ -236,7 +237,7 @@ function isLiveStatus(status: MatchDetail['status']): boolean {
  * Returns null on miss, KV error, or when KV is not configured.
  */
 async function readMatchDetailFromKV(matchId: string): Promise<MatchDetail | null> {
-  if (!KV_ENABLED) return null;
+  if (!KV_ENABLED || kvBreakerOpen()) return null;
   try {
     const raw = await kv.get<KVEntry<MatchDetail>>(`goalradar:/matches/${matchId}`);
     if (!raw) return null;
@@ -244,7 +245,8 @@ async function readMatchDetailFromKV(matchId: string): Promise<MatchDetail | nul
     console.log(`[Snapshot] kv-detail-hit match:${matchId} | age=${ageS}s`);
     recordDataSource('kv');
     return raw.data;
-  } catch {
+  } catch (err) {
+    tripKvBreaker(err);
     return null;
   }
 }
@@ -255,7 +257,7 @@ async function readMatchDetailFromKV(matchId: string): Promise<MatchDetail | nul
 
 /** Read snapshot from KV.  Returns null on miss, error, or if match is live. */
 async function readKVSnapshot(matchId: string): Promise<MatchSnapshot | null> {
-  if (!KV_ENABLED) return null;
+  if (!KV_ENABLED || kvBreakerOpen()) return null;
 
   try {
     const raw = await kv.get<MatchSnapshot>(kvKey(matchId));
@@ -285,6 +287,7 @@ async function readKVSnapshot(matchId: string): Promise<MatchSnapshot | null> {
       `[Snapshot] KV read error for match:${matchId}:`,
       err instanceof Error ? err.message : String(err),
     );
+    tripKvBreaker(err);
     return null;
   }
 }
@@ -348,7 +351,7 @@ export async function writeKVSnapshot(matchId: string, snapshot: MatchSnapshot):
 
 /** Read disaster-recovery snapshot.  Returns null on miss or error. */
 async function readDRSnapshot(matchId: string): Promise<MatchSnapshot | null> {
-  if (!KV_ENABLED) return null;
+  if (!KV_ENABLED || kvBreakerOpen()) return null;
 
   try {
     const raw = await kv.get<MatchSnapshot>(drKey(matchId));
@@ -365,6 +368,7 @@ async function readDRSnapshot(matchId: string): Promise<MatchSnapshot | null> {
       `[DR] read error for match:${matchId}:`,
       err instanceof Error ? err.message : String(err),
     );
+    tripKvBreaker(err);
     return null;
   }
 }
@@ -879,10 +883,24 @@ export const getOrBuildMatchSnapshot: (matchId: string) => Promise<MatchSnapshot
     // Prevents multiple Vercel function instances from building the same
     // snapshot in parallel (each would make independent provider calls).
     // Lock TTL = 60 s — long enough for a full build to complete.
-    if (KV_ENABLED) {
+    // 2026-12-03 (INC KV suspension): a KV *error* is not lock contention.
+    // Previously `.catch(() => null)` turned every failed SET NX into
+    // "another instance building" and slept 3 s on each cold render while KV
+    // was suspended. Now: breaker open → no lock attempt; KV error → trip the
+    // breaker and build immediately (the build is KV-only, no provider calls,
+    // and the same "build anyway" path the wait already fell through to).
+    // A genuine null from SET NX (lock held) still waits as before.
+    if (KV_ENABLED && !kvBreakerOpen()) {
       const lockKey  = `goalradar:lock:snapshot:${matchId}`;
-      const acquired = await kv.set(lockKey, '1', { nx: true, ex: 60 }).catch(() => null);
-      if (!acquired) {
+      let lockError = false;
+      const acquired = await kv.set(lockKey, '1', { nx: true, ex: 60 }).catch((err: unknown) => {
+        lockError = true;
+        tripKvBreaker(err);
+        return null;
+      });
+      if (lockError) {
+        console.warn(`[Snapshot] KV-LOCK error match:${matchId} — KV unavailable, building without lock (no wait)`);
+      } else if (!acquired) {
         // Another instance is already building — wait briefly then re-read KV.
         console.log(`[Snapshot] LOCK-MISS match:${matchId} — another instance building, waiting 3s`);
         await new Promise<void>((r) => setTimeout(r, 3_000));

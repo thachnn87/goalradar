@@ -27,6 +27,7 @@
 
 import { kv } from '@vercel/kv';
 import { readKVOnly } from './kv-cache';
+import { kvBreakerOpen, tripKvBreaker } from './kv-breaker';
 import type { Match } from './types';
 import { recordAuthorityRead } from './authority-telemetry';
 import type { MatchSnapshot } from './match-snapshot';
@@ -556,7 +557,8 @@ export async function readAuthorityCache(
   // the synthetic pre-draw tournament. Also future-proofs against re-seeding.
   const realOnly = (ms: CanonicalMatch[]): CanonicalMatch[] => ms.filter((m) => m.id > 0);
 
-  if (KV_ENABLED) {
+  // 2026-12-03 (INC KV suspension): page-safe reads honour the KV breaker.
+  if (KV_ENABLED && !kvBreakerOpen()) {
     // ── 1. Primary key ────────────────────────────────────────────────────
     try {
       const envelope = await kv.get<AuthorityCacheEnvelope>(AUTHORITY_KEY);
@@ -571,10 +573,11 @@ export async function readAuthorityCache(
         `[Authority] primary read error:`,
         err instanceof Error ? err.message : String(err),
       );
+      tripKvBreaker(err);
     }
 
     // ── 2. DR key ─────────────────────────────────────────────────────────
-    try {
+    if (!kvBreakerOpen()) try {
       const drEnvelope = await kv.get<AuthorityCacheEnvelope>(AUTHORITY_DR_KEY);
       if (drEnvelope !== null && drEnvelope.version === 1 && Array.isArray(drEnvelope.matches)) {
         // WC-LIVE-STATE: if the DR cache has live matches and is older than
@@ -607,6 +610,7 @@ export async function readAuthorityCache(
         `[Authority] DR read error:`,
         err instanceof Error ? err.message : String(err),
       );
+      tripKvBreaker(err);
     }
   }
 
@@ -617,7 +621,7 @@ export async function readAuthorityCache(
   // Write-back: cache the cold-rebuild result to primary KV so subsequent
   // reads within the TTL window are served from primary instead of triggering
   // another cold rebuild (thundering-herd guard for orchestrator-down scenarios).
-  if (KV_ENABLED) {
+  if (KV_ENABLED && !kvBreakerOpen()) {
     const todayUTC = builtAt.split('T')[0];
     const liveCount = matches.filter(m => m.state === 'live').length;
     const ttlTier   = deriveTtlTier(matches, todayUTC);

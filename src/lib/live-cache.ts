@@ -34,6 +34,7 @@
  */
 
 import { kv } from '@vercel/kv';
+import { kvBreakerOpen, tripKvBreaker } from './kv-breaker';
 import type { Match } from './types';
 import { LIVE_FEED_FRESH_MAX_MS } from './match-feed-policy';
 import { formatLog } from './tracing';
@@ -96,13 +97,14 @@ interface KVEntry {
 }
 
 async function kvGet(key: string): Promise<KVEntry | null> {
-  if (!KV_ENABLED) return null;
+  if (!KV_ENABLED || kvBreakerOpen()) return null;
   try {
     return await kv.get<KVEntry>(key);
   } catch (err) {
     console.error(formatLog(
       `[LIVE CACHE] KV read error on ${key}: ${err instanceof Error ? err.message : String(err)}`,
     ));
+    tripKvBreaker(err);
     return null;
   }
 }
