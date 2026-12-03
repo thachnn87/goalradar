@@ -27,6 +27,15 @@ export class SeasonUnverifiedError extends Error {
   }
 }
 
+/**
+ * 2026-12-03 (INC KV suspension, checkpoint 03 D1): the KV store is failing
+ * (breaker open), so "no stored data" does not prove that a record is unknown.
+ * Pages must render a temporary-unavailability state, never notFound().
+ */
+export class KvUnavailableError extends Error {
+  constructor() { super('Stored data temporarily unavailable (KV unavailable)'); this.name = 'KvUnavailableError'; }
+}
+
 export class ApiUnavailableError extends Error {
   /**
    * `not_configured` (Batch 0): the provider's API key is not set, so no request
