@@ -85,8 +85,8 @@ export function mergeSnapshotState(listMatch: Match, snapMatch: Match | undefine
 // read. Snapshot states are cached in-process for a short TTL.
 // ---------------------------------------------------------------------------
 
-/** Kick-off window in which a listed match can have advanced: [now − 4 h, now + 15 min]. */
-export const OVERLAY_LOOKBACK_MS = 4 * 3_600_000;
+/** Kick-off window in which a listed match can have advanced: [now − 6 h, now + 15 min]. */
+export const OVERLAY_LOOKBACK_MS = 6 * 3_600_000; // covers delays, extra time, penalties (in-play statuses are always candidates)
 export const OVERLAY_LOOKAHEAD_MS = 15 * 60_000;
 /** In-process cache for snapshot match state (incl. "no snapshot"). */
 export const OVERLAY_CACHE_TTL_MS = 30_000;

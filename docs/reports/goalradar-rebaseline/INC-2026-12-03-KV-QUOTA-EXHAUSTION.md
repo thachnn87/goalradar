@@ -171,3 +171,59 @@ Unknown (Upstash docs): the reset anchor (calendar month or rolling), whether a 
 | Breaker | Runtime log `[KV-BREAKER] OPEN for 60s — ERR This database has reached current Fixed plan limits…`: at most one probe per instance per minute |
 | Rollback | Promote `ER9LL7h24eHeihYDxTR9K2zbLsj9` (`98edd22`) or `CoRZF82D…` (`bd73aa4`); bundle `C:\dev\goalradar-backups\goalradar-18bdd2f-2026-12-03.bundle` (sha256 `4576a67a…`, verified) |
 | WC frozen dataset | `c9498255d554bb46…`, 104 matches, unchanged before and after |
+
+## 8. Stabilisation round (2026-12-03, branch `fix/free-tier-stabilization`)
+
+### 8.1 Backups and DR (WP1), verified 12:10 UTC
+
+- The Upstash console → `goalradar-kv` → Backups shows **"No data"**: no daily backup and no exports exist.
+- The `goalradar:dr:*` copies live **inside the same suspended database**. They are not independently recoverable while it is suspended.
+- What happens to TTLs during suspension is undocumented. Assume the copies written on 2026-12-02 (7-day TTL) are gone by 2026-12-09.
+- Impact is low. Standings, fixtures, 30 days of results, team profiles and match details are all **re-derivable by one ingestion** from football-data.org. The WC-2026 archive is in the repository (`c9498255…`, 104 matches) and needs no KV.
+- Restoring data therefore means waiting for the database to be reachable again, then one controlled ingestion. No backup restore is involved.
+
+### 8.2 Corrections
+
+| Item | Change | Why |
+|---|---|---|
+| Overlay look-back | 4 h → **6 h** (`OVERLAY_LOOKBACK_MS`) | covers long delays, extra time and penalties; `IN_PLAY`/`PAUSED` are always candidates at any age |
+| Shared CDN cache | `Vercel-CDN-Cache-Control: max-age=120, stale-while-revalidate=600` on `/fixtures`, `/results`, `/live`, `/standings` (`next.config.ts`) | these pages are dynamic (searchParams) and were a function invocation plus KV read per request on whichever instance served them. Responses do not vary per user (no cookies or headers are read). The Vercel edge now serves repeats for all instances; browsers still revalidate |
+| GitHub `orchestrator-cron` | `*/15` → **`17 * * * *`** (hourly, off the top of the hour) | a run costs about 106 KV commands even when skip-if-fresh avoids provider calls. Hourly is the free-tier baseline |
+
+### 8.3 Corrected budget (replaces §4 "start at 30 min")
+
+Baseline **hourly**: 24 runs × about 106 = **≈ 2.5K commands per day**, plus pages ≈ 3–5K, gives **≈ 5.5–7.5K per day** (34–47 % of the ≈ 16K daily allowance), under the 8K target. This is an estimate until measured after recovery.
+
+A 30-min cadence is allowed only when measured usage over 3 days stays below 6K per day.
+
+### 8.4 SEO review of the crawler controls
+
+- `robots.txt` `Disallow: /fixtures?` and similar are prefix rules. They block only URLs with a query string; the bare canonical paths stay crawlable.
+- A blocked URL cannot be fetched, so its `noindex` is not seen. Google can, rarely, list a blocked URL without content if it is linked externally. Mitigations: the variant links are `rel="nofollow"`, the canonical points to the bare path, and the variants are not in the sitemap.
+- Date pages are noindex variants by design; they are not intended for indexing. Canonical pages are unaffected and the sitemap is unchanged.
+
+### 8.5 Secondary free provider evaluation (WP5): research only, not integrated
+
+Official pages read on 2026-12-03 (no sign-up, no API calls).
+
+**football-data.org (primary).** Free: 10 calls per minute, 12 competitions including all six MVP, "Scores delayed".
+- The terms (2018) do not address commercial use; email info@football-data.org to confirm.
+- Credit required: "Football data provided by the Football-Data.org API".
+
+**API Ninjas: fails.** The free tier is "personal, non-commercial" only and forbids caching and storage.
+
+**TheSportsDB: fails.** The free key is for development; results and tables are capped (next/previous = 1, table = 5); live data is premium.
+
+**SportScore: conditional pass.**
+- About 10K requests per day per IP, no key, live with ≤ 60 s cache.
+- Commercial use is allowed with a dofollow "Powered by SportScore" badge on every page, but the "early-stage" wording is undefined.
+- Only `premier-league` and `uefa-champions-league` are confirmed; the other four are undocumented.
+- No date or competition filter, so it fits a live overlay, not a source of record.
+
+Gates before any integration:
+1. Confirm the four league slugs.
+2. Accept the badge.
+3. Get written confirmation of free commercial use.
+4. Human legal review (organisation policy).
+
+Never overwrite trusted completed results from football-data.org.
