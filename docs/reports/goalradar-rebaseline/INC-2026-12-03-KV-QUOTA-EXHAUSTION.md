@@ -158,3 +158,16 @@ Unknown (Upstash docs): the reset anchor (calendar month or rolling), whether a 
 - Ingestion frequency is limited by the scheduler (QStash 401 open; GitHub schedule not firing).
 - Match-page crawl volume is the largest unknown in the budget.
 - Non-Google crawlers may ignore `robots.txt`. Variant renders now cost 0 KV, but they still use Vercel function invocations (Hobby free allowance).
+
+## 7. Deployment (2026-12-03)
+
+| Item | Value |
+|---|---|
+| Branch | `fix/kv-read-amplification` @ `18bdd2f` (pushed) |
+| Preview | `goalradar-preview` `GeAAhmUvHMxFhcUYS8yzKoNHnx9V`. Cloud checks: robots.txt disallows; `/fixtures?date=2028-01-07`, `?date=yesterday`, `?status=everything`, `/results?date=2026-10-01` → 404 `noindex`; `?status=finished` → 200 `noindex, nofollow`; `rel="nofollow"` on date and filter links; canonical pages unchanged |
+| Merge | `e0e659b` (`--no-ff`, tree identical to `18bdd2f`); `git push origin main` `98edd22..e0e659b`, no force |
+| Production | **`G8HccoDwjhDxh41k7zwxcXsFAHCy`**: Ready, `goalradar-preview` "Canceled by Ignored Build Step" for `main` |
+| Smoke test | apex 308 → www; `/`, `/live`, `/fixtures`, `/results`, `/standings`, `/leagues`, PL standings, WC hub and bracket, team page, sitemap all 200; new robots.txt live; bounded params 404; no Preview banner. Data still "temporarily unavailable" (KV suspended): expected and honestly labelled |
+| Breaker | Runtime log `[KV-BREAKER] OPEN for 60s — ERR This database has reached current Fixed plan limits…`: at most one probe per instance per minute |
+| Rollback | Promote `ER9LL7h24eHeihYDxTR9K2zbLsj9` (`98edd22`) or `CoRZF82D…` (`bd73aa4`); bundle `C:\dev\goalradar-backups\goalradar-18bdd2f-2026-12-03.bundle` (sha256 `4576a67a…`, verified) |
+| WC frozen dataset | `c9498255d554bb46…`, 104 matches, unchanged before and after |

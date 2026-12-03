@@ -6,6 +6,19 @@ Last Reviewed: 2026-12-02
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## INC-2026-12-03 KV quota exhaustion — fix DEPLOYED; data outage continues until the Upstash Free quota resets
+
+Read `docs/reports/goalradar-rebaseline/INC-2026-12-03-KV-QUOTA-EXHAUSTION.md`.
+
+- **FREE-ONLY policy:** no upgrades or billing.
+- `goalradar-kv` is suspended (664K/500K commands, 28/10 GB), caused by crawler-driven `/fixtures` renders × uncached snapshot MGETs.
+- The fix is live: Production `G8HccoDwjhDxh41k7zwxcXsFAHCy` @ `e0e659b`, measured 371 → 26 KV commands for the same 42 requests.
+- Do not flush or recreate KV.
+- When it unsuspends: run one Vercel-cron controlled ingestion, then verify.
+- Scheduler: Vercel daily 04:15 UTC; QStash paused (401); GitHub schedule not firing. Use a 30-min cadence, not 15 (budget §4).
+
+---
+
 ## Gate B (2026-12-02) — COMPLETE: goalradar-preview-kv (separate Upstash account, Free, us-east-1), marker verified; next is Gate C (owner go-ahead)
 
 Read `docs/reports/goalradar-rebaseline/GATE-B-EXECUTION-RECORD.md`.

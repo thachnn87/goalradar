@@ -8,6 +8,18 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-03 — INC KV quota exhaustion fix (e0e659b)
+
+- The overlay reads snapshots only for in-play candidates, with a 30 s cache.
+- KV breaker (60 s).
+- Pool and home/live memo (60 s).
+- Bounded match-day params (404).
+- noindex,nofollow + rel=nofollow + robots.txt `?` disallows.
+- revalidate tuned.
+- Harness KV meter.
+- Tests 736/736.
+- Report: `INC-2026-12-03-KV-QUOTA-EXHAUSTION.md`.
+
 ## 2026-12-02 — Sitemap & technical SEO integrity audit (deployed)
 
 - Verified Production sitemap index + 6 children: 3,032 www URLs, 0 duplicates/redirects/noindex/internal; 800 URLs fetched, all 200 + self-canonical.
