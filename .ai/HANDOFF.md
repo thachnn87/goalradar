@@ -16,7 +16,9 @@ Read `docs/reports/goalradar-rebaseline/WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12
   - `/match/*`, `/teams/*` and `/sitemap/*.xml` show `x-vercel-cache` HIT on the second request;
   - the WP3 matrix in the report.
 - **Rollback:** promote `2BbHF4B2AvpFrPErspm9MEQMsp73`.
-- GitHub `orchestrator-cron` has fired no scheduled run since 2026-11-07, although the workflow is `active`; see report §7.
+- **WP5 is NOT VERIFIED — NO SCHEDULED EVENT OBSERVED.** GitHub `orchestrator-cron` is `active`, but there has been no `schedule` run since 2026-11-07, including the 13:17 UTC slot on Dec 3 (report §D). Owner option: in the Actions UI, disable and then re-enable the workflow.
+- **When KV unsuspends,** follow `docs/reports/goalradar-rebaseline/KV-CONTROLLED-RECOVERY-RUNBOOK.md`.
+- **`ws` advisory:** separate branch; see `SEC-ADVISORY-WS-GHSA-37g9-w4hg-h9qr.md`.
 
 ## INC-2026-12-03 KV quota exhaustion — fix DEPLOYED; data outage continues until the Upstash Free quota resets
 

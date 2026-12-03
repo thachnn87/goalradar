@@ -254,3 +254,5 @@ Full evidence: `WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md`.
   - DateNav arrows and the date picker are bounded at ±30 days.
 - **SEO (VERIFIED):** robots `?` disallows, sitemap URLs have no query string and no apex host, variant pages carry noindex with a canonical to the bare path, and apex → www is one 308. The sitemap shrank to 317 URLs while KV is suspended (BLOCKED on data).
 - **Gates:** lint, tsc, 752/752 tests, build, WC hash and secret scan all pass. **The infrastructure gate is BLOCKED** (KV suspended), so Production was not deployed.
+- **WP5:** NOT VERIFIED — NO SCHEDULED EVENT OBSERVED. There was no `schedule` run at or after the 13:17 UTC slot (watched until 13:51), and none repo-wide since 2026-11-08. The workflow is `active`.
+- **Recovery runbook:** `KV-CONTROLLED-RECOVERY-RUNBOOK.md`. The `ws` advisory is tracked in `SEC-ADVISORY-WS-GHSA-37g9-w4hg-h9qr.md`.
