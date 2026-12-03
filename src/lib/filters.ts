@@ -27,6 +27,41 @@ export function applyCompetitionFilter(matches: readonly Match[], code: string):
   return code === 'all' ? [...matches] : matches.filter((m) => m.competition?.code === code);
 }
 
+/**
+ * 2026-12-03 (INC KV read amplification): match-day pages accept only a bounded
+ * set of query values. Anything else is rejected with 404 BEFORE any data is
+ * loaded, so crawlers cannot generate unlimited distinct on-demand renders.
+ *   date        YYYY-MM-DD within ±MATCH_DAY_PARAM_MAX_DAYS of today (the data window)
+ *   competition 'all' or a 2–5 char code
+ *   status      one of STATUS_FILTER_VALUES
+ *   team        ≤ 40 chars of letters, digits, spaces, . ' -
+ * Unknown keys are ignored (they do not change the render).
+ */
+export const MATCH_DAY_PARAM_MAX_DAYS = 30;
+export const STATUS_FILTER_VALUES = ['all', 'live', 'upcoming', 'finished'] as const;
+
+export function invalidMatchDayParams(
+  sp: Record<string, string | string[] | undefined>,
+  todayIso: string,
+): boolean {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? (v.length === 1 ? v[0] : '\u0000') : v);
+  const date = one(sp.date);
+  if (date !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return true;
+    const t = Date.parse(`${date}T00:00:00Z`);
+    if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== date) return true;
+    const diff = Math.abs(t - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000;
+    if (diff > MATCH_DAY_PARAM_MAX_DAYS) return true;
+  }
+  const competition = one(sp.competition);
+  if (competition !== undefined && competition !== 'all' && !/^[A-Za-z0-9]{2,5}$/.test(competition)) return true;
+  const status = one(sp.status);
+  if (status !== undefined && !(STATUS_FILTER_VALUES as readonly string[]).includes(status)) return true;
+  const team = one(sp.team);
+  if (team !== undefined && (team.length > 40 || !/^[\p{L}\p{N} .'-]*$/u.test(team))) return true;
+  return false;
+}
+
 /** Any query param present → page variant is noindex,follow (canonical is the bare path). */
 export function hasAnyParam(sp: Record<string, string | string[] | undefined>): boolean {
   return Object.values(sp).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));

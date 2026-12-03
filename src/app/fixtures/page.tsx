@@ -6,14 +6,14 @@
  * Data: existing page-safe feeds only (football-view.getMatchPool).
  */
 import type { Metadata } from 'next';
-import { permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 
 import { getMatchPool } from '@/lib/football-view';
 import {
   isoDay, matchDay, parseDayParam, longDayLabel, dayLabel,
   parseStatusFilter, applyStatusFilter, applyTeamFilter, STATUS_FILTERS, shiftDay,
 } from '@/lib/football-day';
-import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams } from '@/lib/filters';
 import { resolveMatchListState } from '@/lib/data-status';
 import { lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -41,7 +41,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
     title: pageTitle(title),
     description: DESCRIPTION,
     alternates: { canonical: `${SITE_ORIGIN}/fixtures` },
-    robots: hasAnyParam(sp) ? { index: false, follow: true } : undefined,
+    robots: hasAnyParam(sp) ? { index: false, follow: false } : undefined,
     openGraph: { title: `${title} | GoalRadar`, description: DESCRIPTION, type: 'website', url: `${SITE_ORIGIN}/fixtures` },
   };
 }
@@ -54,6 +54,8 @@ export default async function FixturesPage({ searchParams }: { searchParams: SP 
   const now = new Date();
   const nowMs = now.getTime();
   const today = isoDay(now);
+  // 2026-12-03: bounded params — reject before any data load (no KV reads).
+  if (invalidMatchDayParams(sp, today)) notFound();
   const date = parseDayParam(sp.date, today) ?? today;
   const status = parseStatusFilter(sp.status);
   const team = (Array.isArray(sp.team) ? sp.team[0] : sp.team)?.slice(0, 40) ?? '';

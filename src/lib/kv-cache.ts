@@ -29,6 +29,7 @@
 
 import { kv } from '@vercel/kv';
 import { recordDataSource } from './data-source-tracker';
+import { kvBreakerOpen, tripKvBreaker } from './kv-breaker';
 
 // ---------------------------------------------------------------------------
 // Availability guard
@@ -318,7 +319,7 @@ export function getKVCacheStats() {
  * keeping KV warm via `withKVCache` / `refreshEndpoint`.
  */
 export async function readKVOnly<T>(key: string): Promise<T | null> {
-  if (!KV_ENABLED) return null;
+  if (!KV_ENABLED || kvBreakerOpen()) return null;
   const kvKey       = `goalradar:${key}`;
   const disasterKey = `goalradar:dr:${key}`;
   try {
@@ -337,6 +338,7 @@ export async function readKVOnly<T>(key: string): Promise<T | null> {
     }
     return null;
   } catch (err) {
+    tripKvBreaker(err);
     console.error(`[KV] readKVOnly error ${key}:`, err instanceof Error ? err.message : String(err));
     return null;
   }
@@ -350,7 +352,7 @@ export async function readKVOnly<T>(key: string): Promise<T | null> {
 export async function readKVOnlyWithMeta<T>(
   key: string,
 ): Promise<{ data: T; tier: 'main' | 'dr'; fetchedAt: number | null } | null> {
-  if (!KV_ENABLED) return null;
+  if (!KV_ENABLED || kvBreakerOpen()) return null;
   const time = (e: KVEntry<T>) =>
     typeof e.fetchedAt === 'number' && Number.isFinite(e.fetchedAt) && e.fetchedAt > 0 ? e.fetchedAt : null;
   try {
@@ -368,6 +370,7 @@ export async function readKVOnlyWithMeta<T>(
     }
     return null;
   } catch (err) {
+    tripKvBreaker(err);
     console.error(`[KV] readKVOnlyWithMeta error ${key}:`, err instanceof Error ? err.message : String(err));
     return null;
   }

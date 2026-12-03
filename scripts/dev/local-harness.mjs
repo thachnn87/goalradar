@@ -334,9 +334,11 @@ async function respondKv(url, init) {
   const body = JSON.parse(typeof init?.body === 'string' ? init.body : await new Response(init?.body).text());
   const path = new URL(url).pathname;
   const run = (cmd) => { try { const r = exec(cmd); return { result: b64 ? encode(r) : r }; } catch (e) { return { error: String(e.message) }; } };
-  if (path.endsWith('/pipeline') || path.endsWith('/multi-exec')) return new Response(JSON.stringify(body.map(run)), { status: 200, headers: { 'content-type': 'application/json' } });
+  // 2026-12-03: optional KV meter (commands + response bytes) for read-budget measurement.
+  const meter = (n, text) => { if (process.env.HARNESS_KV_METER) appendFileSync(process.env.HARNESS_KV_METER, `${n} ${Buffer.byteLength(text)} ${Array.isArray(body[0]) ? body.map((c) => c[0]).join(',') : body[0]}\n`); return text; };
+  if (path.endsWith('/pipeline') || path.endsWith('/multi-exec')) return new Response(meter(body.length, JSON.stringify(body.map(run))), { status: 200, headers: { 'content-type': 'application/json' } });
   const out = run(body);
-  return new Response(JSON.stringify(out), { status: out.error ? 400 : 200, headers: { 'content-type': 'application/json' } });
+  return new Response(meter(1, JSON.stringify(out)), { status: out.error ? 400 : 200, headers: { 'content-type': 'application/json' } });
 }
 
 // ---------------------------------------------------------------------------

@@ -19,6 +19,7 @@
  * Distinct from /live, which keeps its own data path (getLiveMatchesCached).
  */
 import { kv } from '@vercel/kv';
+import { kvBreakerOpen, tripKvBreaker } from './kv-breaker';
 import type { Match } from './types';
 import { mergeMatches, byKickoff } from './football-day';
 import { isInProgress } from './data-status';
@@ -97,24 +98,41 @@ export function resolveHomeLive(i: HomeLiveInputs, nowMs: number): HomeLiveResul
 const KV_ENABLED = () =>
   !!process.env.KV_REST_API_URL && !!process.env.KV_REST_API_TOKEN;
 
-/** One KV MGET (1 command). Errors / KV disabled → all null (→ UNAVAILABLE). */
-export async function readHomeLiveInputs(todayIso: string): Promise<HomeLiveInputs> {
+/**
+ * 2026-12-03 (INC KV read amplification): the homepage and /live re-read the
+ * live + today feeds (and their DR copies) on every ISR regeneration. The feeds
+ * only change when the orchestrator ingests, so the MGET result is memoised
+ * in-process for HOME_LIVE_CACHE_TTL_MS (freshness is still judged against the
+ * entries' own fetchedAt at render time).
+ */
+export const HOME_LIVE_CACHE_TTL_MS = 60_000;
+let _homeLiveMemo: { day: string; exp: number; inputs: HomeLiveInputs } | null = null;
+
+/** Exposed for tests. */
+export function _resetHomeLiveMemo(): void { _homeLiveMemo = null; }
+
+/** One KV MGET (1 command) at most once per TTL. Errors / KV disabled → all null (→ UNAVAILABLE). */
+export async function readHomeLiveInputs(todayIso: string, nowMs: number = Date.now()): Promise<HomeLiveInputs> {
   const empty: HomeLiveInputs = { liveMain: null, liveDr: null, todayMain: null, todayDr: null };
-  if (!KV_ENABLED()) return empty;
+  if (!KV_ENABLED() || kvBreakerOpen(nowMs)) return empty;
+  if (_homeLiveMemo && _homeLiveMemo.day === todayIso && _homeLiveMemo.exp > nowMs) return _homeLiveMemo.inputs;
   const todayKey = `/matches?dateFrom=${todayIso}&dateTo=${todayIso}`;
   try {
     const [liveMain, liveDr, todayMain, todayDr] = await kv.mget<[LiveEntry, LiveEntry, TodayEntry, TodayEntry]>(
       'goalradar:live:matches', 'goalradar:dr:live:matches',
       `goalradar:${todayKey}`, `goalradar:dr:${todayKey}`,
     );
-    return { liveMain: liveMain ?? null, liveDr: liveDr ?? null, todayMain: todayMain ?? null, todayDr: todayDr ?? null };
+    const inputs = { liveMain: liveMain ?? null, liveDr: liveDr ?? null, todayMain: todayMain ?? null, todayDr: todayDr ?? null };
+    _homeLiveMemo = { day: todayIso, exp: nowMs + HOME_LIVE_CACHE_TTL_MS, inputs };
+    return inputs;
   } catch (err) {
+    tripKvBreaker(err, nowMs);
     console.error('[HomeLive] KV mget failed:', err instanceof Error ? err.message : String(err));
     return empty;
   }
 }
 
 export async function getHomeLive(now: Date = new Date()): Promise<HomeLiveResult> {
-  const inputs = await readHomeLiveInputs(now.toISOString().slice(0, 10));
+  const inputs = await readHomeLiveInputs(now.toISOString().slice(0, 10), now.getTime());
   return resolveHomeLive(inputs, now.getTime());
 }

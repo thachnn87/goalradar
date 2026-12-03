@@ -1,0 +1,160 @@
+# INC-2026-12-03 — Production KV quota exhausted (site shows no data)
+
+Status: Current. **P0 open.** The read-amplification fix is implemented and tested on branch `fix/kv-read-amplification`; Production data stays unavailable until the Upstash Free monthly quota resets (timing undocumented). FREE-ONLY policy: no upgrade (owner decision 2026-12-03).
+Owner: Project maintainer
+Last Reviewed: 2026-12-03
+Update Trigger: Update on deployment, on KV reset, after the first post-reset ingestion, and after each budget review.
+Authority: Incident record and the KV free-tier operating budget. Operations: `docs/deployment/OPERATIONS.md`. Scheduler: `docs/deployment/EXTERNAL-SCHEDULER-RUNBOOK.md` (branch `scheduler/qstash-recovery`).
+
+## 1. Symptoms (2026-12-03 ≈ 11:31 UTC)
+
+Every data page returned HTTP 200 with no data:
+- the homepage (counts, today, standings, results, fixtures);
+- `/live`, `/fixtures`, `/results`, `/standings`;
+- all six league tables;
+- team pages.
+
+The pages showed "temporarily unavailable" or "data issue on our side".
+
+## 2. Root cause (confirmed)
+
+**1. The Production KV is suspended.** In the Vercel-managed Upstash console, `goalradar-kv` (Free, us-east-1) shows "Database is suspended due to monthly bandwidth limit". Usage:
+- **Commands 664K / 500K per month**: 16,150 writes, 647,555 reads;
+- **Bandwidth 28 GB / 10 GB per month**;
+- storage 8 MB.
+
+The daily chart shows Sun–Tue at about zero and **Wednesday 2026-12-02 at about 650K**, the day of the cut-over (rebuild live at 13:20 UTC). Vercel runtime logs show every page read failing: `[KV] readKVOnly(WithMeta) error … ERR This database has reached current Fixed plan limits`.
+
+**2. Why the rebuild read so much: on-demand renders × uncached KV reads.**
+
+Vercel Observability, last 12 h, function invocations by route:
+
+| Route | Invocations |
+|---|---|
+| `/fixtures` | 35K |
+| `/results` | 5.2K |
+| `/match/[id]` | 3.7K |
+| `/live` | 3.5K |
+| `/standings` | 3.5K |
+| `/teams/[slug]` | 870 |
+| `/` | 168 |
+
+Mechanism:
+- `/fixtures`, `/results`, `/live` and `/standings` read `searchParams`, so they render on demand for every URL (`revalidate` does not apply).
+- `DateNav` and `FilterBar` link to date × competition × status variants. `/fixtures` also accepts free-text `team`.
+- The variants were `noindex, follow`, so crawlers kept walking an unbounded URL space.
+
+Per-request KV cost, measured with the local harness meter (`scripts/dev/e2e-local.mjs <dir> meter`; fixture data, so byte counts are lower than in Production):
+
+| Route | Before (cold / warm), commands | After (cold / warm), commands |
+|---|---|---|
+| `/fixtures` and **every** `?date=/competition=/status=` variant | 13 / 13 | 12 GETs once per 15-min L1 window, then **0** |
+| `/fixtures?date=2028-01-07` | 13 (HTTP 200) | **404, 0** |
+| `/results` (± params) | 13 / 13 | 0 / 0 |
+| `/standings` | 18 / 18 | 6 / 0 |
+| `/live` | 2 / 1 | 3 / 0 |
+| `/match/[id]` | 21 / 21 | 2 / 2 (snapshot GET + build-lock SET NX, only when no snapshot exists) |
+| `/teams/[id]` | 25 / 24 | 1 / 0 |
+
+Reconstruction from the 12-hour invocation counts:
+
+| Route | Calculation | Commands |
+|---|---|---|
+| `/fixtures` | 35K × 13 | ≈ 455K |
+| `/match` | 3.7K × 21 | ≈ 78K |
+| `/results` | 5.2K × 13 | ≈ 68K |
+| `/standings` | 3.5K × 18 | ≈ 63K |
+| `/live` | | ≈ 5K |
+| **Total** | | **≈ 670K** (Upstash counted 664K) |
+
+The bandwidth came from `MGET`s of full `goalradar:match:{id}` snapshots (head-to-head, standings, lists) for up to 120 ids per feed.
+
+**Like-for-like:** the same 42 requests (21 routes, cold then warm) cost **371 KV commands before and 26 after (−93 %)**. Bytes fell from 362 KB to 257 KB on fixture data; the 257 KB is one-off L1 refills. In Production, snapshot `MGET`s dominated the bytes and are now limited to in-play candidates.
+
+**Source of the amplification:**
+- `src/lib/match-state-overlay.ts` `overlayMatchStates`: an **uncached** `MGET` of up to 120 snapshots per call, called for each of the 12 league feeds in `getMatchPool`, and from `getUpcomingMatchesCached` / `getRecentMatchesCached` (`src/lib/api.ts:201,224`) **outside** the L1 cache.
+- `src/app/fixtures/page.tsx`, `src/app/results/page.tsx`: unbounded params; invalid values fell back to "today" (duplicate pages); `follow: true` on the variants.
+- `src/components/ui/DateNav.tsx`, `src/components/ui/FilterBar.tsx`: followable links into the variant space.
+- `src/lib/home-live.ts` `readHomeLiveInputs`: one uncached `MGET` of the live and today feeds plus their DR copies on every homepage and `/live` regeneration (30–60 s).
+
+**3. Contributing factor: no working frequent scheduler.**
+- GitHub `schedule` has not fired since re-enable on 2026-12-02 14:29:56 UTC: 0 scheduled runs in about 21 h, and historically gaps of 4–7 h.
+- QStash is paused (authentication unresolved).
+- Only the Vercel daily cron (04:15 UTC) remains.
+
+This did not cause the outage. It does mean the site would have aged even without the quota problem.
+
+## 3. Fixes (branch `fix/kv-read-amplification`)
+
+| File | Change |
+|---|---|
+| `src/lib/match-state-overlay.ts` | Reads snapshots only for matches that can have advanced (in play, or not finished with kick-off in [now − 4 h, now + 15 min]); in-process cache 30 s per id; no KV call when nothing qualifies; breaker-aware |
+| `src/lib/kv-breaker.ts` (new) | After a KV error, KV reads are skipped for 60 s per instance, so a suspended or failing DB is not hammered |
+| `src/lib/kv-cache.ts` | `readKVOnly` / `readKVOnlyWithMeta` honour the breaker and trip it on error (the DR fallback is unchanged) |
+| `src/lib/home-live.ts` | `readHomeLiveInputs` memoised 60 s per instance; breaker-aware |
+| `src/lib/football-view.ts` | `getMatchPool` memoised 60 s per instance (per day); a failed load is never pinned |
+| `src/lib/filters.ts` | `invalidMatchDayParams`: date ±30 days (the data window), status allow-list, competition format, team ≤ 40 chars with safe characters |
+| `src/app/fixtures/page.tsx`, `src/app/results/page.tsx` | Invalid or out-of-window params → `notFound()` before any data load; variants `noindex, nofollow` |
+| `src/app/live/page.tsx` | variants `noindex, nofollow`; `revalidate` 30 → 60 |
+| `src/app/page.tsx` | `revalidate` 60 → 120 (data changes only on ingest) |
+| `src/app/match/[id]/page.tsx` | `revalidate` 60 → 300 |
+| `src/app/robots.ts` | `Disallow: /fixtures?`, `/results?`, `/live?`, `/standings?`; the canonical bare paths remain crawlable and indexable |
+| `src/components/ui/DateNav.tsx`, `FilterBar.tsx` | `rel="nofollow"` on variant links |
+| `scripts/dev/local-harness.mjs`, `scripts/dev/e2e-local.mjs` | KV meter (`HARNESS_KV_METER`) and `meter` step, for budget measurement |
+
+Unchanged:
+- no provider call from page rendering;
+- stale and unavailable labels;
+- authentication;
+- the frozen WC dataset (`c9498255…`, 104 matches);
+- the WC archive pages, which measured 0 KV reads.
+
+Tests: `src/lib/__tests__/kv-read-amplification.test.ts` (25 tests: overlay eligibility, cache and breaker; breaker on page-safe reads with the DR fallback intact; param bounds; robots). `dep0-home-live.test.ts` gains memo isolation and a memo test.
+- Full suite 736/736.
+- tsc 0.
+- ESLint 0 errors (83 baseline warnings).
+- Secret scans clean.
+
+## 4. Free-tier operating budget (Upstash Free: 500K commands / 10 GB per month)
+
+Daily allowance ≈ **16K commands / 330 MB**. Operating target ≤ **50 %**: **8K commands / 160 MB per day**.
+
+| Consumer | Unit cost (measured) | Daily estimate |
+|---|---|---|
+| Orchestrator run | ≈ **106 commands** (70 GET, 35 SET, 1 EVAL), ≈ 0.3 MB read + similar written | 30-min cadence: 48 runs → **5.1K / ≈ 30 MB**. 60-min: 2.5K / 15 MB. 15-min: 10.2K (over target). |
+| League feeds L1 refill | 12 GETs per instance per 15 min | ≈ 1.2K per warm instance |
+| Standings L1 refill | 6 GETs per instance per hour | ≈ 0.15K |
+| Home and live inputs | ≤ 1 MGET per instance per minute | ≤ 1.4K (fewer when idle) |
+| Match pages | 1 GET per page regeneration (≤ 1 per 5 min per page) | crawler-dependent; Dec 2 rate at most about 7K, expected ≤ 2–3K after the 5× longer revalidate |
+| Param variants | 0 (pool memo); out-of-window 404 with 0 | ≈ 0 |
+
+Expected total with a 30-min cadence: **≈ 8–10K commands per day (50–60 %)**. With a 60-min cadence: **≈ 5–7K (35–45 %)**.
+
+Decision rule:
+- Start at 30 min.
+- Read Upstash usage daily for 3 days after recovery.
+- If commands exceed 10K per day or bandwidth exceeds 200 MB per day, move to 60 min and investigate the top route.
+
+## 5. Recovery plan (no paid service)
+
+Unknown (Upstash docs): the reset anchor (calendar month or rolling), whether a suspended free database unsuspends automatically, and whether rejected commands count.
+
+1. **Do not** flush, delete or recreate `goalradar-kv`. Do not send repeated requests: the breaker limits Production to about one probe per instance per minute.
+2. **Deploy this fix first**, so that when KV returns it is not re-exhausted.
+3. Daily read-only check: the Upstash console for `goalradar-kv`, the usage counters, and the absence of the suspension banner.
+4. When the database is available:
+   1. One controlled ingestion via the Vercel Cron **Run** (authenticated with the Production `CRON_SECRET`).
+   2. Verify `[Cron] orchestrator done | outcome=SUCCESS` and the six standings on www.
+   3. Note: DR copies written 2026-12-02 expire on 2026-12-09. After that, pages show data only after a fresh ingest.
+5. Scheduler:
+   - The Vercel daily cron (04:15 UTC) is the guaranteed path.
+   - QStash stays paused until its 401 is resolved (owner-side key check). When resumed, use a **30-min** cron per the budget, not 15.
+   - GitHub `orchestrator-cron` stays enabled as best effort, but it has not fired.
+6. If the quota does not reset by the start of the next calendar month, open the P1 free-storage comparison. No migration without a documented plan.
+
+## 6. Remaining risks
+
+- The data outage continues until the quota resets.
+- Ingestion frequency is limited by the scheduler (QStash 401 open; GitHub schedule not firing).
+- Match-page crawl volume is the largest unknown in the budget.
+- Non-Google crawlers may ignore `robots.txt`. Variant renders now cost 0 KV, but they still use Vercel function invocations (Hobby free allowance).

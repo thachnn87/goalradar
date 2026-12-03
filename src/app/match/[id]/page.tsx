@@ -38,7 +38,10 @@ import { WC_2026_HISTORICAL_AVAILABLE } from '@/lib/wc-frozen';
 import FrozenMatchDetail, { isFrozenMatch, frozenMatchMetadata } from '@/components/FrozenMatchDetail';
 import { SITE_ORIGIN, pageTitle } from '@/lib/site';
 
-export const revalidate = 60;
+// 2026-12-03 (INC KV read amplification): data changes only when the orchestrator
+// ingests (≥ 15 min); 300 s keeps live pages within one ingest window while
+// cutting snapshot reads 5× for repeat crawler visits.
+export const revalidate = 300;
 
 const BASE_URL = SITE_ORIGIN; // canonical host unchanged in Batch 3 (owner decision pending)
 
