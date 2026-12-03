@@ -39,6 +39,30 @@ export function applyCompetitionFilter(matches: readonly Match[], code: string):
  */
 export const MATCH_DAY_PARAM_MAX_DAYS = 30;
 export const STATUS_FILTER_VALUES = ['all', 'live', 'upcoming', 'finished'] as const;
+/**
+ * Closed set of competition filter values (WP3, 2026-12-03). The match pool is
+ * built only from football-data.org feeds; ingestion fetches WC, PL, PD, BL1,
+ * SA, FL1 and CL (refresh.ts), and team feeds on the Free tier can add only the
+ * provider's other Free-tier competitions. Any other code can never match a
+ * stored match, so it is a 404 rather than an unbounded cache key.
+ */
+export const MATCH_DAY_COMPETITION_CODES = [
+  'PL', 'PD', 'BL1', 'SA', 'FL1', 'CL', 'WC',
+  'ELC', 'DED', 'PPL', 'BSA', 'EC', 'CLI',
+] as const;
+
+/** Canonical key order for match-day query strings; each page's allow-list is a subsequence. */
+export const PARAM_ORDER: readonly string[] = ['date', 'competition', 'status', 'team'];
+
+/** Canonical spelling of a query value: competition codes upper-case, 'all' lower-case. */
+function canonicalValue(key: string, v: string): string {
+  if (key !== 'competition') return v;
+  if (v.toLowerCase() === 'all') return 'all';
+  // Only recase into a known code; anything else stays as-is and 404s directly
+  // (no 308 → 404 chain).
+  const up = v.toUpperCase();
+  return (MATCH_DAY_COMPETITION_CODES as readonly string[]).includes(up) ? up : v;
+}
 
 export function invalidMatchDayParams(
   sp: Record<string, string | string[] | undefined>,
@@ -54,7 +78,8 @@ export function invalidMatchDayParams(
     if (diff > MATCH_DAY_PARAM_MAX_DAYS) return true;
   }
   const competition = one(sp.competition);
-  if (competition !== undefined && competition !== 'all' && !/^[A-Za-z0-9]{2,5}$/.test(competition)) return true;
+  if (competition !== undefined && competition !== 'all'
+    && !(MATCH_DAY_COMPETITION_CODES as readonly string[]).includes(competition)) return true;
   const status = one(sp.status);
   if (status !== undefined && !(STATUS_FILTER_VALUES as readonly string[]).includes(status)) return true;
   const team = one(sp.team);
@@ -65,8 +90,9 @@ export function invalidMatchDayParams(
 /**
  * 2026-12-03 (INC KV quota, bounded cache keys): every distinct query string is
  * a distinct shared-CDN cache key and a distinct on-demand render. Unknown keys
- * (utm_*, fbclid, cache-busters) or repeated values are therefore collapsed with
- * a permanent redirect to the same path carrying only the page's known keys.
+ * (utm_*, fbclid, cache-busters), repeated or empty values, non-canonical case
+ * (competition) and non-canonical key order are therefore collapsed with a
+ * permanent redirect to the same path carrying only the page's known keys.
  * Returns the canonical query string ('' or '?a=1&b=2', keys in `allowed` order)
  * when a redirect is needed, otherwise null.
  */
@@ -77,12 +103,16 @@ export function nonCanonicalQuery(
   const keys = Object.keys(sp).filter((k) => sp[k] !== undefined);
   const extra = keys.some((k) => !allowed.includes(k));
   const repeated = keys.some((k) => Array.isArray(sp[k]));
-  if (!extra && !repeated) return null;
+  const recased = keys.some((k) => typeof sp[k] === 'string' && canonicalValue(k, sp[k] as string) !== sp[k]);
+  const emptied = keys.some((k) => sp[k] === '');
+  const present = keys.filter((k) => allowed.includes(k));
+  const misordered = present.join('&') !== allowed.filter((k) => present.includes(k)).join('&');
+  if (!extra && !repeated && !recased && !misordered && !emptied) return null;
   const params = new URLSearchParams();
   for (const k of allowed) {
     const v = sp[k];
     const one = Array.isArray(v) ? v[0] : v;
-    if (one !== undefined && one !== '') params.set(k, one);
+    if (one !== undefined && one !== '') params.set(k, canonicalValue(k, one));
   }
   const qs = params.toString();
   return qs ? `?${qs}` : '';
