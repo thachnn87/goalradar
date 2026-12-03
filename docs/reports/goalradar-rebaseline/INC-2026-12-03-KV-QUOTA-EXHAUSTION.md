@@ -268,3 +268,14 @@ Full evidence: `WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md` §0.
 - **Upstash (VERIFIED, console ~15:00 UTC):** still suspended at 664K / 500K commands, 28 GB / 10 GB, 7 MB stored. The counters are unchanged, no reset date is shown, and the only offered path is a paid upgrade (not taken).
 - **WP5:** NOT VERIFIED — NO SCHEDULE EVENT OBSERVED for the 15:17 UTC slot (watched until 15:55 UTC). The workflow is `active` and registered from `main`.
 - **Data:** still BLOCKED. The verdict stays **PARTIALLY RECOVERED — DATA RESTORE BLOCKED**.
+
+### 8.9 Cold match render while KV is suspended (2026-12-03 17:00 UTC)
+
+- **Symptom (VERIFIED):** every cold `/match/{id}` took about 14.5 s (TTFB 0.4 s, then a streamed boundary), including unknown ids.
+- **Cause (VERIFIED, Vercel runtime logs for `/match/999999999`):**
+  - Upstash rejected each command in about 1 s with a plan-limit error;
+  - the snapshot build lock (`SET NX` with `.catch(() => null)`) took that error for contention and slept 3 s ("LOCK-MISS … waiting 3s");
+  - the snapshot, DR, live and authority readers did not use the KV breaker.
+- **Fix:** `8827e2f` (branch `fix/kv-breaker-snapshot`, CI run 47157075626 succeeded), deployment `9wix4Ekn3XkP4x8V967oXFzhbKAp`.
+- **Production after (VERIFIED, 17:02 UTC):** 2.2 s for the first cold render (it trips the breaker), then 0.4–0.7 s. Logs show no KV round trips while the breaker is open. Other routes return 200. The sitemap is unchanged. The WC hash is unchanged.
+- **Unchanged:** the orchestrator run lock (fail-closed), and the not-found rendering for matches without data (pre-existing; BACKLOG).

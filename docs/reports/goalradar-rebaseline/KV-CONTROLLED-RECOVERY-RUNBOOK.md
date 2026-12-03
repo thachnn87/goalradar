@@ -75,7 +75,12 @@ Authority: Step order and stop rules for restoring Production data after INC-202
   - 1 today call;
   - up to 25 team calls.
 
-  At 7 s each that is about 300 s and fits the run budget. No secondary provider.
+  **Correction (2026-12-03, review checkpoint 01):** 44 calls × 7 s = 308 s, which does *not* fit the 300 s `maxDuration`. The orchestrator already enforces this itself (ORCH-001 `RunBudget`, `route.ts` 89–97, 453–549):
+  - core tasks (standings, results, upcoming, today; ≈ 19 calls ≈ 133 s) run first as Phases A–C;
+  - team profiles (Phase D, non-critical) start only while at least `nonCriticalReserveMs` = 80 s remain, plus a 20 s finalise reserve, and stop with `team-enrichment-deferred` / `time_budget`;
+  - provider sleeps never pass the run deadline (`enterProviderDeadline`).
+
+  Expect about **12 team calls per run** (≈ 87 s window), not 25. No secondary provider.
 
 ## 5. Restore the six competition datasets (standings, upcoming, results)
 
@@ -91,7 +96,7 @@ Authority: Step order and stop rules for restoring Production data after INC-202
 
 ## 7. Team pages and match details
 
-- **Team profiles:** at 25 provider calls per run, the 111 league teams (Dec 2 sitemap count) need **at least 5 runs** at the hourly cadence (≈ 5 h), not one. Track the count of `goalradar:/teams/{id}` keys (written by `refreshEndpoint('/teams/${id}')`, `route.ts:540`, through `kv-cache.ts:127`), or the team sitemap count, per run.
+- **Team profiles:** at about 12 provider calls per run (budget-bound; the cap of 25 is rarely reached on a cold run), the 111 league teams (Dec 2 sitemap count) need **about 10 runs** at the hourly cadence (≈ 10 h), not one. Teams already stored are skipped for 6 h, so progress is resumable without repeat calls. Track the count of `goalradar:/teams/{id}` keys (written by `refreshEndpoint('/teams/${id}')`, `route.ts:540`, through `kv-cache.ts:127`), or the team sitemap count, per run.
 - **Match detail:** built from stored feeds with no provider call. Pages are available once step 5 succeeds. The 104 WC matches come from the frozen archive and are unaffected.
 
 ## 8. Rebuild the sitemap from persisted records
@@ -150,7 +155,7 @@ Expect 200 with real data and no "temporarily unavailable" states.
 | Upcoming fixtures | Yes | provider upcoming window |
 | Results | **Last 30 days only** | `resultsWindow`; older results are not restored and are not claimed |
 | Today feed and live state | Yes, from the next run | live minute-by-minute history during the outage is not recoverable |
-| Team profiles (league clubs) | Yes, at 25 per run | ≈ 5 hourly runs for 111 teams |
+| Team profiles (league clubs) | Yes, ≈ 12 per run (budget-bound) | ≈ 10 hourly runs for 111 teams; resumable (6 h skip-if-fresh) |
 | National-team profiles | No | 403 on Free (REPORTED) |
 | Match detail pages | Yes | built from stored feeds, no provider call |
 | Sitemap children 4 and 5 | Yes | regenerated from the stored feeds |

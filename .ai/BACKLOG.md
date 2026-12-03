@@ -15,7 +15,9 @@ Authority: Planning backlog only. Lower authority than `.ai/CURRENT_SPRINT.md` a
 
 ## P1 (incident follow-ups)
 
-- **Cold match-page render took 14.4 s** on 2026-12-03 14:42 UTC while KV is suspended (KV client timeouts). Re-measure after KV recovery, and bound the KV request timeout if it persists.
+- DONE 2026-12-03 — **Cold match-page render took 14.4 s** while KV was suspended. The cause was not KV latency: the snapshot build lock treated a KV error as contention (3 s sleep), and the snapshot/live/authority readers bypassed the KV breaker (≈ 1 s per failed command). Fixed in `8827e2f` (deployment `9wix4Ekn3XkP4x8V967oXFzhbKAp`): 14.5 s → 2.2 s for the first cold render, then 0.4–0.7 s.
+- **While KV is unavailable, `/match/[id]` cannot tell "unknown id" from "data unavailable"** and renders the not-found view (`noindex`, HTTP 200 stream). Pre-existing. Decide whether a KV outage should render the "temporarily unavailable" state instead.
+- **Dev-dependency advisories:** `npm audit` (with dev) reports 20 (1 critical `cross-spawn`, Windows batch spawning; 1 high `brace-expansion`; 18 moderate, mostly `glob`/`minimatch` via jest). Production audit (`--omit=dev`) is 0. Update the dev toolchain on its own branch; run `npm ci` afterwards.
 - **Percent-encoded query values** (`%50%4C` = `PL`) are separate edge cache keys. The set is bounded, and the pages are noindex and robots-disallowed.
 - **`http://goalradar.org`** takes 2 hops to www (Vercel domain configuration).
 - The 404 page under `/fixtures` carries the `/fixtures` title.

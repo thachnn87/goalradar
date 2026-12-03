@@ -8,6 +8,16 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-03 — KV breaker for snapshot/live/authority readers (8827e2f, deployment 9wix4Ekn3XkP4x8V967oXFzhbKAp)
+
+- The cold `/match/[id]` render while KV is suspended went from 14.5 s to 2.2 s (first request), then 0.4–0.7 s (Production, verified).
+- Root cause, from Vercel logs:
+  - the snapshot build lock's `.catch(() => null)` made a KV error look like contention, which triggered a 3 s sleep;
+  - the snapshot, DR, live and authority readers bypassed the breaker (≈ 1 s per failed command).
+- The orchestrator run lock is unchanged (fail-closed). No `AbortSignal` timeout was added: `@upstash/redis` returns `"Aborted"` as a successful result.
+- Tests 756/756 (+4). Branch CI run 47157075626 succeeded.
+- Runbook §4/§7: team profiles ≈ 12 per run (budget-bound), ≈ 10 hourly runs for 111 teams.
+
 ## 2026-12-03 — Production release a6f143c (deployment 6WPAzFYU8pPRwuUR2PGkkwQXPnkZ)
 
 - Merged `fix/bounded-cache-keys` (`a02b4b6`) and `chore/ws-ghsa-37g9` (`8b010a3`: `ws` 8.21.0 → 8.23.1, GHSA-37g9-w4hg-h9qr, lockfile only).
