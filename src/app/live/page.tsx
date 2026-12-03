@@ -12,11 +12,11 @@
  * ≤ 45 min old. Other in-progress records are listed as "Last known".
  */
 import type { Metadata } from 'next';
-import { permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 
 import { getLiveBoardFeed, getTodayFeedWithState } from '@/lib/football-view';
 import { mergeMatches, bucketMatches, isoDay, matchDay } from '@/lib/football-day';
-import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam } from '@/lib/filters';
+import { competitionOptions, parseCompetitionParam, applyCompetitionFilter, hasAnyParam, invalidMatchDayParams, nonCanonicalQuery } from '@/lib/filters';
 import { authoritativeLiveIds, lastKnownInPlayIds, resolveTodayListState } from '@/lib/match-freshness';
 import Breadcrumb from '@/components/Breadcrumb';
 import LiveRefresher from '@/components/LiveRefresher';
@@ -50,6 +50,10 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
 
 export default async function LivePage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
+  // 2026-12-03 (bounded cache keys): unknown keys → 308; malformed values → 404 before any data load.
+  const clean = nonCanonicalQuery(sp, ['competition']);
+  if (clean !== null) permanentRedirect(`/live${clean}`);
+  if (invalidMatchDayParams(sp, new Date().toISOString().slice(0, 10))) notFound();
   const competition = parseCompetitionParam(sp.competition);
   if (competition === 'WC') permanentRedirect('/world-cup-2026-results');
 

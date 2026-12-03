@@ -8,6 +8,7 @@
  */
 import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
+import { nonCanonicalQuery } from '@/lib/filters';
 import { legacyCompetitionDestination, LEAGUES } from '@/lib/leagues';
 import { getLeagueView } from '@/lib/league-view';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -34,11 +35,16 @@ export default async function StandingsPage({
 }: {
   searchParams: Promise<{ competition?: string | string[] }>;
 }) {
-  const { competition } = await searchParams;
+  const sp = (await searchParams) as Record<string, string | string[] | undefined>;
+  // 2026-12-03 (bounded cache keys): unknown keys / repeated values → 308 to the clean URL.
+  const clean = nonCanonicalQuery(sp, ['competition']);
+  if (clean !== null) permanentRedirect(`/standings${clean}`);
+  const competition = sp.competition;
   const code = Array.isArray(competition) ? competition[0] : competition;
   if (code) {
     const dest = legacyCompetitionDestination(code, 'standings');
-    if (dest) permanentRedirect(dest);
+    // Unrecognised codes used to render a duplicate of /standings; collapse them.
+    permanentRedirect(dest ?? '/standings');
   }
 
   const views = await Promise.all(LEAGUES.map((l) => getLeagueView(l.slug)));

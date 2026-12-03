@@ -62,6 +62,32 @@ export function invalidMatchDayParams(
   return false;
 }
 
+/**
+ * 2026-12-03 (INC KV quota, bounded cache keys): every distinct query string is
+ * a distinct shared-CDN cache key and a distinct on-demand render. Unknown keys
+ * (utm_*, fbclid, cache-busters) or repeated values are therefore collapsed with
+ * a permanent redirect to the same path carrying only the page's known keys.
+ * Returns the canonical query string ('' or '?a=1&b=2', keys in `allowed` order)
+ * when a redirect is needed, otherwise null.
+ */
+export function nonCanonicalQuery(
+  sp: Record<string, string | string[] | undefined>,
+  allowed: readonly string[],
+): string | null {
+  const keys = Object.keys(sp).filter((k) => sp[k] !== undefined);
+  const extra = keys.some((k) => !allowed.includes(k));
+  const repeated = keys.some((k) => Array.isArray(sp[k]));
+  if (!extra && !repeated) return null;
+  const params = new URLSearchParams();
+  for (const k of allowed) {
+    const v = sp[k];
+    const one = Array.isArray(v) ? v[0] : v;
+    if (one !== undefined && one !== '') params.set(k, one);
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
 /** Any query param present → page variant is noindex,follow (canonical is the bare path). */
 export function hasAnyParam(sp: Record<string, string | string[] | undefined>): boolean {
   return Object.values(sp).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));

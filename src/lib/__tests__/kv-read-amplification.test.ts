@@ -133,7 +133,8 @@ describe('shared CDN cache for on-demand match-day pages (INC-2026-12-03)', () =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { nextConfig } = require('../../../next.config');
     const rules: { source: string; headers: { key: string; value: string }[] }[] = await nextConfig.headers();
-    const cdn = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control'));
+    const cdn = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control')
+      && ['/fixtures', '/results', '/live', '/standings'].includes(r.source));
     expect(cdn.map((r) => r.source).sort()).toEqual(['/fixtures', '/live', '/results', '/standings']);
     for (const r of cdn) {
       const v = r.headers.find((h) => h.key === 'Vercel-CDN-Cache-Control')!.value;
@@ -142,5 +143,34 @@ describe('shared CDN cache for on-demand match-day pages (INC-2026-12-03)', () =
     }
     // never on the browser Cache-Control of these pages
     expect(cdn.every((r) => !r.headers.some((h) => h.key === 'Cache-Control'))).toBe(true);
+  });
+
+  test('match and team detail pages get a 300 s edge cache (WP2), nothing else new', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { nextConfig } = require('../../../next.config');
+    const rules: { source: string; headers: { key: string; value: string }[] }[] = await nextConfig.headers();
+    const all = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control')).map((r) => r.source).sort();
+    expect(all).toEqual(['/fixtures', '/live', '/match/:id', '/results', '/standings', '/teams/:slug']);
+    for (const src of ['/match/:id', '/teams/:slug']) {
+      const r = rules.find((x) => x.source === src)!;
+      expect(r.headers.find((h) => h.key === 'Vercel-CDN-Cache-Control')!.value).toBe('max-age=300, stale-while-revalidate=600');
+      expect(r.headers.some((h) => h.key === 'Cache-Control')).toBe(false);
+    }
+  });
+});
+
+describe('bounded cache keys — unknown query keys collapse to the clean URL (308)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { nonCanonicalQuery } = require('@/lib/filters');
+  const F = ['date', 'competition', 'status', 'team'];
+  test.each([
+    [{}, null],
+    [{ date: '2026-12-04', competition: 'PL' }, null],
+    [{ utm_source: 'x' }, ''],
+    [{ fbclid: 'abc', competition: 'PL' }, '?competition=PL'],
+    [{ cdn: 't1', date: '2026-12-04', status: 'finished' }, '?date=2026-12-04&status=finished'],
+    [{ competition: ['PL', 'PD'] }, '?competition=PL'],
+  ])('%j → %s', (sp, expected) => {
+    expect(nonCanonicalQuery(sp, F)).toBe(expected);
   });
 });

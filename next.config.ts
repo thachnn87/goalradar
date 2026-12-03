@@ -232,8 +232,18 @@ export const nextConfig: NextConfig = {
     const matchDayCdn = [
       { key: 'Vercel-CDN-Cache-Control', value: 'max-age=120, stale-while-revalidate=600' },
     ];
+    // WP2 (2026-12-03): /match/[id] and /teams/[slug] export revalidate = 300 but
+    // are rendered per request (Production: x-vercel-cache MISS on every hit,
+    // Cache-Control private/no-store; absent from the prerender manifest) because
+    // the KV client's fetch is no-store. Neither page reads cookies or headers,
+    // so the edge may share each URL for the same 300 s the page intends.
+    const detailCdn = [
+      { key: 'Vercel-CDN-Cache-Control', value: 'max-age=300, stale-while-revalidate=600' },
+    ];
     return [
       { source: '/sitemap.xml',       headers: sitemapCache },
+      { source: '/match/:id',         headers: detailCdn },
+      { source: '/teams/:slug',       headers: detailCdn },
       { source: '/sitemap/:id*.xml',  headers: sitemapCache },
       { source: '/fixtures',          headers: matchDayCdn },
       { source: '/results',           headers: matchDayCdn },
