@@ -220,9 +220,25 @@ export const nextConfig: NextConfig = {
     const previewNoindex = process.env.VERCEL_ENV === 'preview'
       ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]
       : [];
+    // INC-2026-12-03 (KV quota): /fixtures, /results, /live and /standings read
+    // searchParams, so Next renders them on demand and sends no-store. Every
+    // request was a function invocation + KV reads on whichever instance served
+    // it (in-process caches are per instance). The responses are identical for
+    // every visitor (no cookies/headers are read), so Vercel's shared CDN may
+    // cache each full URL briefly. Vercel-CDN-Cache-Control applies to the
+    // Vercel edge only; browsers still revalidate. Data changes only on ingest
+    // (hourly baseline), so 2 min fresh + 10 min stale-while-revalidate is safe;
+    // freshness labels are rendered from the data's own fetchedAt.
+    const matchDayCdn = [
+      { key: 'Vercel-CDN-Cache-Control', value: 'max-age=120, stale-while-revalidate=600' },
+    ];
     return [
       { source: '/sitemap.xml',       headers: sitemapCache },
       { source: '/sitemap/:id*.xml',  headers: sitemapCache },
+      { source: '/fixtures',          headers: matchDayCdn },
+      { source: '/results',           headers: matchDayCdn },
+      { source: '/live',              headers: matchDayCdn },
+      { source: '/standings',         headers: matchDayCdn },
       ...previewNoindex,
     ];
   },

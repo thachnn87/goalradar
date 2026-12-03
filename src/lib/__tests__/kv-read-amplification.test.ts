@@ -63,7 +63,7 @@ describe('overlayMatchStates — only matches that can have advanced are read', 
     mget.mockRejectedValue(new Error('ERR This database has reached current Fixed plan limits'));
     const list = [m(2, 'TIMED', NOW - 60_000)];
     expect(await overlayMatchStates(list, NOW)).toEqual(list);
-    expect(kvBreakerOpen()).toBe(true);
+    expect(kvBreakerOpen(NOW)).toBe(true);
     await overlayMatchStates(list, NOW + 1);
     expect(mget).toHaveBeenCalledTimes(1);
   });
@@ -125,5 +125,22 @@ describe('robots.txt keeps canonical pages crawlable and blocks the parameter sp
     for (const p of ['/fixtures?', '/results?', '/live?', '/standings?']) expect(dis).toContain(p);
     for (const p of ['/fixtures', '/results', '/live', '/standings', '/']) expect(dis).not.toContain(p);
     expect(rules.allow).toBe('/');
+  });
+});
+
+describe('shared CDN cache for on-demand match-day pages (INC-2026-12-03)', () => {
+  test('Vercel-CDN-Cache-Control is set for /fixtures, /results, /live, /standings only', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { nextConfig } = require('../../../next.config');
+    const rules: { source: string; headers: { key: string; value: string }[] }[] = await nextConfig.headers();
+    const cdn = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control'));
+    expect(cdn.map((r) => r.source).sort()).toEqual(['/fixtures', '/live', '/results', '/standings']);
+    for (const r of cdn) {
+      const v = r.headers.find((h) => h.key === 'Vercel-CDN-Cache-Control')!.value;
+      expect(v).toMatch(/max-age=120/);
+      expect(v).toMatch(/stale-while-revalidate=600/);
+    }
+    // never on the browser Cache-Control of these pages
+    expect(cdn.every((r) => !r.headers.some((h) => h.key === 'Cache-Control'))).toBe(true);
   });
 });

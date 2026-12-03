@@ -15,16 +15,15 @@ name: WC cache orchestrator
 
 on:
   schedule:
-    # OPS-2: every 15 minutes (was */30). GitHub schedule events are
-    # best-effort — measured ~2 h effective on this repo — so we
-    # overprovision fire attempts. Extra fires are provider-free: the
-    # orchestrator's PERF-6 skip-if-fresh guards refresh nothing that is
-    # still inside its min-interval, and the concurrency group below
-    # prevents overlapping runs. Pair with a 30-min UptimeRobot monitor that
-    # sends an Authorization: Bearer header (query-string secrets are rejected
-    # unless the owner opts in with CRON_ALLOW_QUERY_SECRET; see ADR-011 and
-    # OPS2_SCHEDULER_HARDENING.md).
-    - cron: '*/15 * * * *'
+    # INC-2026-12-03 (Upstash Free quota): HOURLY baseline at minute 17.
+    # Every run costs ~106 KV commands even when skip-if-fresh avoids provider
+    # calls (freshness reads + lock), so */15 alone was ~10K commands/day — over
+    # the free-tier operating target (8K/day incl. page reads; see
+    # docs/reports/goalradar-rebaseline/INC-2026-12-03-KV-QUOTA-EXHAUSTION.md §4).
+    # Minute 17 avoids GitHub's congested top-of-hour slots. GitHub schedule
+    # events are best-effort; the shared server-side run lock (ORCH-001) and the
+    # concurrency group below prevent overlap with QStash / Vercel Cron.
+    - cron: '17 * * * *'
   workflow_dispatch: {} # manual smoke-test from the Actions tab
 
 concurrency:
