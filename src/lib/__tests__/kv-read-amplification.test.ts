@@ -150,7 +150,7 @@ describe('shared CDN cache for on-demand match-day pages (INC-2026-12-03)', () =
     const { nextConfig } = require('../../../next.config');
     const rules: { source: string; headers: { key: string; value: string }[] }[] = await nextConfig.headers();
     const all = rules.filter((r) => r.headers.some((h) => h.key === 'Vercel-CDN-Cache-Control')).map((r) => r.source).sort();
-    expect(all).toEqual(['/fixtures', '/live', '/match/:id', '/results', '/standings', '/teams/:slug']);
+    expect(all).toEqual(['/fixtures', '/live', '/match/:id', '/results', '/sitemap.xml', '/sitemap/:file', '/sitemap/:id*.xml', '/standings', '/teams/:slug']);
     for (const src of ['/match/:id', '/teams/:slug']) {
       const r = rules.find((x) => x.source === src)!;
       expect(r.headers.find((h) => h.key === 'Vercel-CDN-Cache-Control')!.value).toBe('max-age=300, stale-while-revalidate=600');

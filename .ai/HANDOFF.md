@@ -6,6 +6,18 @@ Last Reviewed: 2026-12-02
 Update Trigger: Update when handing current work to another agent or leaving meaningful incomplete work.
 Authority: Live handoff state only. Lower authority than `.ai/CURRENT_SPRINT.md`.
 
+## 2026-12-03 release verification — branch `fix/bounded-cache-keys` READY (code gates pass), NOT deployed (KV suspended)
+
+Read `docs/reports/goalradar-rebaseline/WP2-WP3-WP5-RELEASE-VERIFICATION-2026-12-03.md`.
+
+- The branch is pushed and its isolated Preview is Ready. Code gates pass: lint, tsc, 752 tests, build, WC hash.
+- **Production deploy is an owner decision.** The infrastructure gate is BLOCKED.
+- **Deploy:** merge into `main` with `--no-ff`, push, then check:
+  - `/match/*`, `/teams/*` and `/sitemap/*.xml` show `x-vercel-cache` HIT on the second request;
+  - the WP3 matrix in the report.
+- **Rollback:** promote `2BbHF4B2AvpFrPErspm9MEQMsp73`.
+- GitHub `orchestrator-cron` has fired no scheduled run since 2026-11-07, although the workflow is `active`; see report §7.
+
 ## INC-2026-12-03 KV quota exhaustion — fix DEPLOYED; data outage continues until the Upstash Free quota resets
 
 Read `docs/reports/goalradar-rebaseline/INC-2026-12-03-KV-QUOTA-EXHAUSTION.md`.
