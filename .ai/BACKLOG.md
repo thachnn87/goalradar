@@ -16,8 +16,11 @@ Authority: Planning backlog only. Lower authority than `.ai/CURRENT_SPRINT.md` a
 ## P1 (incident follow-ups)
 
 - DONE 2026-12-03 — **Cold match-page render took 14.4 s** while KV was suspended. The cause was not KV latency: the snapshot build lock treated a KV error as contention (3 s sleep), and the snapshot/live/authority readers bypassed the KV breaker (≈ 1 s per failed command). Fixed in `8827e2f` (deployment `9wix4Ekn3XkP4x8V967oXFzhbKAp`): 14.5 s → 2.2 s for the first cold render, then 0.4–0.7 s.
-- **While KV is unavailable, `/match/[id]` cannot tell "unknown id" from "data unavailable"** and renders the not-found view (`noindex`, HTTP 200 stream). Pre-existing. Decide whether a KV outage should render the "temporarily unavailable" state instead.
-- **Dev-dependency advisories:** `npm audit` (with dev) reports 20 (1 critical `cross-spawn`, Windows batch spawning; 1 high `brace-expansion`; 18 moderate, mostly `glob`/`minimatch` via jest). Production audit (`--omit=dev`) is 0. Update the dev toolchain on its own branch; run `npm ci` afterwards.
+- DONE 2026-12-03 (`757e353`, deployment `EJTGZYN2QYQQyDofeVw6dJ3hfy53`) — while the KV breaker is open, `/match/[id]` renders "Match details are temporarily unavailable" (`noindex, follow`) instead of `notFound()`. With KV healthy, an unknown id still 404s.
+  - Open: "KV healthy but the record is not yet ingested" cannot be told apart from "unknown id"; both still 404.
+  - Open: the unavailable render is edge-cached like any `/match` response (300 s + 600 s SWR). It cannot be excluded per response in the App Router without restructuring, and caching it is what keeps crawler traffic off KV during an outage.
+  - HTTP status stays 200 (streamed); a 503 cannot be set reliably once streaming has started.
+- **Dev-dependency advisories:** the critical `cross-spawn` was fixed 2026-12-03 (7.0.6 → 7.1.2, lockfile only, `d1cc9ee`). 19 remain (1 high `brace-expansion`, 18 moderate `glob`/`minimatch`, via jest/eslint), deferred until after data recovery; no broad jest major. Production audit (`--omit=dev`) is 0.
 - **Percent-encoded query values** (`%50%4C` = `PL`) are separate edge cache keys. The set is bounded, and the pages are noindex and robots-disallowed.
 - **`http://goalradar.org`** takes 2 hops to www (Vercel domain configuration).
 - The 404 page under `/fixtures` carries the `/fixtures` title.

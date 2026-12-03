@@ -8,6 +8,13 @@ Authority: Append-only AI change log. Does not replace git history.
 
 Append-only log for AI-assisted repository changes.
 
+## 2026-12-03 — Match page unavailable state during KV outage + cross-spawn 7.1.2 (757e353, deployment EJTGZYN2QYQQyDofeVw6dJ3hfy53)
+
+- `KvUnavailableError`: while the breaker is open, a missing record means "temporarily unavailable", not 404. Production now shows the unavailable state with `noindex, follow` (verified). With KV healthy, an unknown id still 404s.
+- Tests: D1 states, 8 concurrent cold renders bounded, breaker recovery after 60 s, and the orchestrator run lock stays fail-closed while a page breaker is open. 761/761.
+- `cross-spawn` 7.0.6 → 7.1.2 (dev-only, GHSA-ghv9-86vm-4v8m); full audit critical 1 → 0.
+- Branch CI runs 47158898706 and 47159052457 succeeded.
+
 ## 2026-12-03 — KV breaker for snapshot/live/authority readers (8827e2f, deployment 9wix4Ekn3XkP4x8V967oXFzhbKAp)
 
 - The cold `/match/[id]` render while KV is suspended went from 14.5 s to 2.2 s (first request), then 0.4–0.7 s (Production, verified).
