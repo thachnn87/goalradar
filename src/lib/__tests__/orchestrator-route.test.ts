@@ -165,6 +165,23 @@ describe('ORCH-001 locking at the route', () => {
     expect(seedMock).not.toHaveBeenCalled();
   });
 
+  test('checkpoint 03: an open page-read KV breaker never bypasses the run lock', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const breaker = require('@/lib/kv-breaker') as typeof import('@/lib/kv-breaker');
+    breaker.tripKvBreaker(new Error('ERR max requests limit exceeded'));
+    try {
+      // KV still failing → the lock attempt is made and fails closed.
+      fakeKv.failNext('set', new Error('ERR max requests limit exceeded'));
+      const first = await run();
+      expect(first.res.status).toBe(503);
+      expect(first.body).toMatchObject({ outcome: 'SKIPPED', reason: 'lock_unavailable', lock: { cause: 'kv_error' } });
+      expect(refreshMock).not.toHaveBeenCalled();
+      expect(fakeKv.set).toHaveBeenCalledWith(LOCK_KEY, expect.anything(), expect.objectContaining({ nx: true }));
+    } finally {
+      breaker._resetKvBreaker();
+    }
+  });
+
   test('KV not configured → fail-closed 503 SKIPPED', async () => {
     delete process.env.KV_REST_API_TOKEN;
     const { res, body } = await run();

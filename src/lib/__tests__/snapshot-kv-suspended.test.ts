@@ -69,7 +69,7 @@ function suspendKv() {
 
 test('KV suspended: snapshot build does not sleep and stops calling KV once the breaker opens', async () => {
   suspendKv();
-  await expect(getOrBuildMatchSnapshot('910001')).rejects.toThrow();
+  await expect(getOrBuildMatchSnapshot('910001')).rejects.toMatchObject({ name: 'KvUnavailableError' });
 
   expect(timeoutDelays).not.toContain(3_000);
   expect(breaker.kvBreakerOpen()).toBe(true);
@@ -81,7 +81,7 @@ test('KV suspended: snapshot build does not sleep and stops calling KV once the 
 test('breaker already open: a later cold render issues no KV command at all', async () => {
   suspendKv();
   breaker.tripKvBreaker(suspended());
-  await expect(getOrBuildMatchSnapshot('910002')).rejects.toThrow();
+  await expect(getOrBuildMatchSnapshot('910002')).rejects.toMatchObject({ name: 'KvUnavailableError' });
   expect(kv.get).not.toHaveBeenCalled();
   expect(kv.set).not.toHaveBeenCalled();
   expect(kv.mget).not.toHaveBeenCalled();
@@ -99,7 +99,60 @@ test('KV error only on the build lock: no 3 s wait, breaker opens', async () => 
 test('genuine lock contention (KV healthy, lock held) still waits 3 s, then builds', async () => {
   invalidate('/competitions/PL/matches?status=SCHEDULED,TIMED');
   kv.seed('goalradar:lock:snapshot:910004', '1', 60);
-  await expect(getOrBuildMatchSnapshot('910004')).rejects.toThrow(); // no data for this id
+  await expect(getOrBuildMatchSnapshot('910004')).rejects.toMatchObject({ name: 'NotFoundError' }); // KV healthy, no data → genuine 404
   expect(timeoutDelays).toContain(3_000);
   expect(breaker.kvBreakerOpen()).toBe(false);
+});
+
+// ── Checkpoint 03 ──────────────────────────────────────────────────────────
+
+test('D1: KV healthy and the id is unknown → NotFoundError (genuine 404 kept)', async () => {
+  await expect(getOrBuildMatchSnapshot('910005')).rejects.toMatchObject({ name: 'NotFoundError' });
+  expect(breaker.kvBreakerOpen()).toBe(false);
+});
+
+test('D1: KV error only on the lock → KvUnavailableError, not a false 404', async () => {
+  kv.set.mockImplementationOnce(async () => { throw suspended(); });
+  await expect(getOrBuildMatchSnapshot('910006')).rejects.toMatchObject({ name: 'KvUnavailableError' });
+});
+
+test('concurrency: 8 simultaneous cold renders on one instance stay bounded and all report unavailable', async () => {
+  suspendKv();
+  const ids = Array.from({ length: 8 }, (_, i) => String(920000 + i));
+  const results = await Promise.allSettled(ids.map((id) => getOrBuildMatchSnapshot(id)));
+  for (const r of results) {
+    expect(r.status).toBe('rejected');
+    expect((r as PromiseRejectedResult).reason).toMatchObject({ name: 'KvUnavailableError' });
+  }
+  // Each request can issue at most its first snapshot read before the shared
+  // in-process breaker opens; nothing after that, and no 3 s waits.
+  const calls = kv.get.mock.calls.length + kv.set.mock.calls.length + kv.mget.mock.calls.length;
+  expect(calls).toBeLessThanOrEqual(ids.length * 2);
+  expect(timeoutDelays).not.toContain(3_000);
+});
+
+test('breaker recovery: after the 60 s window a healthy KV is read again and stored data renders', async () => {
+  breaker.tripKvBreaker(suspended());
+  const base = Date.now();
+  const now = jest.spyOn(Date, 'now').mockReturnValue(base + breaker.KV_BREAKER_OPEN_MS + 1_000);
+  const utcDate = new Date(base - 86_400_000).toISOString();
+  kv.seed('goalradar:match:910007', {
+    match: {
+      id: 910007, utcDate, status: 'FINISHED', matchday: 1, stage: 'REGULAR_SEASON', group: null,
+      homeTeam: { id: 1, name: 'Home FC', shortName: 'Home', tla: 'HOM', crest: '' },
+      awayTeam: { id: 2, name: 'Away FC', shortName: 'Away', tla: 'AWA', crest: '' },
+      competition: { id: 2021, code: 'PL', name: 'Premier League', emblem: '' },
+      score: { winner: 'DRAW', duration: 'REGULAR', fullTime: { home: 0, away: 0 }, halfTime: { home: 0, away: 0 } },
+      goals: [], bookings: [], substitutions: [], lineups: null, venue: null, referees: [],
+    },
+    headToHead: null, standings: null, wcGroupMatches: [], wcAllMatches: [],
+    generatedAt: base - 60_000,
+  });
+  try {
+    expect(breaker.kvBreakerOpen()).toBe(false);
+    const snap = await getOrBuildMatchSnapshot('910007');
+    expect(snap.match.id).toBe(910007);
+  } finally {
+    now.mockRestore();
+  }
 });

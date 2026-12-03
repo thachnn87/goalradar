@@ -51,7 +51,7 @@ import { recordSnapshotFetch }                  from './match-perf-tracker';
 import { getStaticGroupMatches } from '@/data/worldcup/loader';
 import { readKVLiveMatches, getCachedLiveMatches } from './live-cache';
 import { LEAGUES } from './leagues';
-import { NotFoundError } from './errors';
+import { NotFoundError, KvUnavailableError } from './errors';
 
 import {
   // PERF-7A / Batch 1: *Cached variants only — read KV, never call a provider
@@ -936,6 +936,9 @@ export const getOrBuildMatchSnapshot: (matchId: string) => Promise<MatchSnapshot
         recordSnapshotFetch(Date.now() - t0, 'dr');
         return dr;
       }
+      // Checkpoint 03 D1: while KV is failing, a missing record does not prove
+      // the match is unknown — surface "temporarily unavailable", not 404.
+      if (kvBreakerOpen()) throw new KvUnavailableError();
       throw buildErr;
     }
 
