@@ -201,3 +201,29 @@ A 30-min cadence is allowed only when measured usage over 3 days stays below 6K 
 - `robots.txt` `Disallow: /fixtures?` and similar are prefix rules. They block only URLs with a query string; the bare canonical paths stay crawlable.
 - A blocked URL cannot be fetched, so its `noindex` is not seen. Google can, rarely, list a blocked URL without content if it is linked externally. Mitigations: the variant links are `rel="nofollow"`, the canonical points to the bare path, and the variants are not in the sitemap.
 - Date pages are noindex variants by design; they are not intended for indexing. Canonical pages are unaffected and the sitemap is unchanged.
+
+### 8.5 Secondary free provider evaluation (WP5): research only, not integrated
+
+Official pages read on 2026-12-03 (no sign-up, no API calls).
+
+**football-data.org (primary).** Free: 10 calls per minute, 12 competitions including all six MVP, "Scores delayed".
+- The terms (2018) do not address commercial use; email info@football-data.org to confirm.
+- Credit required: "Football data provided by the Football-Data.org API".
+
+**API Ninjas: fails.** The free tier is "personal, non-commercial" only and forbids caching and storage.
+
+**TheSportsDB: fails.** The free key is for development; results and tables are capped (next/previous = 1, table = 5); live data is premium.
+
+**SportScore: conditional pass.**
+- About 10K requests per day per IP, no key, live with ≤ 60 s cache.
+- Commercial use is allowed with a dofollow "Powered by SportScore" badge on every page, but the "early-stage" wording is undefined.
+- Only `premier-league` and `uefa-champions-league` are confirmed; the other four are undocumented.
+- No date or competition filter, so it fits a live overlay, not a source of record.
+
+Gates before any integration:
+1. Confirm the four league slugs.
+2. Accept the badge.
+3. Get written confirmation of free commercial use.
+4. Human legal review (organisation policy).
+
+Never overwrite trusted completed results from football-data.org.
