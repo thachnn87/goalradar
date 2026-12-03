@@ -227,3 +227,14 @@ Gates before any integration:
 4. Human legal review (organisation policy).
 
 Never overwrite trusted completed results from football-data.org.
+
+### 8.6 Deployment (stabilisation)
+
+| Item | Value |
+|---|---|
+| Branch | `fix/free-tier-stabilization` (`2c93101`, `0344e50`) |
+| Preview | `8aDbx4C3RthVYP7CtSH8KsPkkRz8`: `/fixtures`, `/fixtures?status=finished`, `/standings` showed `x-vercel-cache` MISS → **HIT** |
+| Merge | `d6b28dd`, pushed `e0e659b..d6b28dd` |
+| Production | **`2BbHF4B2AvpFrPErspm9MEQMsp73`**: `/fixtures`, `/results`, `/standings`, `?status=finished` MISS → HIT (age 1–2 s); browser `Cache-Control` unchanged (`private, no-store`); out-of-window date 404; apex 308 → www; robots.txt live |
+| Rollback | promote `G8HccoDwjhDxh41k7zwxcXsFAHCy` (`e0e659b`); bundle `goalradar-0344e50-2026-12-03.bundle` (verified) |
+| Scheduler | GitHub `orchestrator-cron` now `17 * * * *`. While KV is suspended each run ends `503 lock_unavailable` (fail-closed, no provider calls) and the job fails visibly. QStash stays paused (401). Vercel daily cron stays at 04:15 UTC |
